@@ -14,35 +14,90 @@
     });
   }
 
-  const screens = Array.prototype.slice.call(document.querySelectorAll("[data-screen]"));
-  const chips = Array.prototype.slice.call(document.querySelectorAll("[data-demo]"));
-  const navButtons = Array.prototype.slice.call(document.querySelectorAll(".nav-bar [data-demo]"));
+  // Interactive prototype showcase: independent screen rotation for v1 and v2.
+  const versionTabs = Array.prototype.slice.call(document.querySelectorAll("[data-version]"));
+  const versionPanels = Array.prototype.slice.call(document.querySelectorAll("[data-version-panel]"));
+  let activeVersion = "v1";
+  const screenOrder = ["home", "sleep", "food", "move", "profile", "ai"];
+  const screenIndexes = { v1: 0, v2: 0 };
 
-  function showScreen(name) {
-    screens.forEach(function (el) {
-      el.classList.toggle("is-on", el.getAttribute("data-screen") === name);
+  function showDemoScreen(panel, name) {
+    if (!panel) return;
+    panel.querySelectorAll("[data-demo-screen]").forEach(function (img) {
+      img.classList.toggle("is-on", img.dataset.demoScreen === name);
     });
-    chips.concat(navButtons).forEach(function (el) {
-      el.classList.toggle("is-on", el.getAttribute("data-demo") === name);
-      el.classList.toggle("is-active", el.getAttribute("data-demo") === name);
+    panel.querySelectorAll("[data-demo]").forEach(function (button) {
+      const active = button.dataset.demo === name;
+      button.classList.toggle("is-on", active);
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    screenIndexes[panel.dataset.versionPanel] = Math.max(0, screenOrder.indexOf(name));
+  }
+
+  function activateVersion(version) {
+    activeVersion = version;
+    versionTabs.forEach(function (tab) {
+      const active = tab.dataset.version === version;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    versionPanels.forEach(function (panel) {
+      panel.hidden = panel.dataset.versionPanel !== version;
+      panel.classList.toggle("is-active", !panel.hidden);
     });
   }
 
-  document.querySelectorAll("[data-demo]").forEach(function (el) {
-    el.addEventListener("click", function () {
-      showScreen(el.getAttribute("data-demo"));
+  versionTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      if (!tab.disabled) activateVersion(tab.dataset.version);
     });
   });
 
-  const order = ["home", "sleep", "food", "move", "profile", "ai"];
-  let index = 0;
-  const demoRoot = document.getElementById("demo-phone");
+  versionPanels.forEach(function (panel) {
+    panel.querySelectorAll("[data-demo]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        showDemoScreen(panel, button.dataset.demo);
+      });
+    });
+    panel.querySelectorAll(".demo-screen-shot").forEach(function (img) {
+      img.addEventListener("click", function () {
+        const lightbox = document.getElementById("demo-lightbox");
+        if (!lightbox) return;
+        const enlarged = lightbox.querySelector("img");
+        enlarged.src = img.src;
+        enlarged.alt = img.alt;
+        lightbox.hidden = false;
+        document.body.classList.add("lightbox-open");
+      });
+    });
+  });
+
+  const demoLightbox = document.getElementById("demo-lightbox");
+  if (demoLightbox) {
+    function closeDemoLightbox() {
+      demoLightbox.hidden = true;
+      const img = demoLightbox.querySelector("img");
+      if (img) img.removeAttribute("src");
+      document.body.classList.remove("lightbox-open");
+    }
+    const closeButton = demoLightbox.querySelector(".demo-lightbox-close");
+    if (closeButton) closeButton.addEventListener("click", closeDemoLightbox);
+    demoLightbox.addEventListener("click", function (event) {
+      if (event.target === demoLightbox) closeDemoLightbox();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !demoLightbox.hidden) closeDemoLightbox();
+    });
+  }
+
   setInterval(function () {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (document.hidden) return;
-    if (demoRoot && demoRoot.matches(":hover")) return;
-    index = (index + 1) % order.length;
-    showScreen(order[index]);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
+    const panel = document.querySelector('[data-version-panel="' + activeVersion + '"]');
+    if (!panel) return;
+    const phone = panel.querySelector(".demo-phone-frame");
+    if (phone && phone.matches(":hover")) return;
+    const next = (screenIndexes[activeVersion] + 1) % screenOrder.length;
+    showDemoScreen(panel, screenOrder[next]);
   }, 5000);
 
   // Reveal sections as they enter the viewport.
@@ -92,58 +147,6 @@
   updateProgress();
 
 
-
-  // Version tabs for the real-device showcase (v2 is enabled when its captures are ready).
-  const versionTabs = document.querySelectorAll("[data-version]");
-  const versionPanels = document.querySelectorAll("[data-version-panel]");
-  versionTabs.forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      if (tab.disabled) return;
-      const version = tab.dataset.version;
-      versionTabs.forEach(function (item) {
-        const active = item === tab;
-        item.classList.toggle("is-active", active);
-        item.setAttribute("aria-pressed", active ? "true" : "false");
-      });
-      versionPanels.forEach(function (panel) {
-        panel.hidden = panel.dataset.versionPanel !== version;
-        panel.classList.toggle("is-active", !panel.hidden);
-      });
-      const label = document.getElementById("prototype-version-label");
-      const description = document.getElementById("prototype-version-description");
-      if (label) label.textContent = version === "v1" ? "1.0" : "2.0";
-      if (description) description.textContent = version === "v1"
-        ? "Текущий интерфейс HealthApp на Android. Выберите экран, чтобы рассмотреть его подробнее."
-        : "Новая версия интерфейса HealthApp.";
-    });
-  });
-
-  // Screenshot lightbox.
-  const lightbox = document.getElementById("prototype-lightbox");
-  if (lightbox) {
-    const lightboxImage = lightbox.querySelector("img");
-    const closeLightbox = lightbox.querySelector(".lightbox-close");
-    document.querySelectorAll(".device-shot-open").forEach(function (button) {
-      button.addEventListener("click", function () {
-        lightboxImage.src = button.dataset.image;
-        lightbox.hidden = false;
-        document.body.classList.add("lightbox-open");
-        if (closeLightbox) closeLightbox.focus();
-      });
-    });
-    function hideLightbox() {
-      lightbox.hidden = true;
-      lightboxImage.removeAttribute("src");
-      document.body.classList.remove("lightbox-open");
-    }
-    if (closeLightbox) closeLightbox.addEventListener("click", hideLightbox);
-    lightbox.addEventListener("click", function (event) {
-      if (event.target === lightbox) hideLightbox();
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !lightbox.hidden) hideLightbox();
-    });
-  }
 
   // Custom compact video controls without browser fullscreen, volume or overflow menu.
   document.querySelectorAll(".video-device").forEach(function (wrapper) {
