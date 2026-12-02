@@ -1367,3 +1367,66 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Smartphone frame for the product walkthrough video */
+.video-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.video-card > figcaption,
+.video-card > .video-lead { width: 100%; }
+.video-device {
+  width: min(100%, 370px);
+  aspect-ratio: 9 / 16;
+  padding: 10px;
+  position: relative;
+  border-radius: 48px;
+  background: linear-gradient(145deg, #183d3a, #071b1a 58%, #244b46);
+  border: 1px solid rgba(255,255,255,.55);
+  box-shadow: 0 24px 55px rgba(8,44,39,.2), inset 0 1px 1px rgba(255,255,255,.28), inset 0 0 0 2px rgba(0,0,0,.2);
+}
+.video-device::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: 15px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 54px;
+  height: 5px;
+  border-radius: 10px;
+  background: rgba(5,23,22,.58);
+  box-shadow: 0 1px 0 rgba(255,255,255,.12);
+  pointer-events: none;
+}
+.video-device-screen {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 38px;
+  background: #061b19;
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+}
+.project-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: cover;
+  object-position: center;
+  border-radius: inherit;
+  background: #061b19;
+  box-shadow: none;
+}
+@media (max-width: 640px) {
+  .video-device {
+    width: min(100%, 340px);
+    border-radius: 42px;
+    padding: 9px;
+  }
+  .video-device-screen { border-radius: 34px; }
+  .video-device::before { top: 13px; }
+}
