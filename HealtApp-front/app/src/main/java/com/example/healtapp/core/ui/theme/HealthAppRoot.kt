@@ -12,7 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.navigation.AppNavGraph
+import com.example.healtapp.core.ui.components.UpdateRequiredDialog
 import com.example.healtapp.data.preferences.ThemePreferences
 
 @Composable
@@ -25,6 +27,8 @@ fun HealthAppRoot(themePreferences: ThemePreferences) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
 
+    val updateRequired by AppRefreshBus.updateRequired.collectAsStateWithLifecycle()
+
     SystemBarsAppearance(darkTheme = darkTheme)
 
     HealthAppTheme(darkTheme = darkTheme) {
@@ -33,6 +37,9 @@ fun HealthAppRoot(themePreferences: ThemePreferences) {
             color = MaterialTheme.colorScheme.background,
         ) {
             AppNavGraph()
+            if (updateRequired) {
+                UpdateRequiredDialog()
+            }
         }
     }
 }

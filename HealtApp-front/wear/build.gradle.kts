@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.example.healtapp.wear"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.healthapp.android"
         minSdk = 30
-        targetSdk = 33
+        targetSdk = 35
         versionCode = 2
         versionName = "1.1.0"
         applicationIdSuffix = ".wear"

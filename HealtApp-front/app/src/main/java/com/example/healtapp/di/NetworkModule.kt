@@ -23,6 +23,7 @@ import com.example.healtapp.data.network.api.GamificationApi
 import com.example.healtapp.data.network.api.SocialApi
 import com.example.healtapp.data.network.api.StatesApi
 import com.example.healtapp.data.network.api.CycleApi
+import com.example.healtapp.data.network.api.DayTagApi
 import com.example.healtapp.data.preferences.DashboardCache
 import com.example.healtapp.data.preferences.ProfileCache
 import com.example.healtapp.data.preferences.PendingSyncStore
@@ -229,6 +230,11 @@ object NetworkModule {
     @Singleton
     fun provideMealApi(retrofit: Retrofit): MealApi =
         retrofit.create(MealApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideDayTagApi(retrofit: Retrofit): DayTagApi =
+        retrofit.create(DayTagApi::class.java)
 
     @Provides
     @Singleton

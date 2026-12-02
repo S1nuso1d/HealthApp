@@ -28,6 +28,9 @@ def current_request_id() -> str:
     return _request_id.get()
 
 
+from app.core.redact import RedactingFilter  # noqa: E402
+
+
 class RequestIdFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = _request_id.get()
@@ -63,6 +66,7 @@ def configure_logging() -> None:
     handler = logging.StreamHandler()
     handler.setFormatter(formatter)
     handler.addFilter(RequestIdFilter())
+    handler.addFilter(RedactingFilter())  # email, токены и коды не должны попадать в логи
 
     root = logging.getLogger()
     # Меняем обработчики только своей настройки, чтобы повторный вызов не дублировал вывод

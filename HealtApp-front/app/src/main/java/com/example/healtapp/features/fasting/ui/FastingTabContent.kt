@@ -35,6 +35,9 @@ import com.example.healtapp.core.ui.theme.heroBlockGradient
 import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.data.preferences.FastingPlan
 import com.example.healtapp.features.fasting.presentation.FastingViewModel
+import androidx.compose.ui.res.stringResource
+import com.example.healtapp.R
+import com.example.healtapp.data.preferences.GentleMode
 import java.util.concurrent.TimeUnit
 
 @Composable
@@ -42,6 +45,18 @@ fun FastingTabContent(
     viewModel: FastingViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
+    if (gentle) {
+        // «Мягкий режим»: таймеры голодания и «окна питания» скрыты — для части людей это провоцирует
+        AppCard {
+            Text(
+                text = stringResource(R.string.gentle_fasting_hidden),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val fasting = uiState.fasting
     val progress = fasting.progress(uiState.nowMs)
     val remainingMs = fasting.remainingMs(uiState.nowMs)
@@ -62,13 +77,7 @@ fun FastingTabContent(
             AppMessageBanner(text = it, type = AppMessageType.Info)
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(heroBlockGradient()))
-                .padding(20.dp),
-        ) {
+        AppCard {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -78,19 +87,19 @@ fun FastingTabContent(
                     text = if (fasting.isActive) "Голодание идёт" else "Таймер",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = heroContentColor(),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 ProgressRing(
                     progress = progress,
                     text = formatDuration(if (fasting.isActive) elapsedMs else 0L),
-                    color = heroContentColor(),
-                    trackColor = heroContentColor().copy(alpha = 0.28f),
-                    textColor = heroContentColor(),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
+                    textColor = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
                     text = if (fasting.isActive) "из ${fasting.planHours} ч" else "Выберите план и начните",
                     style = MaterialTheme.typography.bodySmall,
-                    color = heroContentColor().copy(alpha = 0.86f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
                 Text(
@@ -98,13 +107,13 @@ fun FastingTabContent(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    color = heroContentColor(),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (fasting.isActive) {
                     Text(
                         text = "До конца: ${formatDuration(remainingMs)}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = heroContentColor().copy(alpha = 0.9f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
                 }

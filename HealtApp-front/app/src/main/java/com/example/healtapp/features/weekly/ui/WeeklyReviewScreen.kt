@@ -23,6 +23,7 @@ import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.components.LoadingView
 import com.example.healtapp.features.dashboard.ui.components.DashboardWeeklySummaryBlock
+import com.example.healtapp.features.weekly.ui.components.WeeklyStoryCard
 import com.example.healtapp.features.weekly.presentation.WeeklyReviewViewModel
 
 @Composable
@@ -46,6 +47,7 @@ fun WeeklyReviewScreen(
                 AppButton(text = "Повторить", onClick = viewModel::refresh, isSecondary = true)
             }
             else -> {
+                WeeklyStoryCard()
                 DashboardWeeklySummaryBlock(summary = uiState.weeklySummary)
                 val brief = uiState.brief
                 if (brief == null) {

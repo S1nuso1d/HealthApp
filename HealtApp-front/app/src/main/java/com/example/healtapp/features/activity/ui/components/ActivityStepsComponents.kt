@@ -40,6 +40,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.R
+import com.example.healtapp.core.ui.design.AreaSummaryCard
+import com.example.healtapp.core.ui.theme.areaMoveColor
+import com.example.healtapp.data.preferences.GentleMode
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxHeight
 import kotlin.math.min
@@ -80,175 +86,69 @@ fun ActivityStepsHeroCard(
     onSyncWorkoutsFromHealthConnect: () -> Unit,
     onEditGoalInProfile: () -> Unit,
 ) {
-    val progress = if (stepsGoal > 0) (stepsToday / stepsGoal.toFloat()).coerceIn(0f, 1.15f) else 0f
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = AppMotion.tweenMedium(),
-        label = "steps_ring",
-    )
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
     val remaining = (stepsGoal - stepsToday).coerceAtLeast(0)
-    val percent = if (stepsGoal > 0) ((stepsToday * 100) / stepsGoal).coerceAtMost(999) else 0
     val goalReached = stepsToday >= stepsGoal && stepsGoal > 0
-    val iconGrad = cardHeaderGradient(themedCardBlue(), 0.55f)
 
-    AppCard {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(iconGrad)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.DirectionsWalk,
-                        contentDescription = null,
-                        tint = iconTintColor(),
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Шаги сегодня",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = if (goalReached) "Цель выполнена" else "Данные из Health Connect",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        AreaSummaryCard(
+            title = stringResource(R.string.steps_today),
+            value = formatStepsCount(stepsToday),
+            caption = when {
+                goalReached -> stringResource(R.string.steps_goal_done)
+                stepsGoal > 0 -> stringResource(R.string.steps_caption_left, formatStepsCount(remaining), formatStepsCount(stepsGoal))
+                else -> stringResource(R.string.steps_caption_nogoal)
+            },
+            accent = areaMoveColor(),
+            progress = if (stepsGoal > 0) (stepsToday / stepsGoal.toFloat()).coerceIn(0f, 1f) else null,
+            modifier = Modifier.progressCelebrateEffect(celebrateToken),
+        )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = formatStepsCount(stepsToday),
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = contentPrimaryColor(),
-                    )
-                    Text(
-                        text = buildString {
-                            append("из ${formatStepsCount(stepsGoal)} · $percent%")
-                            if (goalReached) append(" · отлично!")
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (!goalReached && stepsGoal > 0) {
-                        Text(
-                            text = "Осталось ${formatStepsCount(remaining)}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = contentPrimaryColor(),
-                        )
-                    }
-                }
-                Box(modifier = Modifier.progressCelebrateEffect(celebrateToken)) {
-                    StepsProgressRing(progress = animatedProgress, percent = percent)
-                }
-            }
-
-            val burnProgress = if (caloriesBurnGoal > 0) {
-                (caloriesBurnedToday / caloriesBurnGoal.toFloat()).coerceIn(0f, 1f)
-            } else 0f
-            val burnAnimated by animateFloatAsState(
-                targetValue = burnProgress,
-                animationSpec = AppMotion.tweenMedium(),
-                label = "burn_activity",
+        // «Мягкий режим» скрывает калории, в том числе сожжённые
+        if (!gentle) {
+            AreaSummaryCard(
+                title = stringResource(R.string.burn_today),
+                value = stringResource(R.string.burn_value, caloriesBurnedToday),
+                caption = stringResource(R.string.burn_caption, caloriesBurnGoal, trainingCaloriesToday),
+                accent = areaMoveColor(),
+                progress = if (caloriesBurnGoal > 0) (caloriesBurnedToday / caloriesBurnGoal.toFloat()).coerceIn(0f, 1f) else null,
             )
-            val burnPct = if (caloriesBurnGoal > 0) {
-                ((caloriesBurnedToday * 100) / caloriesBurnGoal).coerceAtMost(999)
-            } else 0
+        }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f))
-                    .padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Filled.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(22.dp),
-                        )
-                        Text(
-                            text = "Сожжено сегодня",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                    Text(
-                        text = "$caloriesBurnedToday ккал",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Цель $caloriesBurnGoal ккал · $burnPct% · тренировки $trainingCaloriesToday ккал",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                ProgressRing(progress = burnAnimated, text = "$burnPct%")
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ActivityMiniStat(
-                    label = "Тренировки",
-                    value = "$trainingMinutesToday мин",
-                    modifier = Modifier.weight(1f),
-                )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ActivityMiniStat(
+                label = "Тренировки",
+                value = "$trainingMinutesToday мин",
+                modifier = Modifier.weight(1f),
+            )
+            if (!gentle) {
                 ActivityMiniStat(
                     label = "Шаги → ккал",
                     value = "~${(caloriesBurnedToday - trainingCaloriesToday).coerceAtLeast(0)}",
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
 
-            healthConnectSteps?.let { hc ->
-                Text(
-                    text = "Health Connect: ${formatStepsCount(hc)} шагов",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        healthConnectSteps?.let { hc ->
+            Text(
+                text = "Health Connect: ${formatStepsCount(hc)} шагов",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onEditGoalInProfile) {
-                    Icon(
-                        Icons.Outlined.Flag,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text("  Цель: ${formatStepsCount(stepsGoal)} · изменить")
-                }
-            }
+        TextButton(onClick = onEditGoalInProfile) {
+            Icon(
+                Icons.Outlined.Flag,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text("  Цель: ${formatStepsCount(stepsGoal)} · изменить")
         }
     }
 }

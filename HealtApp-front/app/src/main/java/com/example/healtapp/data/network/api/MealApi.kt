@@ -5,6 +5,7 @@ import com.example.healtapp.data.network.dto.meal.CopyDayResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogSearchResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogUpsertRequestDto
+import com.example.healtapp.data.network.dto.meal.LabelOcrResponseDto
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.MealDto
 import com.example.healtapp.data.network.dto.meal.SavedDishCreateRequestDto
@@ -80,6 +81,11 @@ interface MealApi {
         @Part("off_image_url") offImageUrl: RequestBody? = null,
         @Part file: MultipartBody.Part? = null,
     ): FoodCatalogItemDto
+
+    /** Фото таблицы пищевой ценности -> КБЖУ на 100 г (результат нужно подтвердить пользователю). */
+    @POST("meal/label/ocr")
+    @Multipart
+    suspend fun recognizeLabel(@Part file: MultipartBody.Part): LabelOcrResponseDto
 
     @PUT("meal/foods/catalog/{id}")
     suspend fun updateFoodCatalogItem(

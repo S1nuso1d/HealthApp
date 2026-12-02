@@ -87,6 +87,18 @@ fun ServerConnectionScreen(
                     isSecondary = true,
                     enabled = !uiState.isSaving,
                 )
+                AppButton(
+                    text = "USB (adb reverse)",
+                    onClick = { viewModel.applyPreset("http://127.0.0.1:8001/") },
+                    isSecondary = true,
+                    enabled = !uiState.isSaving,
+                )
+                AppButton(
+                    text = "Домашний Wi‑Fi 192.168.31.198",
+                    onClick = { viewModel.applyPreset("http://192.168.31.198:8001/") },
+                    isSecondary = true,
+                    enabled = !uiState.isSaving,
+                )
             }
         }
 

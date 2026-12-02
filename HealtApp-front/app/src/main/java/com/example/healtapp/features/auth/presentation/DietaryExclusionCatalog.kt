@@ -12,7 +12,6 @@ object DietaryExclusionCatalog {
         DietaryExclusionOption("beef", "Без говядины", "Индуизм и личные убеждения"),
         DietaryExclusionOption("alcohol", "Без алкоголя", "Религиозные и этические ограничения"),
         DietaryExclusionOption("halal", "Только халяль", "Учитываем при рекомендациях блюд"),
-        DietaryExclusionOption("kosher", "Кошерное", "Соответствие кашруту"),
         DietaryExclusionOption("fasting", "Пост / дни ограничений", "Учитываем в календаре питания"),
     )
 

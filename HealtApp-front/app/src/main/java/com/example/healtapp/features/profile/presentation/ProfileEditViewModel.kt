@@ -437,10 +437,7 @@ class ProfileEditViewModel @Inject constructor(
             _uiState.value = _uiState.value.copy(isLoading = true, error = null, success = null)
             val result = healthConnectManager.syncTodaySteps()
             if (result.isSuccess) {
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    success = "Шаги синхронизированы с Health Connect"
-                )
+                _uiState.value = _uiState.value.copy(isLoading = false)
                 AppRefreshBus.notifyDataChanged()
             } else {
                 _uiState.value = _uiState.value.copy(

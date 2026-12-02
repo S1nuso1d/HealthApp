@@ -25,6 +25,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.R
+import com.example.healtapp.core.ui.design.AreaSummaryCard
+import com.example.healtapp.core.ui.theme.areaFoodColor
+import com.example.healtapp.data.preferences.GentleMode
 import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.ProgressRing
@@ -50,79 +56,68 @@ fun MealNutritionSummaryCard(
     onEditTargets: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val animatedKcal by animateFloatAsState(
-        targetValue = kcalProgress.coerceIn(0f, 1f),
-        animationSpec = AppMotion.tweenMedium(),
-        label = "kcal",
-    )
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(brandingGradient()))
-                .progressCelebrateEffect(celebrateToken)
-                .padding(20.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                ProgressRing(
-                    progress = animatedKcal,
-                    text = "$caloriesConsumed",
-                    color = heroContentColor(),
-                    trackColor = heroContentColor().copy(alpha = 0.28f),
-                    textColor = heroContentColor(),
+        if (gentle) {
+            // «Мягкий режим»: без калорий, норм и сравнения «съедено / цель»
+            AppCard {
+                Text(
+                    text = stringResource(R.string.gentle_meals_hidden),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "Калории сегодня",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = heroContentColor().copy(alpha = 0.86f),
-                    )
-                    Text(
-                        if (caloriesTarget > 0) "из $caloriesTarget ккал" else "цель не задана",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = heroContentColor(),
-                    )
-                    if (caffeine > 0f) {
-                        Text(
-                            "Кофеин ${"%.0f".format(caffeine)} мг",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = heroContentColor().copy(alpha = 0.86f),
-                        )
-                    }
-                    targetsHint?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = heroContentColor().copy(alpha = 0.78f),
-                        )
-                    }
-                }
-                IconButton(onClick = onEditTargets) {
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                AreaSummaryCard(
+                    title = stringResource(R.string.meal_kcal_title),
+                    value = stringResource(R.string.meal_kcal_value, caloriesConsumed),
+                    caption = if (caloriesTarget > 0) {
+                        stringResource(R.string.meal_kcal_of, caloriesTarget)
+                    } else {
+                        stringResource(R.string.meal_no_target)
+                    },
+                    accent = areaFoodColor(),
+                    progress = if (caloriesTarget > 0) kcalProgress.coerceIn(0f, 1f) else null,
+                    modifier = Modifier.progressCelebrateEffect(celebrateToken),
+                )
+                IconButton(
+                    onClick = onEditTargets,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                ) {
                     Icon(
                         Icons.Outlined.Edit,
                         contentDescription = "Изменить ориентиры",
-                        tint = heroContentColor(),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            MacroChip("Белки", proteinConsumed.toInt(), proteinTarget.toInt(), "г", Modifier.weight(1f))
-            MacroChip("Жиры", fatConsumed.toInt(), fatTarget.toInt(), "г", Modifier.weight(1f))
-            MacroChip("Углеводы", carbsConsumed.toInt(), carbsTarget.toInt(), "г", Modifier.weight(1f))
+            if (caffeine > 0f) {
+                Text(
+                    text = stringResource(R.string.meal_caffeine, caffeine.toInt()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            targetsHint?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MacroChip("Белки", proteinConsumed.toInt(), proteinTarget.toInt(), "г", Modifier.weight(1f))
+                MacroChip("Жиры", fatConsumed.toInt(), fatTarget.toInt(), "г", Modifier.weight(1f))
+                MacroChip("Углеводы", carbsConsumed.toInt(), carbsTarget.toInt(), "г", Modifier.weight(1f))
+            }
         }
     }
 }
@@ -165,7 +160,7 @@ private fun MacroChip(
                         modifier = Modifier
                             .fillMaxWidth((consumed / target.toFloat()).coerceIn(0.04f, 1f))
                             .height(6.dp)
-                            .background(Brush.horizontalGradient(brandingGradient()), RoundedCornerShape(4.dp)),
+                            .background(areaFoodColor(), RoundedCornerShape(4.dp)),
                     )
                 }
             }

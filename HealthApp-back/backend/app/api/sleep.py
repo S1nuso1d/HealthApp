@@ -2,6 +2,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.idempotency import IdempotencyGuard
+from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.sleep import SleepRecord
 from app.models.user import User
@@ -26,6 +28,7 @@ def create_sleep_record(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     duration_hours = round(
         (sleep_data.sleep_end - sleep_data.sleep_start).total_seconds() / 3600,
@@ -66,6 +69,9 @@ def create_sleep_record(
     )
 
     db.add(new_record)
+    # Запись и ключ идемпотентности фиксируются одной транзакцией.
+    db.flush()
+    response = guard.store(new_record, SleepResponse)
     db.commit()
     db.refresh(new_record)
 
@@ -79,7 +85,7 @@ def create_sleep_record(
         "Обновлены данные сна",
     )
 
-    return new_record
+    return response
 
 
 @router.get(
@@ -92,14 +98,13 @@ def create_sleep_record(
 def get_sleep_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    page: Page = Depends(page_params()),
 ):
-    records = (
+    return page.apply(
         db.query(SleepRecord)
         .filter(SleepRecord.user_id == current_user.id)
         .order_by(SleepRecord.sleep_start.desc())
-        .all()
     )
-    return records
 
 
 @router.get(

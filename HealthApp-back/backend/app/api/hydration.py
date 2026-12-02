@@ -4,6 +4,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.idempotency import IdempotencyGuard
+from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.user import User
 from app.schemas.hydration import (
@@ -41,6 +43,7 @@ def create_hydration_record(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     record_time = hydration_data.record_time or datetime.now()
     ensure_datetime_not_future(record_time)
@@ -53,6 +56,9 @@ def create_hydration_record(
     )
 
     db.add(new_record)
+    # Запись и ключ идемпотентности фиксируются одной транзакцией.
+    db.flush()
+    response = guard.store(new_record, HydrationResponse)
     db.commit()
     db.refresh(new_record)
 
@@ -68,7 +74,7 @@ def create_hydration_record(
         "Обновлены данные гидратации",
     )
 
-    return new_record
+    return response
 
 
 @router.get(
@@ -115,14 +121,13 @@ def get_today_hydration_summary(
 def get_hydration_history(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    page: Page = Depends(page_params()),
 ):
-    records = (
+    return page.apply(
         db.query(HydrationRecord)
         .filter(HydrationRecord.user_id == current_user.id)
         .order_by(HydrationRecord.record_time.desc())
-        .all()
     )
-    return records
 
 
 @router.get(

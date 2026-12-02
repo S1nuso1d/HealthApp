@@ -143,7 +143,7 @@ fun FeatureHeroBar(
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = null,
+                    contentDescription = "Назад",
                     tint = heroContentColor(),
                     modifier = Modifier.size(24.dp),
                 )

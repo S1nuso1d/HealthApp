@@ -9,6 +9,7 @@ import base64
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import enforce_key_limit
 from app.core.config import settings
 from app.core.rate_limit import ai_rate_limit
 from app.services.avatar_storage import validate_avatar_bytes
@@ -247,6 +248,7 @@ def ai_chat(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_key_limit(f"ai:{current_user.id}", "60/3600")  # вызовы модели дороги: лимит на пользователя
     from app.services.ai.user_health_context import build_user_health_context_text
 
     analytics = build_analytics_context(
@@ -293,6 +295,7 @@ def ai_chat_stream(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_key_limit(f"ai:{current_user.id}", "60/3600")  # вызовы модели дороги: лимит на пользователя
     from app.services.ai.user_health_context import build_user_health_context_text
 
     analytics = build_analytics_context(
@@ -398,6 +401,7 @@ def explain_insight(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_key_limit(f"ai:{current_user.id}", "60/3600")  # вызовы модели дороги: лимит на пользователя
     analytics = build_analytics_context(
         db=db,
         user_id=current_user.id,
@@ -484,6 +488,7 @@ async def recognize_food(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_key_limit(f"ai:{current_user.id}", "60/3600")  # вызовы модели дороги: лимит на пользователя
     try:
         contents = await image.read()
     except Exception as exc:
@@ -558,6 +563,7 @@ def recognize_text_food(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    enforce_key_limit(f"ai:{current_user.id}", "60/3600")  # вызовы модели дороги: лимит на пользователя
     dietary_rules, profile = _profile_dietary_rules(db, current_user.id)
     prompt = (
         f"Распознай еду из следующего текста: '{payload.text}'. "
@@ -840,6 +846,7 @@ def generate_sleep_summary(
     payload: SleepSummaryRequest,
     current_user: User = Depends(get_current_user),
 ):
+    enforce_key_limit(f"ai:{current_user.id}", "60/3600")  # вызовы модели дороги: лимит на пользователя
     from app.services.ai.sleep_summary_service import generate_sleep_summary as build_summary
 
     try:

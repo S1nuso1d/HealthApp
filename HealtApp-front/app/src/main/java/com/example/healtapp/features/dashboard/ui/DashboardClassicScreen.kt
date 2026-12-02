@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.example.healtapp.R
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,8 +47,9 @@ import com.example.healtapp.features.dashboard.presentation.DayInsightBuilder
 import com.example.healtapp.features.dashboard.ui.components.DashboardDayInsightCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardGoalsCalendarBlock
 import com.example.healtapp.features.dashboard.ui.components.DashboardHabitExperimentCard
-import com.example.healtapp.features.dashboard.ui.components.DashboardHeroCard
-import com.example.healtapp.features.dashboard.ui.components.DashboardMetricsGrid
+import com.example.healtapp.features.dashboard.ui.components.TodayHeader
+import com.example.healtapp.features.daytag.TodayDayTagCard
+import com.example.healtapp.features.dashboard.ui.components.TodayMetricGrid
 import com.example.healtapp.features.dashboard.ui.components.DashboardMoodCheckInCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardQuickLinksRow
 import com.example.healtapp.features.dashboard.ui.components.DashboardSkeleton
@@ -118,11 +121,12 @@ fun DashboardClassicScreen(
                     contentPadding = PaddingValues(20.dp),
                     extraBottomPadding = 80.dp,
                 ) {
-                    DashboardHeroCard(
+                    TodayHeader(
                         greeting = uiState.greetingText,
-                        healthScore = healthScore,
-                        isRecommendationsLoading = uiState.recommendationsLoading && !uiState.hasLoadedOnce,
-                        isEvening = isEvening,
+                        score = healthScore,
+                        caption = stringResource(
+                            if (isEvening) R.string.today_caption_evening else R.string.today_caption_day,
+                        ),
                     )
 
                     if (uiState.isOfflineCache) {
@@ -177,31 +181,19 @@ fun DashboardClassicScreen(
                             )
                         }
 
-                        DashboardMetricsGrid(
-                            sleepHours = uiState.sleepHours,
-                            sleepTargetHours = uiState.sleepTargetHours,
-                            sleepQuality = uiState.sleepQuality,
-                            waterMl = uiState.waterMl,
-                            waterTargetMl = uiState.waterTargetMl,
-                            caloriesToday = uiState.caloriesToday,
-                            caloriesTarget = uiState.caloriesTarget,
-                            caffeineToday = uiState.caffeineToday.toInt(),
-                            stepsToday = uiState.stepsToday,
-                            stepsGoal = uiState.stepsGoal,
-                            activityMinutesToday = uiState.activityMinutesToday,
-                            caloriesBurnedToday = uiState.caloriesBurnedToday,
-                            caloriesBurnGoal = uiState.caloriesBurnGoal,
+                        TodayMetricGrid(
+                            uiState = uiState,
                             onOpenSleep = onOpenSleep,
                             onOpenHydration = onOpenHydration,
                             onOpenNutrition = onOpenNutrition,
                             onOpenActivity = onOpenActivity,
-                            compact = false,
-                            isEvening = isEvening,
                         )
 
                         DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
                             DashboardDayInsightCard(insight = insight)
                         }
+
+                        TodayDayTagCard()
 
                         if (!isEvening) {
                             DashboardEveningContext(

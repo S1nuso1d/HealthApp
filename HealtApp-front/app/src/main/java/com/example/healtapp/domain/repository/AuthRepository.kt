@@ -19,5 +19,8 @@ interface AuthRepository {
     /** Одинаковое сообщение при любом email (антиenumeration). */
     suspend fun forgotPassword(email: String): Result<String>
 
+    /** Задаёт новый пароль по коду из письма; прежние сессии на сервере завершаются. */
+    suspend fun resetPassword(email: String, code: String, newPassword: String): Result<String>
+
     suspend fun changePassword(currentPassword: String, newPassword: String): Result<Unit>
 }

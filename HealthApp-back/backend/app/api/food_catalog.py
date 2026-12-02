@@ -159,6 +159,14 @@ async def upload_catalog_image(
     row = db.query(FoodCatalogItem).filter(FoodCatalogItem.id == item_id).first()
     if not row:
         raise HTTPException(status_code=404, detail="Продукт не найден")
+    # Заменить чужое фото нельзя: можно загрузить своё к своей записи или добавить фото туда, где его нет
+    has_photo = bool(find_food_image_path(row.id) or row.off_image_url)
+    own_product = row.created_by_user_id == current_user.id and row.source in ("user", "user_completed")
+    if has_photo and not own_product:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="У этого продукта уже есть фото, добавленное другим пользователем",
+        )
     content = await file.read()
     ok, detail = validate_avatar_bytes(content)
     if not ok:

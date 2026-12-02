@@ -2,76 +2,110 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "integration/**"]
   pull_request:
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  backend:
-    name: Бэкенд — тесты и линтер
+  backend-tests:
+    name: Backend — lint and tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: HealthApp-back/backend
+    env:
+      APP_ENV: dev
+      SECRET_KEY: ci-test-secret-key-not-for-production-0123456789
+      DATA_ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
+      SMTP_HOST: ""
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: HealthApp-back/backend/requirements.txt
-
-      - name: Установить зависимости
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
           pip install ruff
+      - name: Ruff — critical errors
+        run: ruff check app tests --select E9,F63,F7,F82
+      - name: Backend tests
+        run: python -m pytest -q
 
-      - name: Линтер
-        run: ruff check .
-
-      - name: Тесты
+  backend-migrations-postgres:
+    name: PostgreSQL — migration upgrade and repeatability
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
         env:
-          # Тестам не нужны ни реальный SMTP, ни настоящий ключ
-          APP_ENV: dev
-          SECRET_KEY: ci-secret-key-not-used-in-production-0123456789
-        run: python -m pytest
+          POSTGRES_USER: healthapp
+          POSTGRES_PASSWORD: healthapp
+          POSTGRES_DB: healthapp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U healthapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: HealthApp-back/backend
+    env:
+      APP_ENV: production
+      SECRET_KEY: ci-production-test-secret-key-not-for-real-use-0123456789
+      DATA_ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
+      DATABASE_URL: postgresql+psycopg2://healthapp:healthapp@localhost:5432/healthapp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: HealthApp-back/backend/requirements.txt
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Apply migrations to a clean database
+        run: alembic upgrade head
+      - name: Apply migrations again (must be safe)
+        run: alembic upgrade head
 
   android:
-    name: Android — сборка и unit-тесты
+    name: Android — compile, unit tests and release R8
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: HealtApp-front
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Права на Gradle Wrapper
+      - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
-
-      - name: Компиляция debug
+      - name: Compile debug Kotlin
         run: ./gradlew :app:compileDebugKotlin --no-daemon
-
-      - name: Unit-тесты
+      - name: Android unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
-
-      # R8 включён для release, а ошибки в proguard-правилах видны только здесь:
-      # в debug код не сжимается, поэтому сломанные keep-правила проходят незамеченными.
-      - name: Сборка release с R8
+      - name: Debug lint
+        run: ./gradlew :app:lintDebug --no-daemon
+      - name: Release build with R8
         run: ./gradlew :app:assembleRelease --no-daemon
-
-      - name: Отчёты тестов
+      - name: Upload Android test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:

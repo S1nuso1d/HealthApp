@@ -1,6 +1,18 @@
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+BCRYPT_MAX_BYTES = 72
+
+
+def _check_password_bytes(value: str) -> str:
+    """bcrypt принимает не более 72 байт. В UTF-8 кириллица занимает 2 байта на символ,
+    поэтому русский пароль длиннее 36 символов иначе приводит к ошибке сервера."""
+    if len(value.encode("utf-8")) > BCRYPT_MAX_BYTES:
+        raise ValueError(
+            "Пароль слишком длинный (не более 72 байт; кириллица занимает по 2 байта на символ)"
+        )
+    return value
 
 
 class UserCreate(BaseModel):
@@ -16,6 +28,11 @@ class UserCreate(BaseModel):
         description="Пароль пользователя, минимум 6 символов",
         examples=["12345678"]
     )
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, v: str) -> str:
+        return _check_password_bytes(v)
 
 
 class UserResponse(BaseModel):
@@ -34,6 +51,17 @@ class ForgotPasswordBody(BaseModel):
     email: EmailStr = Field(..., description="Email аккаунта для сброса пароля")
 
 
+class ResetPasswordBody(BaseModel):
+    email: EmailStr = Field(..., description="Email аккаунта")
+    code: str = Field(..., min_length=4, max_length=16, description="Код из письма")
+    new_password: str = Field(..., min_length=6, max_length=128, description="Новый пароль")
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_bytes(cls, v: str) -> str:
+        return _check_password_bytes(v)
+
+
 class ChangePasswordBody(BaseModel):
     current_password: str = Field(..., min_length=1, description="Текущий пароль")
     new_password: str = Field(
@@ -42,6 +70,11 @@ class ChangePasswordBody(BaseModel):
         max_length=128,
         description="Новый пароль (не короче 6 символов)",
     )
+
+    @field_validator("new_password")
+    @classmethod
+    def _new_password_bytes(cls, v: str) -> str:
+        return _check_password_bytes(v)
 
 
 class RefreshTokenRequest(BaseModel):
@@ -53,6 +86,11 @@ class RegisterVerify(BaseModel):
     password: str = Field(..., min_length=6, max_length=128)
     code: str = Field(..., min_length=4, max_length=16, description="Код из письма")
     profile: Optional["RegisterProfileDraft"] = None
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, v: str) -> str:
+        return _check_password_bytes(v)
 
 
 class RegisterProfileDraft(BaseModel):

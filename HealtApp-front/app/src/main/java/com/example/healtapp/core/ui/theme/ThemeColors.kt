@@ -17,3 +17,16 @@ fun themedCardMint(): Color = if (isAppDarkTheme()) CardMintDark else CardMint
 
 @Composable
 fun themedCardLavender(): Color = if (isAppDarkTheme()) CardLavenderDark else CardLavender
+
+/** Один цвет — одна область здоровья во всём приложении (светлая и тёмная версии). */
+@Composable
+fun areaSleepColor(): Color = if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep
+
+@Composable
+fun areaWaterColor(): Color = if (isAppDarkTheme()) AccentWaterOnDark else AccentWater
+
+@Composable
+fun areaMoveColor(): Color = if (isAppDarkTheme()) AccentMoveOnDark else AccentMove
+
+@Composable
+fun areaFoodColor(): Color = if (isAppDarkTheme()) AccentFoodOnDark else AccentFood

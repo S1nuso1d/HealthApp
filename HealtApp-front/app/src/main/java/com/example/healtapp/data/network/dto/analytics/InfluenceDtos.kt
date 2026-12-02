@@ -33,6 +33,12 @@ data class InfluenceComparisonDto(
     @SerializedName("with_days") val withDays: Int? = null,
     @SerializedName("without_days") val withoutDays: Int? = null,
     @SerializedName("proof_line") val proofLine: String? = null,
+    /** p-value критерия Уэлча: вероятность увидеть такую разницу случайно. */
+    @SerializedName("p_value") val pValue: Double? = null,
+    @SerializedName("effect_size") val effectSize: Double? = null,
+    /** 95% доверительный интервал разницы «с фактором» минус «без». */
+    @SerializedName("ci_low") val ciLow: Double? = null,
+    @SerializedName("ci_high") val ciHigh: Double? = null,
 )
 
 data class AnalyticsCompareDto(

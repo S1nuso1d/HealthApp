@@ -3,6 +3,7 @@ package com.example.healtapp.data.repository
 import com.example.healtapp.data.network.api.AuthApi
 import com.example.healtapp.data.network.dto.auth.ChangePasswordRequestDto
 import com.example.healtapp.data.network.dto.auth.ForgotPasswordRequestDto
+import com.example.healtapp.data.network.dto.auth.ResetPasswordRequestDto
 import com.example.healtapp.data.network.dto.auth.PasswordConfirmDto
 import com.example.healtapp.data.network.dto.auth.RegisterProfileDraftDto
 import com.example.healtapp.data.network.dto.auth.RegisterRequestDto
@@ -103,6 +104,18 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun forgotPassword(email: String): Result<String> {
         return runCatching {
             authApi.forgotPassword(ForgotPasswordRequestDto(email = email.trim())).message
+        }
+    }
+
+    override suspend fun resetPassword(email: String, code: String, newPassword: String): Result<String> {
+        return runCatching {
+            authApi.resetPassword(
+                ResetPasswordRequestDto(
+                    email = email.trim(),
+                    code = code.trim(),
+                    newPassword = newPassword,
+                ),
+            ).message
         }
     }
 

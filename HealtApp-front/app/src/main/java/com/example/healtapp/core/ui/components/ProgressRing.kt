@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppMotion
@@ -35,6 +36,8 @@ fun ProgressRing(
             modifier = Modifier.size(72.dp),
             color = color,
             trackColor = trackColor,
+            strokeWidth = 7.dp,
+            strokeCap = StrokeCap.Round,
         )
         Text(
             text = text,

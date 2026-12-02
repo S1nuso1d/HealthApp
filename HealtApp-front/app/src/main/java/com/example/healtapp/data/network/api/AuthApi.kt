@@ -2,6 +2,7 @@ package com.example.healtapp.data.network.api
 
 import com.example.healtapp.data.network.dto.auth.ChangePasswordRequestDto
 import com.example.healtapp.data.network.dto.auth.ForgotPasswordRequestDto
+import com.example.healtapp.data.network.dto.auth.ResetPasswordRequestDto
 import com.example.healtapp.data.network.dto.auth.NicknameCheckResponseDto
 import com.example.healtapp.data.network.dto.auth.PasswordConfirmDto
 import com.example.healtapp.data.network.dto.auth.RegisterRequestDto
@@ -43,6 +44,9 @@ interface AuthApi {
 
     @POST("auth/forgot-password")
     suspend fun forgotPassword(@Body body: ForgotPasswordRequestDto): RegisterStartResponseDto
+
+    @POST("auth/reset-password")
+    suspend fun resetPassword(@Body body: ResetPasswordRequestDto): RegisterStartResponseDto
 
     @POST("auth/change-password")
     suspend fun changePassword(@Body body: ChangePasswordRequestDto): Map<String, String>

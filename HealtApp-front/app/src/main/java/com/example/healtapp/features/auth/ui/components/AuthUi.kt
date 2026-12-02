@@ -1,5 +1,14 @@
 package com.example.healtapp.features.auth.ui.components
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -199,8 +208,8 @@ private fun AuthFeaturePill(
 fun AuthInfoStepsCard(modifier: Modifier = Modifier) {
     AuthFormCard(modifier = modifier, sectionTitle = "Как это работает", sectionSubtitle = "Безопасный сброс доступа") {
         AuthInfoStep(1, "Укажите email аккаунта")
-        AuthInfoStep(2, "Получите временный пароль из 8 цифр")
-        AuthInfoStep(3, "Войдите и смените пароль в профиле")
+        AuthInfoStep(2, "Введите 6-значный код из письма")
+        AuthInfoStep(3, "Задайте новый пароль и войдите")
     }
 }
 
@@ -268,51 +277,66 @@ fun AuthHeroBanner(
     subtitle: String,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    // Спокойная шапка без градиентного блока: логотип, заголовок и пояснение; мягко «въезжает» при открытии
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 450),
+        label = "auth_hero_alpha",
+    )
+    val lift by animateDpAsState(
+        targetValue = if (shown) 0.dp else 12.dp,
+        animationSpec = tween(durationMillis = 450),
+        label = "auth_hero_lift",
+    )
+
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(if (isAppDarkTheme()) 8.dp else 26.dp))
-            .background(Brush.linearGradient(heroBlockGradient()))
-            .padding(horizontal = 22.dp, vertical = 24.dp),
+            .graphicsLayer {
+                this.alpha = alpha
+                translationY = lift.toPx()
+            }
+            .padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(heroIconBackdrop()),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.MonitorHeart,
-                        contentDescription = null,
-                        tint = heroContentColor(),
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                Text(
-                    text = "HealthApp",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = heroContentColor().copy(alpha = 0.92f),
+                Icon(
+                    imageVector = Icons.Filled.MonitorHeart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(28.dp),
                 )
             }
             Text(
-                text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = heroContentColor(),
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
-                color = heroContentColor().copy(alpha = 0.88f),
+                text = "HealthApp",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onBackground,
             )
         }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

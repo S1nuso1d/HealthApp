@@ -403,7 +403,7 @@ private fun PillAvatar() {
     ) {
         Icon(
             Icons.Filled.Medication,
-            contentDescription = null,
+            contentDescription = "Лекарства",
             tint = Color.White,
             modifier = Modifier.size(18.dp),
         )

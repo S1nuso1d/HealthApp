@@ -1,48 +1,57 @@
-﻿# Python / FastAPI
-HealthApp-back/backend/uploads/
-HealthApp-back/backend/.env
-HealthApp-back/backend/healthapp.db
-HealthApp-back/.env.compose
-HealthApp-back/.compose-secret.backup.txt
-HealthApp-back/**/__pycache__/
-HealthApp-back/**/*.pyc
-HealthApp-back/.venv/
-HealthApp-back/venv/
-HealthApp-back/.pytest_cache/
-HealthApp-back/.mypy_cache/
+# Python / FastAPI
+**/.venv/
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+**/htmlcov/
+**/.coverage*
+**/coverage.xml
 
-# IDE
-.idea/
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+!.env.compose.example
+**/local.properties
+**/keystore.properties
+**/*.jks
+**/*.keystore
+**/secrets.*
+
+# Databases, uploads and local user data
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.db-*
+**/uploads/
+**/logs/
+
+# Android / Gradle / IDE
+.gradle/
+**/build/
 **/.idea/
+**/.cxx/
+**/.externalNativeBuild/
 *.iml
-
-# Android / Gradle
-HealtApp-front/.gradle/
-HealtApp-front/**/build/
-HealtApp-front/local.properties
-HealtApp-front/keystore.properties
-HealtApp-front/keystore.credentials.backup.txt
-HealtApp-front/*.jks
-HealtApp-front/*.keystore
-
-# Logs / OS
-*.log
 .DS_Store
 Thumbs.db
 
-# Local full-tree archives (duplicate of tracked sources)
+# Additional local files and sensitive backups
+*.log
 *.zip
+.compose-secret.backup.txt
+keystore.credentials.backup.txt
 
-# Python venv (local only)
-**/.venv/
+# Python virtual environments
 **/venv/
 
-# Generated docs cache
+# Generated documentation and temporary files
 docs/__pycache__/
-
-# Local temp extracts
 tmp_*.txt
 tmp_docs/
 build/
+
+# Local-only tools and courses
 python-course/
 tools/

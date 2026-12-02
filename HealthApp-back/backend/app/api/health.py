@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.health_sample import HealthSample
 from app.models.user import User
@@ -25,6 +26,7 @@ def list_health_samples(
     ),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    page: Page = Depends(page_params(default=20000, maximum=50000)),
 ):
     since = datetime.now(timezone.utc) - timedelta(days=days)
     q = (
@@ -38,5 +40,4 @@ def list_health_samples(
         mset = {x.strip() for x in metrics.split(",") if x.strip()}
         if mset:
             q = q.filter(HealthSample.metric.in_(mset))
-    rows = q.order_by(HealthSample.recorded_at.asc()).all()
-    return rows
+    return page.apply(q.order_by(HealthSample.recorded_at.asc()))

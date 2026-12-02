@@ -1206,7 +1206,7 @@ private fun MediaPickerRow(
     } else {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilledTonalButton(onClick = onGallery, modifier = Modifier.weight(1f)) {
-                Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
+                Icon(Icons.Filled.PhotoLibrary, contentDescription = "Выбрать из галереи")
                 Spacer(Modifier.width(8.dp))
                 Text("Галерея")
             }

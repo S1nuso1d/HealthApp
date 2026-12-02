@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
@@ -31,6 +32,8 @@ from app.schemas.sleep import SleepCreate
 from app.services.analytics_sync import rebuild_user_analytics
 from app.services.realtime_manager import realtime_manager
 from app.services.smart_trigger_service import generate_smart_triggers_and_reminders
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/import", tags=["Import"])
 
@@ -274,9 +277,10 @@ def import_batch(
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
+        logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Импорт не выполнен: {exc}",
+            detail="Импорт не выполнен: данные не прошли проверку или не удалось их сохранить",
         ) from exc
 
     rebuild_user_analytics(db, current_user.id, days=7)
@@ -328,9 +332,10 @@ def import_csv(
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
+        logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Импорт не выполнен: {exc}",
+            detail="Импорт не выполнен: данные не прошли проверку или не удалось их сохранить",
         ) from exc
 
     rebuild_user_analytics(db, current_user.id, days=7)

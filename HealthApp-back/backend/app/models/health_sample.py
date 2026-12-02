@@ -1,4 +1,4 @@
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, Integer, String, Text
 from sqlalchemy.sql import func
 
 from app.db.database import Base
@@ -8,6 +8,9 @@ class HealthSample(Base):
     """Универсальные выборки с часов/Health Connect (пульс, SpO₂, калории за интервал и т.д.)."""
 
     __tablename__ = "health_samples"
+    __table_args__ = (
+        Index("ix_health_samples_user_recorded_at", "user_id", "recorded_at"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)

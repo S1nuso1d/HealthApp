@@ -1,4 +1,22 @@
-from pydantic import BaseModel, ConfigDict, Field
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+def _trusted_image_url(value: str | None) -> str | None:
+    """Ссылка на фото продукта должна вести на Open Food Facts.
+
+    Каталог общий: произвольный адрес, который сохранил один пользователь, загружали бы
+    телефоны всех остальных — это раскрытие их IP-адресов и «пиксель слежения».
+    Посторонние ссылки молча отбрасываем (запись при этом сохраняется).
+    """
+    if not value:
+        return None
+    parsed = urlparse(value.strip())
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme == "https" and (host == "openfoodfacts.org" or host.endswith(".openfoodfacts.org")):
+        return value.strip()
+    return None
 
 
 class FoodCatalogItemOut(BaseModel):
@@ -31,3 +49,8 @@ class FoodCatalogUpsertBody(BaseModel):
     fat_g_100g: float | None = None
     carbs_g_100g: float | None = None
     off_image_url: str | None = None
+
+    @field_validator("off_image_url")
+    @classmethod
+    def _only_open_food_facts_images(cls, v: str | None) -> str | None:
+        return _trusted_image_url(v)

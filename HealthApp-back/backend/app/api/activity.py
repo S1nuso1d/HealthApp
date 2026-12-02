@@ -4,6 +4,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.idempotency import IdempotencyGuard
+from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.user import User
@@ -23,6 +25,7 @@ def create_activity(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    guard: IdempotencyGuard = Depends(),
 ):
     ensure_datetime_not_future(data.start_time)
     if data.end_time is not None:
@@ -48,6 +51,9 @@ def create_activity(
         source=data.source,
     )
     db.add(activity)
+    # Запись и ключ идемпотентности фиксируются одной транзакцией.
+    db.flush()
+    response = guard.store(activity, ActivityOut)
     db.commit()
     db.refresh(activity)
 
@@ -62,7 +68,7 @@ def create_activity(
         "Обновлены данные активности",
     )
 
-    return activity
+    return response
 
 
 @router.get("/today", response_model=ActivityOut | None)
@@ -92,14 +98,13 @@ def get_today_activity(
 def get_activity_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    page: Page = Depends(page_params()),
 ):
-    activities = (
+    return page.apply(
         db.query(ActivityRecord)
         .filter(ActivityRecord.user_id == current_user.id)
         .order_by(ActivityRecord.start_time.desc())
-        .all()
     )
-    return activities
 
 
 @router.get("/{activity_id}", response_model=ActivityOut)

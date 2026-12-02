@@ -8,16 +8,22 @@ _BACKEND_ROOT = Path(__file__).resolve().parent.parent.parent
 
 # Явные пути (не зависят от cwd). Сначала родитель, потом backend — значения из `backend/.env` важнее.
 # override=True: пустая SMTP_HOST в системных переменных IDE не «перебивает» файл .env
-load_dotenv(_BACKEND_ROOT.parent / ".env", override=True)
-load_dotenv(_BACKEND_ROOT / ".env", override=True)
+# В production (Docker/compose) реальные переменные окружения важнее файла .env:
+# иначе забытый в образе .env молча перебьёт SECRET_KEY, DATABASE_URL и т.п.
+_IS_PROD_ENV = os.getenv("APP_ENV", "").strip().lower() in {"production", "prod"}
+load_dotenv(_BACKEND_ROOT.parent / ".env", override=not _IS_PROD_ENV)
+load_dotenv(_BACKEND_ROOT / ".env", override=not _IS_PROD_ENV)
 
 
 def _env_strip(name: str, default: str = "") -> str:
-    """Убирает пробелы и BOM — частая причина «ключи в .env есть, а os.getenv пустой»."""
+    """Убирает пробелы, BOM и окружающие кавычки из .env."""
     raw = os.getenv(name, default)
     if raw is None:
         return ""
-    return str(raw).strip().strip("\ufeff")
+    s = str(raw).strip().strip("\ufeff")
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in {'"', "'"}:
+        s = s[1:-1].strip()
+    return s
 
 
 DEV_SECRET_KEY = "super-secret-key"
@@ -63,6 +69,16 @@ class Settings:
 
     # Ограничение частоты запросов (in-process, на один воркер uvicorn)
     RATE_LIMIT_ENABLED: bool = _env_bool("RATE_LIMIT_ENABLED", True)
+    # Сколько доверенных реверс-прокси стоит перед API (nginx, Caddy, облачный LB).
+    # 0 — заголовок X-Forwarded-For игнорируется целиком: его может подделать любой клиент
+    # и обойти лимиты. Если за одним nginx — поставь 1.
+    TRUSTED_PROXY_COUNT: int = int(_env_strip("TRUSTED_PROXY_COUNT") or "0")
+
+    # Принудительное обновление Android-приложения (см. app/core/app_version.py).
+    # Версии ниже APP_MIN_VERSION_CODE получают 426 и экран «Обновите приложение».
+    APP_MIN_VERSION_CODE: int = int(_env_strip("APP_MIN_VERSION_CODE") or "0")
+    APP_LATEST_VERSION_CODE: int = int(_env_strip("APP_LATEST_VERSION_CODE") or "0")
+    APP_STORE_URL: str = _env_strip("APP_STORE_URL") or "https://play.google.com/store/apps/details?id=com.healthapp.android"
     # Формат "запросов/секунд" для чувствительных эндпоинтов
     RATE_LIMIT_AUTH: str = _env_strip("RATE_LIMIT_AUTH") or "10/60"
     RATE_LIMIT_UPLOAD: str = _env_strip("RATE_LIMIT_UPLOAD") or "30/60"
@@ -112,17 +128,30 @@ class Settings:
     # Публичные методы (foods.search и т.д.) подписываются только consumer key/secret.
     FATSECRET_CONSUMER_KEY: str = _env_strip("FATSECRET_CONSUMER_KEY")
     FATSECRET_CONSUMER_SECRET: str = _env_strip("FATSECRET_CONSUMER_SECRET")
+    # Региональный набор продуктов FatSecret (например RU) и язык (ru). Без этих параметров
+    # FatSecret отдаёт данные США на английском. Локализация доступна не на всех тарифах:
+    # если тариф её не поддерживает, запрос автоматически повторяется без региона.
+    FATSECRET_REGION: str = _env_strip("FATSECRET_REGION")
+    FATSECRET_LANGUAGE: str = _env_strip("FATSECRET_LANGUAGE")
 
-    # Подтверждение email при регистрации (если SMTP_HOST пустой — код только в логах сервера)
-    SMTP_HOST: str = os.getenv("SMTP_HOST", "")
-    SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
-    SMTP_USER: str = os.getenv("SMTP_USER", "")
-    SMTP_PASSWORD: str = os.getenv("SMTP_PASSWORD", "")
-    SMTP_FROM: str = os.getenv("SMTP_FROM", "noreply@healthapp.local")
-    SMTP_USE_TLS: bool = os.getenv("SMTP_USE_TLS", "true").lower() == "true"
+    # Почта: код регистрации / сброс пароля.
+    # Надёжнее всего — Brevo HTTPS (BREVO_API_KEY): работает и с VPN, и без (порт 443).
+    # SMTP (465/587) — запасной канал; провайдеры часто режут эти порты без VPN.
+    # Если оба пустые — письма не уходят, код только в консоли сервера.
+    BREVO_API_KEY: str = _env_strip("BREVO_API_KEY")
+    BREVO_SENDER_EMAIL: str = _env_strip("BREVO_SENDER_EMAIL")
+    BREVO_SENDER_NAME: str = _env_strip("BREVO_SENDER_NAME") or "HealthApp"
+    SMTP_HOST: str = _env_strip("SMTP_HOST")
+    SMTP_PORT: int = int(_env_strip("SMTP_PORT") or "587")
+    SMTP_USER: str = _env_strip("SMTP_USER")
+    SMTP_PASSWORD: str = _env_strip("SMTP_PASSWORD")
+    SMTP_FROM: str = _env_strip("SMTP_FROM") or "noreply@healthapp.local"
+    SMTP_USE_TLS: bool = _env_bool("SMTP_USE_TLS", True)
     # True = smtplib.SMTP_SSL (порт 465 у Mail.ru). Для 587 оставь false.
-    SMTP_USE_SSL: bool = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
-    REGISTRATION_CODE_TTL_MINUTES: int = int(os.getenv("REGISTRATION_CODE_TTL_MINUTES", "15"))
+    SMTP_USE_SSL: bool = _env_bool("SMTP_USE_SSL", False)
+    REGISTRATION_CODE_TTL_MINUTES: int = int(
+        _env_strip("REGISTRATION_CODE_TTL_MINUTES") or "15"
+    )
 
     # Аватары: файлы на диске, раздача только авторизованным GET /profile/me/avatar
     AVATAR_DIR_PATH: Path = Path(

@@ -2,15 +2,19 @@
 
 sdk.dir=C\:\\Android\\Sdk
 
-# Debug API (эмулятор → хост: 10.0.2.2)
-API_BASE_URL=http://10.0.2.2:8001/
+# Debug API (эмулятор → хост: 10.0.2.2; телефон USB → 127.0.0.1 + adb reverse)
+API_BASE_URL=http://127.0.0.1:8001/
 
 # Release HTTPS API (обязательно для store)
 PROD_API_BASE_URL=https://api.healthapp.app/
 
-# Юридические страницы (выложите docs/legal/*.html)
-PRIVACY_POLICY_URL=https://healthapp.app/legal/privacy
-TERMS_OF_SERVICE_URL=https://healthapp.app/legal/terms
+# Юридические страницы (GitHub Pages: Settings → Pages → main → /docs)
+PRIVACY_POLICY_URL=https://s1nuso1d.github.io/HealthApp/legal/privacy.html
+TERMS_OF_SERVICE_URL=https://s1nuso1d.github.io/HealthApp/legal/terms.html
 
 # Опционально: Sentry DSN (пусто = telemetry выключен)
 SENTRY_DSN=
+
+# Карта тренировок (Carto Voyager). Бесплатный ключ: https://carto.com/basemaps/apikey/
+# Без ключа карта работает, но с водяным знаком «API KEY REQUIRED».
+CARTO_API_KEY=

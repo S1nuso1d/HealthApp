@@ -88,7 +88,7 @@ def _comparison_from_evidence(evidence: list[dict]) -> dict | None:
         return None
 
     unit = with_entry.get("unit") or without_entry.get("unit")
-    return {
+    comparison = {
         "with_factor_value": with_entry.get("value"),
         "with_factor_note": with_entry.get("note"),
         "without_factor_value": without_entry.get("value"),
@@ -96,6 +96,33 @@ def _comparison_from_evidence(evidence: list[dict]) -> dict | None:
         "unit": unit,
         "unit_label": _UNIT_LABELS.get(unit or "", unit),
     }
+    comparison.update(_stats_from_evidence(evidence))
+    return comparison
+
+
+def _stats_from_evidence(evidence: list[dict]) -> dict:
+    """Статистика сравнения (p-value, размер эффекта, 95% ДИ) из evidence анализатора.
+
+    Группа сравнения — первая, у которой есть p-value: для вечерних факторов это
+    «длительность сна», а не «время засыпания», поэтому интервал и единица совпадают
+    с показанной парой значений.
+    """
+    values = {str(e.get("metric", "")): e.get("value") for e in evidence}
+    for entry in evidence:
+        metric = str(entry.get("metric", ""))
+        if metric == "p_value":
+            prefix = ""
+        elif metric.endswith("_p_value"):
+            prefix = metric[: -len("p_value")]
+        else:
+            continue
+        return {
+            "p_value": values.get(f"{prefix}p_value"),
+            "effect_size": values.get(f"{prefix}effect_size"),
+            "ci_low": values.get(f"{prefix}diff_ci95_low"),
+            "ci_high": values.get(f"{prefix}diff_ci95_high"),
+        }
+    return {}
 
 
 def _fmt_num(value) -> str:

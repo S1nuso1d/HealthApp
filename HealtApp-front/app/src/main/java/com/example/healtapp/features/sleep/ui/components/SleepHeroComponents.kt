@@ -38,6 +38,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import com.example.healtapp.R
+import com.example.healtapp.core.ui.design.AreaSummaryCard
+import com.example.healtapp.core.ui.theme.areaSleepColor
 import androidx.compose.ui.unit.sp
 import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.components.AppCard
@@ -64,119 +68,41 @@ fun SleepHeroCard(
     consistencyPercent: Int,
     onEditGoalInProfile: () -> Unit,
 ) {
-    val progressSource = todaySleepHours
-    val progress = if (targetSleepHours > 0f) {
-        (progressSource / targetSleepHours).coerceIn(0f, 1.15f)
-    } else {
-        0f
-    }
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = AppMotion.tweenMedium(),
-        label = "sleep_ring",
-    )
-    val percent = if (targetSleepHours > 0f) {
-        ((progressSource / targetSleepHours) * 100f).roundToInt().coerceIn(0, 999)
-    } else {
-        0
-    }
-    val goalReached = progressSource >= targetSleepHours && targetSleepHours > 0f
-    val iconGrad = cardHeaderGradient(themedCardLavender(), 0.45f)
-
-    AppCard {
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(iconGrad)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Filled.Bedtime,
-                        contentDescription = null,
-                        tint = iconTintColor(),
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Сон сегодня",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = if (todaySleepHours > 0f) {
-                            "${SleepHelper.formatHours(todaySleepHours)} ч (пробуждение сегодня)"
-                        } else {
-                            "Нет записи за сегодня — добавьте ниже"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = if (todaySleepHours > 0f) {
-                            SleepHelper.formatHours(todaySleepHours) + " ч"
-                        } else {
-                            "—"
-                        },
-                        style = MaterialTheme.typography.displaySmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = buildString {
-                            append("Среднее за неделю: ${SleepHelper.formatHours(averageSleepHours)} ч")
-                            if (goalReached) append(" · отлично!")
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = "Цель: ${SleepHelper.formatHours(targetSleepHours)} ч",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (todaySleepHours > 0f && sleepQualityAverage > 0) {
-                        Text(
-                            text = "Качество $sleepQualityAverage/100 · стабильность $consistencyPercent%",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = contentPrimaryColor(),
-                        )
-                    }
-                }
-                SleepProgressRing(progress = animatedProgress, percent = percent)
-            }
-
-            TextButton(onClick = onEditGoalInProfile) {
-                Icon(
-                    Icons.Outlined.Flag,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+    val hasToday = todaySleepHours > 0f
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AreaSummaryCard(
+            title = stringResource(R.string.sleep_today),
+            value = if (hasToday) SleepHelper.formatHours(todaySleepHours) + " ч" else "—",
+            caption = if (hasToday) {
+                stringResource(
+                    R.string.sleep_caption_avg,
+                    SleepHelper.formatHours(averageSleepHours),
+                    SleepHelper.formatHours(targetSleepHours),
                 )
-                Text(
-                    text = "Изменить цель сна в профиле",
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
+            } else {
+                stringResource(R.string.sleep_caption_none)
+            },
+            accent = areaSleepColor(),
+            progress = if (targetSleepHours > 0f) (todaySleepHours / targetSleepHours).coerceIn(0f, 1f) else null,
+        )
+        if (hasToday && sleepQualityAverage > 0) {
+            Text(
+                text = stringResource(R.string.sleep_quality_line, sleepQualityAverage, consistencyPercent),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+        TextButton(onClick = onEditGoalInProfile) {
+            Icon(
+                Icons.Outlined.Flag,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = "Изменить цель сна в профиле",
+                modifier = Modifier.padding(start = 4.dp),
+            )
         }
     }
 }

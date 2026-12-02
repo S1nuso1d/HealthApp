@@ -13,7 +13,9 @@ from app.db.database import Base, get_db
 from app.main import app
 from app.models.user import User
 
-# Локальный backend/.env с реальным SMTP не должен ломать тесты (без исходящей почты).
+# Локальный backend/.env с реальной почтой не должен ломать тесты (без исходящей отправки).
+settings.BREVO_API_KEY = ""
+settings.BREVO_SENDER_EMAIL = ""
 settings.SMTP_HOST = ""
 settings.SMTP_USER = ""
 settings.SMTP_PASSWORD = ""

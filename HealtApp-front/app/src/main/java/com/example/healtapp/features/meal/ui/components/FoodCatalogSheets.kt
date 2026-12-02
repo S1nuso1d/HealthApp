@@ -31,6 +31,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,7 +44,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
+import com.example.healtapp.R
+import com.example.healtapp.features.meal.presentation.LabelScanViewModel
+import com.example.healtapp.features.meal.ui.createLabelCameraUri
+import java.util.Locale
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppTextField
@@ -196,6 +204,45 @@ fun AddCustomFoodSheet(
     var photoPreview by remember(visible) { mutableStateOf<Uri?>(null) }
     var showBarcodeScanner by remember(visible) { mutableStateOf(false) }
 
+    // --- Фото таблицы пищевой ценности: камера или галерея -> сервер -> форма на проверку ---
+    val labelVm: LabelScanViewModel = hiltViewModel()
+    val labelState by labelVm.state.collectAsStateWithLifecycle()
+    var labelWarnings by remember(visible) { mutableStateOf<List<String>>(emptyList()) }
+    var pendingLabelUri by remember(visible) { mutableStateOf<Uri?>(null) }
+
+    val labelCameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture(),
+    ) { success ->
+        val uri = pendingLabelUri
+        pendingLabelUri = null
+        if (success && uri != null) labelVm.recognize(context, uri)
+    }
+    fun startLabelCamera() {
+        val uri = createLabelCameraUri(context)
+        pendingLabelUri = uri
+        labelCameraLauncher.launch(uri)
+    }
+    val labelPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted -> if (granted) startLabelCamera() }
+    val labelGalleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let { labelVm.recognize(context, it) } }
+
+    fun fieldText(value: Float): String =
+        if (value % 1f == 0f) value.toInt().toString() else String.format(Locale.US, "%.1f", value)
+
+    LaunchedEffect(labelState.result) {
+        labelState.result?.let { r ->
+            r.calories100g?.let { calories = fieldText(it) }
+            r.proteinG100g?.let { protein = fieldText(it) }
+            r.fatG100g?.let { fat = fieldText(it) }
+            r.carbsG100g?.let { carbs = fieldText(it) }
+            labelWarnings = r.warnings
+            labelVm.consume()
+        }
+    }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -309,6 +356,61 @@ fun AddCustomFoodSheet(
                         onClick = ::requestBarcodeScan,
                         isSecondary = true,
                     )
+                }
+            }
+
+            AppCard {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = stringResource(R.string.label_scan_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = stringResource(R.string.label_scan_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    AppButton(
+                        text = stringResource(
+                            if (labelState.loading) R.string.label_scan_busy else R.string.label_scan_camera,
+                        ),
+                        onClick = {
+                            if (hasCameraPermission(context)) {
+                                startLabelCamera()
+                            } else {
+                                labelPermissionLauncher.launch(Manifest.permission.CAMERA)
+                            }
+                        },
+                        enabled = !labelState.loading,
+                    )
+                    AppButton(
+                        text = stringResource(R.string.label_scan_gallery),
+                        onClick = {
+                            labelGalleryLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        enabled = !labelState.loading,
+                        isSecondary = true,
+                    )
+                    labelState.error?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                    if (labelWarnings.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.label_scan_check),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        labelWarnings.forEach { warning ->
+                            Text(
+                                text = "• $warning",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
 

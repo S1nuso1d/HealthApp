@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.user import User
 from app.models.user_state import UserState
@@ -64,14 +65,13 @@ def create_user_state(
 def get_user_states(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    page: Page = Depends(page_params()),
 ):
-    states = (
+    return page.apply(
         db.query(UserState)
         .filter(UserState.user_id == current_user.id)
         .order_by(UserState.record_time.desc())
-        .all()
     )
-    return states
 
 
 @router.get(

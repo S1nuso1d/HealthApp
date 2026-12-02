@@ -25,9 +25,10 @@ fun brandingGradient(): List<Color> =
 @Composable
 fun heroBlockGradient(): List<Color> =
     if (isAppDarkTheme()) {
-        listOf(MintOnDarkSoft, SkyOnDarkSoft, Color(0xFF1B4A6B))
+        listOf(Color(0xFF1D5A57), Color(0xFF1B4F58), Color(0xFF17414A))
     } else {
-        listOf(MintPrimaryDark, SkyPrimary, SkyPrimaryDark)
+        // Тёмно-бирюзовый: белый текст на нём читается с контрастом не ниже 5:1
+        listOf(MintPrimaryDark, MintPrimary, SkyPrimaryDark)
     }
 
 @Composable
@@ -55,11 +56,8 @@ fun iconBadgeGradient(): List<Color> =
 
 @Composable
 fun scoreRingGradient(): List<Color> =
-    if (isAppDarkTheme()) {
-        listOf(Color.White, MintOnDark, Color.White)
-    } else {
-        listOf(Color.White, MintPrimary, Color.White)
-    }
+    // Кольцо лежит на тёмно-бирюзовом hero-блоке: акцент должен быть светлым, иначе сольётся с фоном
+    listOf(Color.White, HeroAccentSoft, Color.White)
 
 @Composable
 fun brandingAccentColor(): Color = MaterialTheme.colorScheme.primary

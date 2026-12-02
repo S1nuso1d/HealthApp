@@ -42,9 +42,15 @@ class SlidingWindowLimiter:
             if len(hits) >= limit:
                 return max(1, int(hits[0] + window_seconds - now) + 1)
             hits.append(now)
-            if not hits:
-                self._hits.pop(key, None)
+            self._maybe_prune(now)
             return 0
+
+    def _maybe_prune(self, now: float, max_keys: int = 5000) -> None:
+        """Чистит ключи, по которым давно не было запросов (иначе словарь растёт вечно)."""
+        if len(self._hits) <= max_keys:
+            return
+        for k in [k for k, q in self._hits.items() if not q or now - q[-1] > 3600]:
+            self._hits.pop(k, None)
 
     def reset(self) -> None:
         with self._lock:
@@ -54,12 +60,40 @@ class SlidingWindowLimiter:
 limiter = SlidingWindowLimiter()
 
 
+def _client_ip(request: Request) -> str:
+    """IP клиента. X-Forwarded-For учитывается только за доверенными прокси.
+
+    Прокси дописывает адрес соединения в КОНЕЦ списка, а левые элементы пишет сам
+    клиент — поэтому берём N-й справа, где N = TRUSTED_PROXY_COUNT.
+    """
+    proxies = settings.TRUSTED_PROXY_COUNT
+    if proxies > 0:
+        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        if len(parts) >= proxies:
+            return parts[-proxies]
+    return request.client.host if request.client else "unknown"
+
+
 def _client_key(request: Request, scope: str) -> str:
-    forwarded = request.headers.get("x-forwarded-for", "")
-    client_ip = forwarded.split(",")[0].strip() if forwarded else ""
-    if not client_ip and request.client:
-        client_ip = request.client.host
-    return f"{scope}:{client_ip or 'unknown'}"
+    return f"{scope}:{_client_ip(request)}"
+
+
+def enforce_key_limit(key: str, rule: str, fallback: tuple[int, int] = (5, 900)) -> None:
+    """Лимит по произвольному ключу (например, по email), а не по IP.
+
+    Нужен там, где атакующий может менять IP: подбор кода из письма, повторная
+    отправка писем на чужой адрес.
+    """
+    if not settings.RATE_LIMIT_ENABLED:
+        return
+    limit, window = _parse_rule(rule, fallback)
+    retry_after = limiter.check(key, limit, window)
+    if retry_after:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Слишком много попыток. Попробуйте позже.",
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def rate_limit(scope: str, rule: str, fallback: tuple[int, int] = (10, 60)):

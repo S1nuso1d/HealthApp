@@ -294,6 +294,9 @@ fun RegisterWizardNav(
         uiState.error?.let { err ->
             AuthMessageBanner(text = err, type = AuthMessageType.Error)
         }
+        uiState.infoMessage?.let { info ->
+            AuthMessageBanner(text = info, type = AuthMessageType.Info)
+        }
 
         when (uiState.registerStep) {
             RegisterStep.Verify -> {

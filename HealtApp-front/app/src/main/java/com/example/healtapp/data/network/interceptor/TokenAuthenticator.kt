@@ -12,7 +12,6 @@ import okhttp3.Authenticator
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.Route
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 class TokenAuthenticator @Inject constructor(
@@ -21,9 +20,10 @@ class TokenAuthenticator @Inject constructor(
     private val authApiProvider: Lazy<AuthApi>
 ) : Authenticator {
 
-    private val sessionExpiredNotified = AtomicBoolean(false)
-
     override fun authenticate(route: Route?, response: Response): Request? {
+        // Уже пробовали обновить токен для этого запроса и снова 401 — не зацикливаемся
+        if (responseCount(response) >= 2) return null
+
         val currentToken = tokenProvider.getToken()
         
         // If there's no token, we can't refresh
@@ -68,15 +68,33 @@ class TokenAuthenticator @Inject constructor(
                 response.request.newBuilder()
                     .header("Authorization", "Bearer ${tokenResponse.access_token}")
                     .build()
+            } catch (e: retrofit2.HttpException) {
+                // Сервер отверг refresh-токен — сессия действительно закончилась
+                if (e.code() == 400 || e.code() == 401) notifySessionExpiredOnce()
+                null
             } catch (e: Exception) {
-                notifySessionExpiredOnce()
+                // Нет сети, таймаут, 5xx: разлогинивать нельзя — это временный сбой,
+                // запрос просто не будет повторён
                 null
             }
         }
     }
 
+    private fun responseCount(response: Response): Int {
+        var count = 1
+        var prior = response.priorResponse
+        while (prior != null) {
+            count++
+            prior = prior.priorResponse
+        }
+        return count
+    }
+
     private fun notifySessionExpiredOnce() {
-        if (!sessionExpiredNotified.compareAndSet(false, true)) return
+        // Токена уже нет — о выходе уже сообщили. После нового входа токен появится
+        // снова, и следующее истечение сессии опять будет замечено (раньше флаг
+        // не сбрасывался до перезапуска приложения).
+        if (tokenProvider.getToken().isNullOrBlank()) return
         tokenProvider.clearCachedToken()
         runBlocking(Dispatchers.IO) {
             tokenStorage.clearToken()

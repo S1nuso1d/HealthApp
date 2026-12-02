@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import secrets
 import smtplib
@@ -6,11 +7,12 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.core.config import settings
-from app.core.rate_limit import auth_rate_limit
+from app.core.rate_limit import auth_rate_limit, enforce_key_limit
 from app.core.security import (
     REFRESH_TOKEN_TYPE,
     TokenError,
@@ -22,6 +24,7 @@ from app.core.security import (
     verify_password,
 )
 from app.db.database import get_db
+from app.models.password_reset import PasswordResetCode
 from app.models.pending_registration import PendingRegistration
 from app.models.profile import UserProfile
 from app.models.user import User
@@ -33,6 +36,7 @@ from app.schemas.user import (
     RegisterProfileDraft,
     RegisterStartResponse,
     RegisterVerify,
+    ResetPasswordBody,
     Token,
     UserCreate,
     RefreshTokenRequest,
@@ -41,7 +45,8 @@ from app.services import refresh_token_service
 from app.services.nutrition_targets_service import try_calculate_from_profile
 from app.services.account_deletion import delete_user_and_related_data
 from app.services.registration_email import (
-    send_password_reset_email,
+    email_delivery_configured,
+    send_password_reset_code_email,
     send_registration_verification_email,
 )
 from app.services.profile_display import age_from_birth_date, normalize_birth_date, validate_nickname
@@ -55,6 +60,7 @@ router = APIRouter(prefix="/auth", tags=["Auth"])
     "/check-nickname",
     response_model=NicknameCheckResponse,
     summary="Проверить, свободен ли никнейм",
+    dependencies=[Depends(auth_rate_limit)],  # без лимита можно перебирать чужие никнеймы
 )
 def check_nickname(
     nickname: str = Query(..., min_length=1, max_length=32),
@@ -77,7 +83,7 @@ def check_nickname(
 
 
 def _smtp_failure_user_message(exc: BaseException) -> str:
-    """Человекочитаемое сообщение для ответа API при ошибке SMTP."""
+    """Человекочитаемое сообщение для ответа API при ошибке отправки почты."""
     if isinstance(exc, smtplib.SMTPAuthenticationError) and exc.args:
         code = exc.args[0]
         resp = exc.args[1] if len(exc.args) > 1 else b""
@@ -91,7 +97,73 @@ def _smtp_failure_user_message(exc: BaseException) -> str:
                     "и укажи в backend/.env в SMTP_PASSWORD. Если в пароле есть символы вроде +, "
                     "заключи значение в кавычки: SMTP_PASSWORD=\"...\"."
                 )
+    if settings.is_production:
+        # Текст ошибки SMTP может раскрыть хост, логин и детали инфраструктуры
+        return "Не удалось отправить письмо. Попробуйте позже."
     return f"Не удалось отправить письмо: {exc!s}"
+
+
+def _ensure_mail_config_or_400() -> None:
+    """Если канал задан частично — 400 с понятной подсказкой."""
+    if settings.BREVO_API_KEY.strip():
+        sender = (settings.BREVO_SENDER_EMAIL or settings.SMTP_FROM or settings.SMTP_USER or "").strip()
+        if not sender:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "Задан BREVO_API_KEY, но нет адреса отправителя. "
+                    "Укажи BREVO_SENDER_EMAIL (тот же email, что подтверждён в Brevo)."
+                ),
+            )
+        return
+    if settings.SMTP_HOST.strip():
+        if not settings.SMTP_USER.strip() or not settings.SMTP_PASSWORD.strip():
+            logger.warning(
+                "mail: SMTP_HOST=%r задан, но пустой SMTP_USER или SMTP_PASSWORD",
+                settings.SMTP_HOST,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    "В backend/.env задан SMTP_HOST, но пусты SMTP_USER или SMTP_PASSWORD. "
+                    "Либо заполни их, либо добавь BREVO_API_KEY (HTTPS, работает без VPN)."
+                ),
+            )
+
+
+def _validate_profile_identity(
+    draft: RegisterProfileDraft, db: Session
+) -> tuple[str, str, str | None]:
+    """Проверяет имя/фамилию/никнейм анкеты до создания аккаунта."""
+    first_name = (draft.first_name or "").strip()
+    last_name = (draft.last_name or "").strip()
+    if not first_name or not last_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Укажите имя и фамилию",
+        )
+    nickname: str | None = None
+    nickname_raw = (draft.nickname or "").strip() or None
+    if nickname_raw:
+        try:
+            nickname = validate_nickname(nickname_raw)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(exc),
+            ) from exc
+        if nickname:
+            taken = (
+                db.query(UserProfile)
+                .filter(func.lower(UserProfile.nickname) == nickname.lower())
+                .first()
+            )
+            if taken:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Этот никнейм уже занят",
+                )
+    return first_name, last_name, nickname
 
 
 def _normalize_code(raw: str) -> str:
@@ -110,13 +182,12 @@ def _normalize_code(raw: str) -> str:
 )
 def register_start(user_data: UserCreate, db: Session = Depends(get_db)):
     email = str(user_data.email).lower().strip()
+    # Не даём засыпать чужой адрес письмами (IP-лимита мало: IP можно менять)
+    enforce_key_limit(f"reg_start:{email}", "3/900")
 
     existing = db.query(User).filter(User.email == email).first()
     if existing:
-        logger.info(
-            "register_start: 400 — пользователь уже есть (%s). Нужен вход, а не повторная регистрация.",
-            email,
-        )
+        logger.info("register_start: 400 — email уже зарегистрирован")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
@@ -125,16 +196,7 @@ def register_start(user_data: UserCreate, db: Session = Depends(get_db)):
             ),
         )
 
-    if settings.SMTP_HOST.strip():
-        if not settings.SMTP_USER.strip() or not settings.SMTP_PASSWORD.strip():
-            logger.warning(
-                "register_start: 400 — в .env задан SMTP_HOST=%r, но пустой SMTP_USER или SMTP_PASSWORD",
-                settings.SMTP_HOST,
-            )
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="В backend/.env задан SMTP_HOST, но пусты SMTP_USER или SMTP_PASSWORD. Проверь файл и перезапусти сервер.",
-            )
+    _ensure_mail_config_or_400()
 
     code = f"{secrets.randbelow(1_000_000):06d}"
     now = datetime.now(timezone.utc)
@@ -153,29 +215,39 @@ def register_start(user_data: UserCreate, db: Session = Depends(get_db)):
     db.add(pending)
     db.commit()
 
+    mail_ok = True
     try:
         send_registration_verification_email(email, code)
     except Exception as e:
-        db.query(PendingRegistration).filter(PendingRegistration.email == email).delete()
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=_smtp_failure_user_message(e),
-        ) from e
+        mail_ok = False
+        if settings.is_production:
+            db.query(PendingRegistration).filter(PendingRegistration.email == email).delete()
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=_smtp_failure_user_message(e),
+            ) from e
+        # Dev: код в консоли ([HealthApp mail dev]) — регистрацию не рвём, пользователю не светим детали.
+        logger.warning(
+            "register_start: почта недоступна (%s) — в APP_ENV=%s код смотри в консоли backend.",
+            e,
+            settings.APP_ENV,
+        )
 
-    if settings.SMTP_HOST:
-        msg = (
+    if not email_delivery_configured() or not mail_ok:
+        logger.info(
+            "register_start: письмо пользователю не обещаем (configured=%s ok=%s)",
+            email_delivery_configured(),
+            mail_ok,
+        )
+
+    # Одинаковый ответ: без технических деталей про SMTP/Brevo/консоль.
+    return RegisterStartResponse(
+        message=(
             "Код отправлен на почту. Если письма нет — проверь папку «Спам» "
             "и правильность адреса."
-        )
-    else:
-        msg = (
-            "Почта не настроена на сервере (переменная SMTP_HOST пустая): "
-            "реального письма не будет. Открой консоль, где запущен backend — "
-            "там строка [HealthApp mail dev] с кодом. "
-            "Чтобы код приходил на email, задай SMTP_* в .env (см. backend/.env.example)."
-        )
-    return RegisterStartResponse(message=msg)
+        ),
+    )
 
 
 @router.post(
@@ -186,6 +258,9 @@ def register_start(user_data: UserCreate, db: Session = Depends(get_db)):
 )
 def register_complete(body: RegisterVerify, db: Session = Depends(get_db)):
     email = str(body.email).lower().strip()
+    # Код — 6 цифр (1 млн вариантов): без лимита по email его можно подобрать,
+    # меняя IP. 5 попыток на 15 минут на один адрес.
+    enforce_key_limit(f"reg_code:{email}", "5/900")
     code = _normalize_code(body.code)
     if len(code) != 6:
         raise HTTPException(
@@ -232,51 +307,20 @@ def register_complete(body: RegisterVerify, db: Session = Depends(get_db)):
             detail="Неверный код",
         )
 
-    new_user = User(
-        email=email,
-        hashed_password=pending.hashed_password,
-    )
+    draft: RegisterProfileDraft | None = body.profile
+    first_name = last_name = ""
+    nickname: str | None = None
+    if draft is not None:
+        # Анкету проверяем ДО создания аккаунта: иначе при ошибке (например, ник занят)
+        # код уже «сгорел», и регистрацию приходится начинать заново.
+        first_name, last_name, nickname = _validate_profile_identity(draft, db)
+
+    new_user = User(email=email, hashed_password=pending.hashed_password)
     db.add(new_user)
-    db.delete(pending)
-    db.commit()
-    db.refresh(new_user)
+    db.flush()  # нужен id; транзакцию фиксируем один раз в конце
 
     profile = UserProfile(user_id=new_user.id)
-    draft: RegisterProfileDraft | None = body.profile
     if draft is not None:
-        first_name = (draft.first_name or "").strip()
-        last_name = (draft.last_name or "").strip()
-        if not first_name or not last_name:
-            db.delete(new_user)
-            db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Укажите имя и фамилию",
-            )
-        nickname_raw = (draft.nickname or "").strip() or None
-        nickname = None
-        if nickname_raw:
-            try:
-                nickname = validate_nickname(nickname_raw)
-            except ValueError as exc:
-                db.delete(new_user)
-                db.commit()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=str(exc),
-                ) from exc
-            taken = (
-                db.query(UserProfile)
-                .filter(func.lower(UserProfile.nickname) == nickname.lower())
-                .first()
-            )
-            if taken:
-                db.delete(new_user)
-                db.commit()
-                raise HTTPException(
-                    status_code=status.HTTP_400_BAD_REQUEST,
-                    detail="Этот никнейм уже занят",
-                )
         profile.first_name = first_name
         profile.last_name = last_name
         profile.nickname = nickname
@@ -316,7 +360,16 @@ def register_complete(body: RegisterVerify, db: Session = Depends(get_db)):
             profile.target_steps = targets.target_steps
     profile.onboarding_completed = True
     db.add(profile)
-    db.commit()
+    db.delete(pending)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Не удалось завершить регистрацию: email или никнейм уже заняты",
+        ) from None
+    db.refresh(new_user)
 
     access_token = create_access_token(data={"sub": str(new_user.id)})
     refresh_token = create_refresh_token(data={"sub": str(new_user.id)})
@@ -407,12 +460,14 @@ def refresh_token(
     if refresh_token_service.issued_before_cutoff(user, payload.get("iat")):
         raise invalid_token
 
-    refresh_token_service.revoke(
+    if not refresh_token_service.revoke(
         db,
         jti=jti,
         user_id=user.id,
         expires_at=token_expiry(payload),
-    )
+    ):
+        # Параллельный запрос уже потратил этот токен — второй пары не выдаём
+        raise invalid_token
 
     new_access_token = create_access_token(data={"sub": str(user.id)})
     new_refresh_token = create_refresh_token(data={"sub": str(user.id)})
@@ -440,50 +495,104 @@ def logout(
     return {"message": "Сессии завершены"}
 
 
+def _reset_code_hash(email: str, code: str) -> str:
+    return hashlib.sha256(f"{settings.SECRET_KEY}:reset:{email}:{code}".encode("utf-8")).hexdigest()
+
+
 @router.post(
     "/forgot-password",
     dependencies=[Depends(auth_rate_limit)],
     response_model=RegisterStartResponse,
-    summary="Сброс пароля — временный пароль на email",
-    description="Если аккаунт существует, на почту уходит 8-значный временный пароль. Ответ одинаковый, чтобы не подбирать email.",
+    summary="Сброс пароля — код на email",
+    description="Если аккаунт существует, на почту уходит 6-значный код. Пароль не меняется до ввода кода. Ответ одинаковый, чтобы не подбирать email.",
 )
 def forgot_password(body: ForgotPasswordBody, db: Session = Depends(get_db)):
     email = str(body.email).lower().strip()
+    # Пароль здесь НЕ меняется: на почту уходит код, пароль меняется в /reset-password.
+    # Раньше любой, кто знал чужой email, мог сбросить пароль владельца.
+    enforce_key_limit(f"forgot:{email}", "3/3600")
 
-    if settings.SMTP_HOST.strip():
-        if not settings.SMTP_USER.strip() or not settings.SMTP_PASSWORD.strip():
-            logger.warning(
-                "forgot_password: SMTP_HOST задан, но пусты SMTP_USER или SMTP_PASSWORD",
-            )
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail="В backend/.env задан SMTP_HOST, но пусты SMTP_USER или SMTP_PASSWORD.",
-            )
+    _ensure_mail_config_or_400()
 
     public_msg = (
-        "Если этот email зарегистрирован в HealthApp, на него отправлен временный пароль из 8 цифр. "
-        "Войди с ним и в разделе «Профиль» смени пароль на свой."
+        "Если этот email зарегистрирован в HealthApp, мы отправили на него код для сброса пароля. "
+        f"Код действует {settings.REGISTRATION_CODE_TTL_MINUTES} минут."
     )
 
     user = db.query(User).filter(User.email == email).first()
     if not user:
-        logger.info("forgot_password: email не найден %s — пароль не меняем", email)
+        logger.info("forgot_password: email не найден")
         return RegisterStartResponse(message=public_msg)
 
-    plain = f"{secrets.randbelow(10**8):08d}"
+    code = f"{secrets.randbelow(10**6):06d}"
+    now = datetime.now(timezone.utc)
+    row = db.query(PasswordResetCode).filter(PasswordResetCode.email == email).first()
+    if row is None:
+        row = PasswordResetCode(email=email, created_at=now)
+        db.add(row)
+    row.code_hash = _reset_code_hash(email, code)
+    row.attempts = 0
+    row.expires_at = now + timedelta(minutes=settings.REGISTRATION_CODE_TTL_MINUTES)
+    row.created_at = now
+    db.commit()
+
     try:
-        send_password_reset_email(email, plain)
+        send_password_reset_code_email(email, code)
     except Exception as e:
+        db.delete(row)
+        db.commit()
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail=_smtp_failure_user_message(e),
         ) from e
 
-    user.hashed_password = get_password_hash(plain)
+    logger.info("forgot_password: код сброса отправлен user_id=%s", user.id)
+    return RegisterStartResponse(message=public_msg)
+
+
+@router.post(
+    "/reset-password",
+    dependencies=[Depends(auth_rate_limit)],
+    response_model=RegisterStartResponse,
+    summary="Сброс пароля по коду из письма",
+    description="Проверяет код из письма и задаёт новый пароль. Все прежние сессии завершаются.",
+)
+def reset_password(body: ResetPasswordBody, db: Session = Depends(get_db)):
+    email = str(body.email).lower().strip()
+    enforce_key_limit(f"reset:{email}", "5/900")  # 6 цифр нельзя оставлять без лимита по адресу
+
+    invalid = HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail="Неверный или просроченный код",
+    )
+    row = db.query(PasswordResetCode).filter(PasswordResetCode.email == email).first()
+    if row is None:
+        raise invalid
+
+    expires = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > expires or row.attempts >= 5:
+        db.delete(row)
+        db.commit()
+        raise invalid
+
+    code = _normalize_code(body.code)
+    if not secrets.compare_digest(row.code_hash, _reset_code_hash(email, code)):
+        row.attempts += 1
+        db.commit()
+        raise invalid
+
+    user = db.query(User).filter(User.email == email).first()
+    if user is None:
+        db.delete(row)
+        db.commit()
+        raise invalid
+
+    user.hashed_password = get_password_hash(body.new_password)
+    db.delete(row)
     db.commit()
     refresh_token_service.revoke_all_for_user(db, user, reason="password_reset")
-    logger.info("forgot_password: отправлен сброс для user_id=%s", user.id)
-    return RegisterStartResponse(message=public_msg)
+    logger.info("reset_password: пароль изменён user_id=%s", user.id)
+    return RegisterStartResponse(message="Пароль изменён. Войди с новым паролем.")
 
 
 @router.post(

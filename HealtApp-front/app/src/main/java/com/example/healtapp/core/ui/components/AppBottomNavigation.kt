@@ -1,17 +1,18 @@
 package com.example.healtapp.core.ui.components
 
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -28,18 +29,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.healtapp.core.navigation.BottomNavItem
-import com.example.healtapp.core.ui.theme.brandingGradient
-import com.example.healtapp.core.ui.theme.accentColor
-import com.example.healtapp.core.ui.theme.contentSecondaryColor
-import com.example.healtapp.core.ui.theme.heroContentColor
-import com.example.healtapp.core.ui.theme.isAppDarkTheme
+import com.example.healtapp.core.ui.animation.AppMotion
+import com.example.healtapp.core.ui.haptics.rememberAppHaptics
 
+/**
+ * Плавающая нижняя панель-«таблетка»: тёмная на светлой теме и светлая на тёмной.
+ * Подпись показывается только у выбранного пункта и плавно выезжает рядом с иконкой —
+ * панель остаётся компактной, а текущий раздел всегда назван (доступность не страдает:
+ * у каждой иконки есть contentDescription).
+ */
 @Composable
 fun AppBottomNavigation(
     items: List<BottomNavItem>,
@@ -47,36 +51,34 @@ fun AppBottomNavigation(
     onItemClick: (BottomNavItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-    val borderColor = MaterialTheme.colorScheme.outline.copy(
-        alpha = if (isAppDarkTheme()) 0.2f else 0.05f,
-    )
+    val shape = RoundedCornerShape(32.dp)
+    val haptics = rememberAppHaptics()
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-            .border(
-                width = 1.dp,
-                color = borderColor,
-                shape = shape,
-            )
             .navigationBarsPadding()
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .shadow(elevation = 10.dp, shape = shape, clip = false)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.onBackground)
+                .padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             items.forEach { item ->
-                val selected = item.route == currentRoute
                 BottomNavItemCell(
                     item = item,
-                    selected = selected,
-                    onClick = { onItemClick(item) },
-                    modifier = Modifier.weight(1f),
+                    selected = item.route == currentRoute,
+                    onClick = {
+                        if (item.route != currentRoute) haptics.tick()
+                        onItemClick(item)
+                    },
                 )
             }
         }
@@ -84,78 +86,68 @@ fun AppBottomNavigation(
 }
 
 @Composable
-private fun BottomNavItemCell(
+private fun RowScope.BottomNavItemCell(
     item: BottomNavItem,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (selected) 1.06f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "nav_scale",
+    val barContent = MaterialTheme.colorScheme.background
+    // Выбранный пункт «забирает» больше места, но делит ширину панели пропорционально:
+    // на узких экранах и при крупном шрифте подпись обрежется многоточием, а не вылезет.
+    val cellWeight by animateFloatAsState(
+        targetValue = if (selected) 2.6f else 1f,
+        animationSpec = AppMotion.tweenMedium(),
+        label = "nav_cell_weight",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.08f else 1f,
+        animationSpec = AppMotion.springGentle(),
+        label = "nav_icon_scale",
     )
     val pillAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = tween(durationMillis = 180),
-        label = "nav_pill",
+        targetValue = if (selected) 0.16f else 0f,
+        animationSpec = AppMotion.tweenShort(),
+        label = "nav_pill_alpha",
     )
 
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+    Row(
+        horizontalArrangement = Arrangement.Center,
+        modifier = Modifier
+            .weight(cellWeight)
+            .height(48.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(barContent.copy(alpha = pillAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
+                role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(vertical = 6.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (pillAlpha > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 52.dp, height = 36.dp)
-                        .scale(pillAlpha)
-                        .clip(RoundedCornerShape(if (isAppDarkTheme()) 6.dp else 14.dp))
-                        .background(
-                            Brush.linearGradient(brandingGradient()),
-                        ),
-                )
-            }
-            Icon(
-                imageVector = item.icon,
-                contentDescription = item.title,
-                modifier = Modifier
-                    .size(26.dp)
-                    .scale(scale),
-                tint = if (selected) heroContentColor() else contentSecondaryColor(),
-            )
-        }
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) accentColor() else contentSecondaryColor(),
-            maxLines = 1,
-            softWrap = false,
+        Icon(
+            imageVector = item.icon,
+            contentDescription = item.title,
+            modifier = Modifier
+                .size(24.dp)
+                .scale(iconScale),
+            tint = barContent.copy(alpha = if (selected) 1f else 0.62f),
         )
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .size(width = 20.dp, height = 3.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(
-                        Brush.horizontalGradient(brandingGradient()),
-                    ),
+        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(animationSpec = AppMotion.tweenMedium()) + fadeIn(),
+            exit = shrinkHorizontally(animationSpec = AppMotion.tweenShort()) + fadeOut(),
+        ) {
+            Text(
+                text = item.title,
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = barContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        } else {
-            Box(modifier = Modifier.height(3.dp))
         }
     }
 }

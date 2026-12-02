@@ -1,15 +1,22 @@
-# Сборка подписанного AAB для Internal testing в Play Console.
-# Нужны: keystore.properties, Docker/API не обязателен для самой сборки.
+# Build signed AAB for Play Console Internal testing.
+# Requires: keystore.properties (API/Docker not needed for the build itself).
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot\..
 
 if (-not (Test-Path "keystore.properties")) {
-    throw "Нет keystore.properties — сначала создайте upload keystore"
+    throw "Missing keystore.properties - create upload keystore first"
+}
+
+# AGP needs JDK 11+. Prefer Android Studio JBR over system Java 8.
+$jbr = "C:\Program Files\Android\Android Studio\jbr"
+if (Test-Path "$jbr\bin\java.exe") {
+    $env:JAVA_HOME = $jbr
+    $env:PATH = "$jbr\bin;" + $env:PATH
 }
 
 .\gradlew.bat :app:bundleRelease
 Write-Host ""
 Write-Host "AAB: app\build\outputs\bundle\release\app-release.aab"
-Write-Host "Дальше: Play Console → Testing → Internal testing → Create release → Upload AAB"
-Write-Host "Data safety: заполните по docs/PLAY_DATA_SAFETY.md"
+Write-Host "Next: Play Console -> Testing -> Internal testing -> Create release -> Upload AAB"
+Write-Host "Data safety: fill from docs/PLAY_DATA_SAFETY.md"

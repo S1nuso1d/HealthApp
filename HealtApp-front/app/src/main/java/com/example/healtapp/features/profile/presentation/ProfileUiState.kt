@@ -16,7 +16,7 @@ data class ProfileIntegrationUi(
 )
 
 data class ProfileUiState(
-    val fullName: String = "Даниил",
+    val fullName: String = "",
     val age: Int = 22,
     val sex: String = "Мужской",
     val heightCm: Int = 180,

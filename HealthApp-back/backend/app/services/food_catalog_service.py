@@ -1,12 +1,28 @@
 from __future__ import annotations
 
+import logging
+import time
+from functools import partial
+
+import anyio
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.food_catalog import FoodCatalogItem
 from app.schemas.food_catalog import FoodCatalogItemOut, FoodCatalogUpsertBody
-from app.services import openfoodfacts_client
+from app.services import barcode_utils, fatsecret_catalog, fatsecret_client, openfoodfacts_client
 from app.services.food_image_storage import find_food_image_path
+
+
+logger = logging.getLogger(__name__)
+
+# Короткий кэш в памяти для FatSecret: экономит запросы при повторных сканированиях.
+# Данные FatSecret в общий каталог НЕ сохраняем — условия их API могут запрещать хранение.
+_FS_CACHE: dict[str, tuple[float, dict | None]] = {}
+_FS_TTL_HIT = 3600.0
+_FS_TTL_MISS = 600.0
+_FS_CACHE_MAX = 2000
 
 
 def _has_full_macros(
@@ -133,18 +149,27 @@ def upsert_item(
         )
         db.add(row)
     else:
-        if body.name:
+        # Каталог общий для всех пользователей, поэтому ошибочная или злонамеренная правка
+        # (калории «999» у чужого продукта) увидели бы все. Перезаписывать значения может только
+        # автор своей пользовательской записи и импорт из Open Food Facts; остальные лишь
+        # ДОПОЛНЯЮТ пустые поля.
+        trusted = source == "openfoodfacts" or (
+            row.created_by_user_id == user_id and row.source in ("user", "user_completed")
+        )
+
+        def _take(current, incoming):
+            if incoming is None:
+                return current
+            return incoming if (trusted or current is None) else current
+
+        if body.name and trusted:
             row.name = body.name.strip() or row.name
-        if body.brand is not None:
+        if body.brand is not None and (trusted or not row.brand):
             row.brand = body.brand
-        if body.calories_100g is not None:
-            row.calories_100g = body.calories_100g
-        if body.protein_g_100g is not None:
-            row.protein_g_100g = body.protein_g_100g
-        if body.fat_g_100g is not None:
-            row.fat_g_100g = body.fat_g_100g
-        if body.carbs_g_100g is not None:
-            row.carbs_g_100g = body.carbs_g_100g
+        row.calories_100g = _take(row.calories_100g, body.calories_100g)
+        row.protein_g_100g = _take(row.protein_g_100g, body.protein_g_100g)
+        row.fat_g_100g = _take(row.fat_g_100g, body.fat_g_100g)
+        row.carbs_g_100g = _take(row.carbs_g_100g, body.carbs_g_100g)
         if body.off_image_url and not row.off_image_url:
             row.off_image_url = body.off_image_url
         if source == "user_completed":
@@ -221,15 +246,63 @@ def merge_off_into_db(
     )
 
 
+async def _fatsecret_lookup(ean: str) -> dict | None:
+    """Нормализованный продукт из FatSecret (на 100 г) или None; ошибки не пробрасываем."""
+    key, secret = settings.FATSECRET_CONSUMER_KEY, settings.FATSECRET_CONSUMER_SECRET
+    if not key or not secret:
+        return None
+    now = time.monotonic()
+    cached = _FS_CACHE.get(ean)
+    if cached and cached[0] > now:
+        return cached[1]
+    try:
+        payload = await anyio.to_thread.run_sync(
+            partial(
+                fatsecret_client.lookup_food_by_barcode,
+                key,
+                secret,
+                ean,
+                region=settings.FATSECRET_REGION,
+                language=settings.FATSECRET_LANGUAGE,
+            )
+        )
+    except Exception:  # noqa: BLE001 — сбой внешнего сервиса не должен ломать сканирование
+        logger.warning("fatsecret: поиск по штрихкоду не удался", exc_info=True)
+        return None
+    product = fatsecret_catalog.parse_fatsecret_food(payload, ean) if payload else None
+    if len(_FS_CACHE) >= _FS_CACHE_MAX:
+        _FS_CACHE.clear()
+    _FS_CACHE[ean] = (now + (_FS_TTL_HIT if product else _FS_TTL_MISS), product)
+    return product
+
+
 async def resolve_barcode(db: Session, code: str, user_id: int, request_base: str) -> FoodCatalogItemOut | None:
-    local = get_by_barcode(db, code)
+    """Порядок: наш каталог -> Open Food Facts -> FatSecret (если настроен).
+
+    Код с неверной контрольной цифрой отбрасываем сразу: ошибка распознавания в одной цифре
+    иначе вернула бы чужой продукт.
+    """
+    normalized = barcode_utils.clean_barcode(code)
+    if normalized is None:
+        return None
+    ean = barcode_utils.to_ean13(normalized)
+
+    local = get_by_barcode(db, ean)
+    if local is None and normalized != ean:
+        local = get_by_barcode(db, normalized)
     if local and local.is_complete:
         return item_to_out(local, request_base)
 
-    off = await openfoodfacts_client.fetch_product_by_barcode(code)
+    off = await openfoodfacts_client.fetch_product_by_barcode(ean)
     if off:
         row = merge_off_into_db(db, off, user_id)
         return item_to_out(row, request_base)
+
+    fatsecret = await _fatsecret_lookup(ean)
+    if fatsecret and not (local and local.is_complete):
+        # Неполную запись из нашего каталога FatSecret не затирает: показываем его
+        # результат пользователю, а решение «сохранить» остаётся за ним (через /foods/catalog).
+        return dict_to_out(fatsecret, request_base)
 
     if local:
         return item_to_out(local, request_base)

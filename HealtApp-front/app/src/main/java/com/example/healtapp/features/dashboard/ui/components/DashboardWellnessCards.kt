@@ -2,6 +2,7 @@ package com.example.healtapp.features.dashboard.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -209,6 +210,7 @@ fun DashboardScoresCard(
     modifier: Modifier = Modifier,
 ) {
     val animatedHealth by animateFloatAsState(scores.healthScore / 100f, tween(AppMotion.MEDIUM_MS), label = "health")
+    val shownHealth by animateIntAsState(scores.healthScore, tween(AppMotion.LONG_MS), label = "health_value")
     AppCard(modifier = modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("Индекс здоровья", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -217,7 +219,7 @@ fun DashboardScoresCard(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text("${scores.healthScore}/100", style = MaterialTheme.typography.headlineSmall, color = contentPrimaryColor(), fontWeight = FontWeight.Bold)
+            Text("$shownHealth/100", style = MaterialTheme.typography.headlineSmall, color = contentPrimaryColor(), fontWeight = FontWeight.Bold)
             LinearProgressIndicator(
                 progress = { animatedHealth },
                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),

@@ -1,0 +1,16 @@
+# Секреты и локальные данные не должны попадать в образ
+.env
+.env.*
+!.env.example
+*.db
+*.db.*
+*.bak*
+uploads/
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.idea/
+structure.txt

@@ -12,14 +12,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColors = lightColorScheme(
-    primary = SkyPrimary,
+    primary = BrandTeal,
     onPrimary = AppSurface,
-    primaryContainer = Color(0xFFD2E9FF),
+    primaryContainer = Color(0xFFD5E8E5),
     onPrimaryContainer = TextPrimary,
-    secondary = MintPrimary,
+    secondary = AccentWater,
     onSecondary = AppSurface,
-    secondaryContainer = Color(0xFFD4F5E8),
+    secondaryContainer = Color(0xFFD3E9EE),
     onSecondaryContainer = TextPrimary,
+    tertiary = AccentSleep,
+    onTertiary = AppSurface,
+    tertiaryContainer = Color(0xFFE3E4F8),
+    onTertiaryContainer = TextPrimary,
     background = AppBackground,
     onBackground = TextPrimary,
     surface = AppSurface,
@@ -27,6 +31,7 @@ private val LightColors = lightColorScheme(
     surfaceVariant = AppSurfaceSoft,
     onSurfaceVariant = TextSecondary,
     outline = BorderSoft,
+    outlineVariant = DividerSoft,
     error = ErrorColor
 )
 
@@ -38,16 +43,16 @@ private val LightColors = lightColorScheme(
  * secondary — мята), поэтому один и тот же экран узнаётся в обеих темах.
  */
 private val DarkColors = darkColorScheme(
-    primary = SkyOnDark,
-    onPrimary = Color(0xFF03252E),
-    primaryContainer = Color(0xFF1B3E52),
-    onPrimaryContainer = Color(0xFFD3E9FF),
-    secondary = MintOnDark,
-    onSecondary = Color(0xFF00251C),
-    secondaryContainer = Color(0xFF14453A),
-    onSecondaryContainer = Color(0xFFCFF6EA),
-    tertiary = Color(0xFFA8C7CB),
-    onTertiary = Color(0xFF0D2B30),
+    primary = BrandTealOnDark,
+    onPrimary = Color(0xFF06201D),
+    primaryContainer = Color(0xFF1B4A46),
+    onPrimaryContainer = Color(0xFFD5F2EE),
+    secondary = AccentWaterOnDark,
+    onSecondary = Color(0xFF03242B),
+    secondaryContainer = Color(0xFF17454F),
+    onSecondaryContainer = Color(0xFFD0EEF4),
+    tertiary = AccentSleepOnDark,
+    onTertiary = Color(0xFF14163F),
     background = AppBackgroundDark,
     onBackground = TextPrimaryDark,
     surface = AppSurfaceDark,
@@ -55,7 +60,7 @@ private val DarkColors = darkColorScheme(
     surfaceVariant = AppSurfaceSoftDark,
     onSurfaceVariant = TextSecondaryDark,
     outline = BorderSoftDark,
-    outlineVariant = Color(0xFF1E3A40),
+    outlineVariant = Color(0xFF25332F),
     error = Color(0xFFFF8A80),
     onError = Color(0xFF3A0906),
 )
@@ -66,7 +71,7 @@ fun HealthAppTheme(
     /**
      * Material You: подхватывать цвета обоев системы.
      *
-     * Выключено по умолчанию — мята и небо это бренд приложения, и подменять их
+     * Выключено по умолчанию — бирюзовый бренд и цвета областей (сон, вода, движение, еда) и подменять их
      * обоями стоит только по явному желанию пользователя.
      */
     dynamicColor: Boolean = false,

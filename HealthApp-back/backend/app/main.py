@@ -4,6 +4,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
@@ -47,6 +48,12 @@ from app.api.gamification import router as gamification_router
 from app.api.social import router as social_router
 from app.api.pills import router as pills_router
 from app.api.cycle import router as cycle_router
+from app.api.day_tags import router as day_tags_router
+from app.api.idempotency import IdempotentReplay
+from app.api.meta import router as meta_router
+from app.api.nutrition_label import router as nutrition_label_router
+from app.api.weekly_story import router as weekly_story_router
+from app.core.app_version import install_app_version_gate
 
 
 logger = logging.getLogger(__name__)
@@ -105,7 +112,17 @@ if not settings.is_production:
     Base.metadata.create_all(bind=engine)
 
 install_middleware(app)
+install_app_version_gate(app)
 install_exception_handlers(app)
+
+
+@app.exception_handler(IdempotentReplay)
+async def _idempotent_replay(_request, exc: IdempotentReplay):
+    """Повторный запрос с тем же Idempotency-Key: отдаём прежний результат, ничего не создавая."""
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(status_code=200, content=exc.payload, headers={"Idempotent-Replay": "true"})
+
 
 app.add_middleware(
     CORSMiddleware,
@@ -114,8 +131,11 @@ app.add_middleware(
     allow_credentials="*" not in settings.ALLOWED_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=[REQUEST_ID_HEADER],
+    expose_headers=[REQUEST_ID_HEADER, "X-Has-More", "X-Page-Limit"],
 )
+# Сжатие ответов: списки истории и аналитика — это JSON, он сжимается в 5–10 раз.
+# Добавлено после CORS, значит оборачивает его снаружи (так и должно быть).
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 app.include_router(auth_router)
 app.include_router(profile_router)
@@ -139,6 +159,10 @@ app.include_router(gamification_router)
 app.include_router(social_router)
 app.include_router(pills_router)
 app.include_router(cycle_router)
+app.include_router(meta_router)
+app.include_router(day_tags_router)
+app.include_router(nutrition_label_router)
+app.include_router(weekly_story_router)
 
 
 @app.get("/", tags=["Service"], summary="Проверка, что API отвечает")

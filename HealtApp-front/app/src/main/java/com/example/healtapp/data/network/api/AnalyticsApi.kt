@@ -24,6 +24,9 @@ interface AnalyticsApi {
     @GET("analytics/influence-factors")
     suspend fun getInfluenceFactors(@Query("days") days: Int = 14): com.example.healtapp.data.network.dto.analytics.InfluenceFactorsResponseDto
 
+    @GET("analytics/weekly-story")
+    suspend fun getWeeklyStory(): com.example.healtapp.data.network.dto.analytics.WeeklyStoryDto
+
     @GET("analytics/compare")
     suspend fun compareRuns(): com.example.healtapp.data.network.dto.analytics.AnalyticsCompareDto
 

@@ -57,6 +57,25 @@ val termsOfServiceUrl = localProperties.getProperty(
     "https://healthapp.app/legal/terms",
 )
 val sentryDsn = localProperties.getProperty("SENTRY_DSN", "")
+/** Бесплатный ключ: https://carto.com/basemaps/apikey/ — без него Carto рисует водяной знак. */
+val cartoApiKey = localProperties.getProperty("CARTO_API_KEY", "")
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
+// Защита от релиза, который смотрит на локальный сервер: release-сборка обязана
+// использовать HTTPS-адрес в PROD_API_BASE_URL (local.properties или CI).
+gradle.taskGraph.whenReady {
+    val releaseBuild = allTasks.any { task ->
+        task.project == project &&
+            (task.name.startsWith("assemble") || task.name.startsWith("bundle")) &&
+            task.name.endsWith("Release")
+    }
+    if (releaseBuild && !prodApiBaseUrl.startsWith("https://")) {
+        throw GradleException(
+            "PROD_API_BASE_URL должен начинаться с https:// для release-сборки (сейчас: $prodApiBaseUrl)"
+        )
+    }
+}
 
 android {
     namespace = "com.example.healtapp"
@@ -65,7 +84,7 @@ android {
     defaultConfig {
         applicationId = "com.healthapp.android"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 2
         versionName = "1.1.0"
 
@@ -74,6 +93,7 @@ android {
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
         buildConfigField("String", "TERMS_OF_SERVICE_URL", "\"$termsOfServiceUrl\"")
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
+        buildConfigField("String", "CARTO_API_KEY", "\"$cartoApiKey\"")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -192,6 +212,7 @@ dependencies {
 
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     implementation("androidx.hilt:hilt-work:1.2.0")
+    ksp("androidx.hilt:hilt-compiler:1.2.0")
 
     implementation("androidx.health.connect:connect-client:1.1.0")
 

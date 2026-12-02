@@ -16,6 +16,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.R
+import com.example.healtapp.data.preferences.GentleMode
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +62,18 @@ fun ProfileBodyStatsCard(
     weightWeeklyReminder: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
+    if (gentle) {
+        // «Мягкий режим»: вместо веса, ИМТ и графика — спокойное пояснение
+        com.example.healtapp.core.ui.components.AppCard(modifier = modifier) {
+            Text(
+                text = stringResource(R.string.gentle_body_hidden),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
+    }
     val height = BmiHelper.parseMetric(heightCm)
     val weight = BmiHelper.parseMetric(weightKg)
     val bmi = BmiHelper.calculate(height, weight)

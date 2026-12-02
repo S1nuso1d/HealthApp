@@ -16,6 +16,8 @@ class WeightReminderWorker(
             applicationContext,
             ReminderEntryPoint::class.java,
         )
+        // «Мягкий режим»: о взвешивании не напоминаем
+        if (com.example.healtapp.data.preferences.GentleMode.isEnabled(applicationContext)) return Result.success()
         if (!entry.notificationPrefs().current().goalAchievementNotifications) return Result.success()
         if (entry.tokenStorage().getToken() == null) {
             return Result.success()

@@ -24,6 +24,7 @@ class OfflineActionQueue @Inject constructor(
 ) {
     private val prefs: SharedPreferences = context.getSharedPreferences("offline_actions", Context.MODE_PRIVATE)
 
+    @Synchronized
     fun enqueue(path: String, method: String, body: String) {
         val actions = getActions().toMutableList()
         actions.add(OfflineAction(path = path, method = method, body = body))
@@ -41,11 +42,13 @@ class OfflineActionQueue @Inject constructor(
         }
     }
 
+    @Synchronized
     fun removeAction(id: String) {
         val actions = getActions().filter { it.id != id }
         saveActions(actions)
     }
 
+    @Synchronized
     fun clearAll() {
         prefs.edit().clear().apply()
     }

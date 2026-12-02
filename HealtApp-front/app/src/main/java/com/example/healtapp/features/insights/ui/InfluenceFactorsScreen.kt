@@ -1,5 +1,7 @@
 package com.example.healtapp.features.insights.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,10 +12,20 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.example.healtapp.R
+import com.example.healtapp.core.ui.design.ConfidenceMeter
+import com.example.healtapp.data.network.dto.analytics.InfluenceComparisonDto
+import com.example.healtapp.features.insights.presentation.ConfidenceWords
+import java.util.Locale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -138,15 +150,22 @@ private fun InfluenceFactorCard(
                 )
             }
             Text(
-                text = "Сила связи ${factor.strength}% · ${factor.affectsMetricTitle ?: "самочувствие"}",
+                text = stringResource(R.string.influence_affects, factor.affectsMetricTitle ?: "самочувствие"),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            LinearProgressIndicator(
-                progress = { factor.strength / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp),
+            // Уверенность словами, а не «87,3%»: честнее и понятнее
+            val level = ConfidenceWords.level(factor.confidence)
+            ConfidenceMeter(
+                level = level,
+                caption = stringResource(
+                    when (level) {
+                        1 -> R.string.confidence_1
+                        2 -> R.string.confidence_2
+                        3 -> R.string.confidence_3
+                        else -> R.string.confidence_4
+                    },
+                ),
             )
             if (comparison != null) {
                 Row(
@@ -168,6 +187,13 @@ private fun InfluenceFactorCard(
                         modifier = Modifier.weight(1f),
                     )
                 }
+                var expanded by rememberSaveable(factor.id) { mutableStateOf(false) }
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(stringResource(if (expanded) R.string.how_we_know_hide else R.string.how_we_know_show))
+                }
+                AnimatedVisibility(visible = expanded) {
+                    EvidenceDetails(comparison)
+                }
             }
             if (factor.impact != "positive") {
                 AppButton(
@@ -181,6 +207,48 @@ private fun InfluenceFactorCard(
                 )
             }
         }
+    }
+}
+
+/** «Как мы это узнали»: сколько дней сравнили, насколько это похоже на случайность, разброс разницы. */
+@Composable
+private fun EvidenceDetails(comparison: InfluenceComparisonDto) {
+    val ru = Locale.forLanguageTag("ru")
+    val unit = comparison.unitLabel?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
+    fun fmt(value: Double) = String.format(ru, "%.1f", value) + unit
+
+    Column(
+        modifier = Modifier.animateContentSize(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        ConfidenceWords.luckChance(comparison.pValue)?.let { chance ->
+            Text(stringResource(R.string.evidence_luck, chance), style = MaterialTheme.typography.bodyMedium)
+        }
+        val withValue = comparison.withFactorValue
+        val withoutValue = comparison.withoutFactorValue
+        if (withValue != null && withoutValue != null) {
+            val diff = withValue - withoutValue
+            val low = comparison.ciLow
+            val high = comparison.ciHigh
+            Text(
+                text = if (low != null && high != null) {
+                    stringResource(R.string.evidence_shift, fmt(diff), fmt(low), fmt(high))
+                } else {
+                    stringResource(R.string.evidence_shift_single, fmt(diff))
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        val withDays = comparison.withDays
+        val withoutDays = comparison.withoutDays
+        if (withDays != null && withoutDays != null) {
+            Text(stringResource(R.string.evidence_days, withDays, withoutDays), style = MaterialTheme.typography.bodyMedium)
+        }
+        Text(
+            text = stringResource(R.string.evidence_caveat),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

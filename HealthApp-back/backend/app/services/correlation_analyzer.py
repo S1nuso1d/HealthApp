@@ -1,6 +1,6 @@
 import json
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -9,7 +9,11 @@ from app.models.activity import ActivityRecord
 from app.models.hydration import HydrationRecord
 from app.models.meal import MealRecord
 from app.models.sleep import SleepRecord
+from app.models.day_tag import DayTag
 from app.models.user_state import UserState
+from app.services.day_tags_service import excluded_days
+from app.services.analytics.group_insights import build_group_insights
+from app.services.analytics.stats import MIN_ANALYSIS_DAYS, normalize_bedtime_hour
 
 
 def safe_mean(values: list[float | int | None]) -> float:
@@ -69,27 +73,20 @@ def estimate_confidence(
 
 class CorrelationAnalyzer:
     @staticmethod
-    def analyze_correlations(
+    def build_day_rows(
         db: Session,
         user_id: int,
         period_days: int = 14,
     ) -> list[dict]:
-        """
-        Возвращает список correlation-insights в виде словарей:
-        {
-            "insight_type": ...,
-            "category": "correlation",
-            "title": ...,
-            "description": ...,
-            "confidence": ...,
-            "severity": ...,
-            "impact": ...,
-            "evidence_json": "...",
-            "window_days": period_days,
-        }
+        """Дневные строки для анализа: по одной на день, без дней с пометкой «болею/поездка/стресс».
+
+        Строки используют и поиск закономерностей, и «Итоги недели».
         """
         now = datetime.now(timezone.utc)
-        period_start = now - timedelta(days=period_days)
+        # Для статистики нужно достаточно дней: на окне в 7 дней в каждой группе
+        # остаётся 1–2 дня, и любой «вывод» — шум. Окно инсайта (window_days) не меняем.
+        analysis_days = max(period_days, MIN_ANALYSIS_DAYS)
+        period_start = now - timedelta(days=analysis_days)
 
         sleeps = (
             db.query(SleepRecord)
@@ -184,11 +181,14 @@ class CorrelationAnalyzer:
 
         # Сон
         for s in sleeps:
+            if float(s.duration_hours or 0.0) <= 0:
+                continue
             day_key = s.sleep_end.date().isoformat()
             daily_sleep[day_key] = {
                 "duration_hours": float(s.duration_hours or 0.0),
                 "quality_score": float(s.quality_score) if s.quality_score is not None else None,
-                "sleep_start_hour": datetime_to_hour_decimal(s.sleep_start),
+                # 23:30 и 00:30 — час разницы, а не 23: ночные часы переносим через полночь
+                "sleep_start_hour": normalize_bedtime_hour(datetime_to_hour_decimal(s.sleep_start)),
                 "sleep_end_hour": datetime_to_hour_decimal(s.sleep_end),
             }
 
@@ -287,6 +287,17 @@ class CorrelationAnalyzer:
             | set(daily_state.keys())
         )
 
+        # Дни с пометкой «болею / в поездке / стресс» не должны искажать закономерности
+        tagged = {
+            t.day
+            for t in db.query(DayTag)
+            .filter(DayTag.user_id == user_id, DayTag.day >= period_start.date())
+            .all()
+        }
+        if tagged:
+            skip = {d.isoformat() for d in excluded_days(tagged)}
+            all_days = [d for d in all_days if d not in skip]
+
         day_rows: list[dict] = []
         for day_key in all_days:
             sleep_data = daily_sleep.get(day_key, {})
@@ -294,12 +305,21 @@ class CorrelationAnalyzer:
             hydration_data = daily_hydration.get(day_key, {})
             activity_data = daily_activity.get(day_key, {})
             state_data = daily_state.get(day_key, {})
+            next_key = (date.fromisoformat(day_key) + timedelta(days=1)).isoformat()
+            next_sleep = daily_sleep.get(next_key)
+            if next_sleep is not None and float(next_sleep.get("duration_hours") or 0.0) <= 0:
+                next_sleep = None
 
             row = {
                 "day": day_key,
-                "sleep_duration": sleep_data.get("duration_hours", 0.0),
+                # None = за этот день нет записи сна (раньше подставлялся 0 часов)
+                "sleep_duration": sleep_data.get("duration_hours"),
                 "sleep_quality": sleep_data.get("quality_score"),
                 "sleep_start_hour": sleep_data.get("sleep_start_hour"),
+                # Сон, закончившийся на следующее утро: именно он зависит от вечерних привычек
+                "next_sleep_duration": next_sleep.get("duration_hours") if next_sleep else None,
+                "next_sleep_quality": next_sleep.get("quality_score") if next_sleep else None,
+                "next_sleep_start_hour": next_sleep.get("sleep_start_hour") if next_sleep else None,
                 "late_caffeine": meal_data.get("late_caffeine", False),
                 "total_caffeine_mg": meal_data.get("total_caffeine_mg", 0.0),
                 "late_meal": meal_data.get("late_meal", False),
@@ -324,374 +344,34 @@ class CorrelationAnalyzer:
             }
             day_rows.append(row)
 
+        return day_rows
+
+    @staticmethod
+    def analyze_correlations(
+        db: Session,
+        user_id: int,
+        period_days: int = 14,
+    ) -> list[dict]:
+        """
+        Возвращает список correlation-insights в виде словарей:
+        {
+            "insight_type": ...,
+            "category": "correlation",
+            "title": ...,
+            "description": ...,
+            "confidence": ...,
+            "severity": ...,
+            "impact": ...,
+            "evidence_json": "...",
+            "window_days": period_days,
+        }
+        """
+        day_rows = CorrelationAnalyzer.build_day_rows(db, user_id, period_days)
         if len(day_rows) < 4:
             return []
 
-        insights: list[dict] = []
-
-        # ------------------------------------------------------------------
-        # 1. Поздний кофеин -> ухудшение сна
-        # ------------------------------------------------------------------
-        late_caffeine_days = [d for d in day_rows if d["late_caffeine"]]
-        normal_caffeine_days = [d for d in day_rows if not d["late_caffeine"]]
-
-        if len(late_caffeine_days) >= 2 and len(normal_caffeine_days) >= 2:
-            avg_sleep_late_caffeine = safe_mean([d["sleep_duration"] for d in late_caffeine_days])
-            avg_sleep_normal = safe_mean([d["sleep_duration"] for d in normal_caffeine_days])
-
-            avg_sleep_start_late = safe_mean([d["sleep_start_hour"] for d in late_caffeine_days])
-            avg_sleep_start_normal = safe_mean([d["sleep_start_hour"] for d in normal_caffeine_days])
-
-            duration_diff = avg_sleep_late_caffeine - avg_sleep_normal
-            start_diff = avg_sleep_start_late - avg_sleep_start_normal
-
-            if duration_diff <= -0.5 or start_diff >= 0.75:
-                confidence = estimate_confidence(
-                    len(late_caffeine_days),
-                    len(normal_caffeine_days),
-                    max(abs(duration_diff), abs(start_diff)),
-                    0.5,
-                    base=0.62,
-                )
-
-                severity = "high" if duration_diff <= -1.0 or start_diff >= 1.5 else "medium"
-
-                evidence = [
-                    build_evidence(
-                        "avg_sleep_hours_with_late_caffeine",
-                        avg_sleep_late_caffeine,
-                        "hours",
-                        "Средняя длительность сна в дни с поздним кофеином",
-                    ),
-                    build_evidence(
-                        "avg_sleep_hours_without_late_caffeine",
-                        avg_sleep_normal,
-                        "hours",
-                        "Средняя длительность сна в дни без позднего кофеина",
-                    ),
-                    build_evidence(
-                        "avg_sleep_start_with_late_caffeine",
-                        avg_sleep_start_late,
-                        "hour_of_day",
-                        "Среднее время начала сна в дни с поздним кофеином",
-                    ),
-                    build_evidence(
-                        "avg_sleep_start_without_late_caffeine",
-                        avg_sleep_start_normal,
-                        "hour_of_day",
-                        "Среднее время начала сна в дни без позднего кофеина",
-                    ),
-                ]
-
-                insights.append(
-                    {
-                        "insight_type": "late_caffeine_sleep_impact",
-                        "category": "correlation",
-                        "title": "Поздний кофеин связан с ухудшением сна",
-                        "description": (
-                            f"В дни, когда кофеин был поздно, длительность сна была в среднем "
-                            f"на {abs(round(duration_diff, 2))} ч меньше "
-                            f"или засыпание происходило позже на {round(start_diff, 2)} ч."
-                        ),
-                        "confidence": confidence,
-                        "severity": severity,
-                        "impact": "negative",
-                        "sample_with": len(late_caffeine_days),
-                        "sample_without": len(normal_caffeine_days),
-                        "evidence_json": json.dumps(evidence, ensure_ascii=False),
-                        "window_days": period_days,
-                    }
-                )
-
-        # ------------------------------------------------------------------
-        # 2. Поздний прием пищи -> ухудшение сна
-        # ------------------------------------------------------------------
-        late_meal_days = [d for d in day_rows if d["late_meal"]]
-        normal_meal_days = [d for d in day_rows if not d["late_meal"]]
-
-        if len(late_meal_days) >= 2 and len(normal_meal_days) >= 2:
-            avg_sleep_late_meal = safe_mean([d["sleep_duration"] for d in late_meal_days])
-            avg_sleep_normal_meal = safe_mean([d["sleep_duration"] for d in normal_meal_days])
-
-            avg_start_late_meal = safe_mean([d["sleep_start_hour"] for d in late_meal_days])
-            avg_start_normal_meal = safe_mean([d["sleep_start_hour"] for d in normal_meal_days])
-
-            duration_diff = avg_sleep_late_meal - avg_sleep_normal_meal
-            start_diff = avg_start_late_meal - avg_start_normal_meal
-
-            if duration_diff <= -0.4 or start_diff >= 0.5:
-                confidence = estimate_confidence(
-                    len(late_meal_days),
-                    len(normal_meal_days),
-                    max(abs(duration_diff), abs(start_diff)),
-                    0.4,
-                    base=0.58,
-                )
-
-                evidence = [
-                    build_evidence(
-                        "avg_sleep_hours_with_late_meal",
-                        avg_sleep_late_meal,
-                        "hours",
-                        "Средняя длительность сна в дни с поздним приемом пищи",
-                    ),
-                    build_evidence(
-                        "avg_sleep_hours_without_late_meal",
-                        avg_sleep_normal_meal,
-                        "hours",
-                        "Средняя длительность сна в дни без позднего приема пищи",
-                    ),
-                ]
-
-                insights.append(
-                    {
-                        "insight_type": "late_meal_sleep_impact",
-                        "category": "correlation",
-                        "title": "Поздний прием пищи может ухудшать сон",
-                        "description": (
-                            f"В дни с поздним приемом пищи сон был короче примерно на "
-                            f"{abs(round(duration_diff, 2))} ч или начало сна смещалось позже."
-                        ),
-                        "confidence": confidence,
-                        "severity": "medium",
-                        "impact": "negative",
-                        "sample_with": len(late_meal_days),
-                        "sample_without": len(normal_meal_days),
-                        "evidence_json": json.dumps(evidence, ensure_ascii=False),
-                        "window_days": period_days,
-                    }
-                )
-
-        # ------------------------------------------------------------------
-        # 3. Низкая гидратация -> низкая энергия
-        # ------------------------------------------------------------------
-        low_hydration_days = [d for d in day_rows if d["hydration_ml"] < 1600]
-        good_hydration_days = [d for d in day_rows if d["hydration_ml"] >= 1600]
-
-        if len(low_hydration_days) >= 2 and len(good_hydration_days) >= 2:
-            avg_energy_low_hydration = safe_mean([d["energy"] for d in low_hydration_days if d["energy"] > 0])
-            avg_energy_good_hydration = safe_mean([d["energy"] for d in good_hydration_days if d["energy"] > 0])
-
-            energy_diff = avg_energy_good_hydration - avg_energy_low_hydration
-
-            if avg_energy_low_hydration > 0 and avg_energy_good_hydration > 0 and energy_diff >= 1.0:
-                confidence = estimate_confidence(
-                    len(low_hydration_days),
-                    len(good_hydration_days),
-                    energy_diff,
-                    1.0,
-                    base=0.60,
-                )
-
-                evidence = [
-                    build_evidence(
-                        "avg_energy_low_hydration",
-                        avg_energy_low_hydration,
-                        "score_1_10",
-                        "Средняя энергия в дни с низкой гидратацией",
-                    ),
-                    build_evidence(
-                        "avg_energy_good_hydration",
-                        avg_energy_good_hydration,
-                        "score_1_10",
-                        "Средняя энергия в дни с лучшей гидратацией",
-                    ),
-                ]
-
-                insights.append(
-                    {
-                        "insight_type": "low_hydration_low_energy",
-                        "category": "correlation",
-                        "title": "Низкая гидратация связана с более низкой энергией",
-                        "description": (
-                            f"В дни с гидратацией ниже 1600 мл уровень энергии был ниже примерно "
-                            f"на {round(energy_diff, 2)} балла."
-                        ),
-                        "confidence": confidence,
-                        "severity": "medium",
-                        "impact": "negative",
-                        "sample_with": len(low_hydration_days),
-                        "sample_without": len(good_hydration_days),
-                        "evidence_json": json.dumps(evidence, ensure_ascii=False),
-                        "window_days": period_days,
-                    }
-                )
-
-        # ------------------------------------------------------------------
-        # 4. Короткий сон -> низкая энергия
-        # ------------------------------------------------------------------
-        short_sleep_days = [d for d in day_rows if d["sleep_duration"] < 6.5]
-        normal_sleep_days = [d for d in day_rows if d["sleep_duration"] >= 6.5]
-
-        if len(short_sleep_days) >= 2 and len(normal_sleep_days) >= 2:
-            avg_energy_short_sleep = safe_mean([d["energy"] for d in short_sleep_days if d["energy"] > 0])
-            avg_energy_normal_sleep = safe_mean([d["energy"] for d in normal_sleep_days if d["energy"] > 0])
-
-            energy_diff = avg_energy_normal_sleep - avg_energy_short_sleep
-
-            if avg_energy_short_sleep > 0 and avg_energy_normal_sleep > 0 and energy_diff >= 1.0:
-                confidence = estimate_confidence(
-                    len(short_sleep_days),
-                    len(normal_sleep_days),
-                    energy_diff,
-                    1.0,
-                    base=0.65,
-                )
-
-                severity = "high" if energy_diff >= 2.0 else "medium"
-
-                evidence = [
-                    build_evidence(
-                        "avg_energy_short_sleep",
-                        avg_energy_short_sleep,
-                        "score_1_10",
-                        "Средняя энергия в дни с коротким сном",
-                    ),
-                    build_evidence(
-                        "avg_energy_normal_sleep",
-                        avg_energy_normal_sleep,
-                        "score_1_10",
-                        "Средняя энергия в дни с более длинным сном",
-                    ),
-                ]
-
-                insights.append(
-                    {
-                        "insight_type": "short_sleep_low_energy",
-                        "category": "correlation",
-                        "title": "Короткий сон связан со снижением энергии",
-                        "description": (
-                            f"В дни, когда сон был короче 6.5 часов, энергия была ниже примерно "
-                            f"на {round(energy_diff, 2)} балла."
-                        ),
-                        "confidence": confidence,
-                        "severity": severity,
-                        "impact": "negative",
-                        "sample_with": len(short_sleep_days),
-                        "sample_without": len(normal_sleep_days),
-                        "evidence_json": json.dumps(evidence, ensure_ascii=False),
-                        "window_days": period_days,
-                    }
-                )
-
-        # ------------------------------------------------------------------
-        # 5. Поздняя интенсивная активность -> ухудшение сна
-        # ------------------------------------------------------------------
-        evening_high_days = [d for d in day_rows if d["high_evening_activity"]]
-        normal_activity_days = [d for d in day_rows if not d["high_evening_activity"]]
-
-        if len(evening_high_days) >= 2 and len(normal_activity_days) >= 2:
-            avg_sleep_evening_high = safe_mean([d["sleep_duration"] for d in evening_high_days])
-            avg_sleep_normal = safe_mean([d["sleep_duration"] for d in normal_activity_days])
-
-            avg_start_evening_high = safe_mean([d["sleep_start_hour"] for d in evening_high_days])
-            avg_start_normal = safe_mean([d["sleep_start_hour"] for d in normal_activity_days])
-
-            duration_diff = avg_sleep_evening_high - avg_sleep_normal
-            start_diff = avg_start_evening_high - avg_start_normal
-
-            if duration_diff <= -0.4 or start_diff >= 0.5:
-                confidence = estimate_confidence(
-                    len(evening_high_days),
-                    len(normal_activity_days),
-                    max(abs(duration_diff), abs(start_diff)),
-                    0.4,
-                    base=0.58,
-                )
-
-                evidence = [
-                    build_evidence(
-                        "avg_sleep_hours_evening_high_activity",
-                        avg_sleep_evening_high,
-                        "hours",
-                        "Средняя длительность сна в дни с поздней интенсивной активностью",
-                    ),
-                    build_evidence(
-                        "avg_sleep_hours_without_evening_high_activity",
-                        avg_sleep_normal,
-                        "hours",
-                        "Средняя длительность сна в дни без поздней интенсивной активности",
-                    ),
-                ]
-
-                insights.append(
-                    {
-                        "insight_type": "evening_high_activity_sleep_impact",
-                        "category": "correlation",
-                        "title": "Поздняя интенсивная активность может мешать сну",
-                        "description": (
-                            "В дни с поздней интенсивной активностью сон был короче или начинался позже."
-                        ),
-                        "confidence": confidence,
-                        "severity": "medium",
-                        "impact": "negative",
-                        "sample_with": len(evening_high_days),
-                        "sample_without": len(normal_activity_days),
-                        "evidence_json": json.dumps(evidence, ensure_ascii=False),
-                        "window_days": period_days,
-                    }
-                )
-
-        # ------------------------------------------------------------------
-        # 6. Хорошая гидратация + активность -> лучшая энергия
-        # ------------------------------------------------------------------
-        strong_days = [
-            d for d in day_rows
-            if d["hydration_ml"] >= 1800 and d["activity_minutes"] >= 30
-        ]
-        weak_days = [
-            d for d in day_rows
-            if d["hydration_ml"] < 1800 and d["activity_minutes"] < 30
-        ]
-
-        if len(strong_days) >= 2 and len(weak_days) >= 2:
-            avg_energy_strong = safe_mean([d["energy"] for d in strong_days if d["energy"] > 0])
-            avg_energy_weak = safe_mean([d["energy"] for d in weak_days if d["energy"] > 0])
-
-            energy_diff = avg_energy_strong - avg_energy_weak
-
-            if avg_energy_strong > 0 and avg_energy_weak > 0 and energy_diff >= 1.0:
-                confidence = estimate_confidence(
-                    len(strong_days),
-                    len(weak_days),
-                    energy_diff,
-                    1.0,
-                    base=0.57,
-                )
-
-                evidence = [
-                    build_evidence(
-                        "avg_energy_good_hydration_and_activity",
-                        avg_energy_strong,
-                        "score_1_10",
-                        "Средняя энергия в дни с хорошей гидратацией и активностью",
-                    ),
-                    build_evidence(
-                        "avg_energy_low_hydration_and_low_activity",
-                        avg_energy_weak,
-                        "score_1_10",
-                        "Средняя энергия в дни со слабой гидратацией и низкой активностью",
-                    ),
-                ]
-
-                insights.append(
-                    {
-                        "insight_type": "hydration_activity_energy_positive",
-                        "category": "correlation",
-                        "title": "Гидратация и активность связаны с более высокой энергией",
-                        "description": (
-                            f"В дни с лучшей гидратацией и хотя бы умеренной активностью энергия была выше "
-                            f"примерно на {round(energy_diff, 2)} балла."
-                        ),
-                        "confidence": confidence,
-                        "severity": "low",
-                        "impact": "positive",
-                        "sample_with": len(strong_days),
-                        "sample_without": len(weak_days),
-                        "evidence_json": json.dumps(evidence, ensure_ascii=False),
-                        "window_days": period_days,
-                    }
-                )
+        # Статистически проверенные сравнения «дни с фактором / без» (см. group_insights.py)
+        insights: list[dict] = build_group_insights(day_rows, period_days)
 
         from app.services.analytics.cross_factor_service import discover_cross_factor_insights
 

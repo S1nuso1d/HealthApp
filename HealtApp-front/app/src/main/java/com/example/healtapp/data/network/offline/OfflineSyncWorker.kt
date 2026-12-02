@@ -13,6 +13,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private val PERMANENT_CLIENT_ERRORS = setOf(400, 403, 404, 405, 409, 410, 413, 415, 422)
+
 @HiltWorker
 class OfflineSyncWorker @AssistedInject constructor(
     @Assisted context: Context,
@@ -35,7 +37,9 @@ class OfflineSyncWorker @AssistedInject constructor(
         for (action in actions) {
             val url = "$base/${action.path.removePrefix("/")}"
             
-            val requestBuilder = Request.Builder().url(url)
+            // Один и тот же ключ при повторной отправке: сервер не создаст запись второй раз,
+            // даже если первый ответ потерялся по пути
+            val requestBuilder = Request.Builder().url(url).header("Idempotency-Key", action.id)
             
             when (action.method.uppercase()) {
                 "POST" -> requestBuilder.post(action.body.toRequestBody(jsonMediaType))
@@ -48,12 +52,16 @@ class OfflineSyncWorker @AssistedInject constructor(
             
             try {
                 val response = okHttpClient.newCall(request).execute()
-                if (response.isSuccessful || response.code in 400..499) {
-                    // Remove if successful or if it's a client error (to avoid getting stuck)
-                    offlineActionQueue.removeAction(action.id)
-                } else if (response.code >= 500) {
-                    // Server error, might be temporary, but let's stop and retry later
-                    return@withContext Result.retry()
+                val code = response.code
+                response.close()
+                when {
+                    response.isSuccessful -> offlineActionQueue.removeAction(action.id)
+                    // Ошибки, которые повтор не исправит (неверные данные, запись уже удалена, дубликат):
+                    // убираем, чтобы очередь не застряла
+                    code in PERMANENT_CLIENT_ERRORS -> offlineActionQueue.removeAction(action.id)
+                    // 401 (нужно войти заново), 408, 425, 429 и все 5xx — временные: запись НЕ теряем,
+                    // останавливаемся и пробуем позже. Раньше любая ошибка 4xx молча удаляла запись.
+                    else -> return@withContext Result.retry()
                 }
             } catch (e: Exception) {
                 // Network error, stop processing and retry later

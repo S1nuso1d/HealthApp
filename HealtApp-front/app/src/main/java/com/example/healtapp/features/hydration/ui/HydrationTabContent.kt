@@ -39,7 +39,12 @@ import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.PendingSyncBadge
 import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.core.ui.components.progressCelebrateEffect
-import com.example.healtapp.core.ui.theme.heroBlockGradient
+import com.example.healtapp.core.ui.design.AreaSummaryCard
+import com.example.healtapp.core.ui.theme.areaWaterColor
+import com.example.healtapp.R
+import androidx.compose.ui.res.stringResource
+import java.text.NumberFormat
+import java.util.Locale
 import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.data.network.dto.hydration.HydrationDto
 import com.example.healtapp.data.preferences.HydrationPrefs
@@ -61,57 +66,26 @@ fun HydrationTabContent() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PendingSyncBadge(count = uiState.pendingSyncCount)
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(heroBlockGradient()))
-                .padding(20.dp)
-                .progressCelebrateEffect(uiState.progressCelebrateToken),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                WaterGlassMeter(
-                    progress = if (uiState.target > 0) {
-                        (uiState.waterToday / uiState.target.toFloat()).coerceIn(0f, 1f)
-                    } else {
-                        0f
-                    },
-                )
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Вода сегодня",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = heroContentColor().copy(alpha = 0.88f),
-                    )
-                    Text(
-                        text = "${uiState.waterToday} мл",
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = heroContentColor(),
-                    )
-                    Text(
-                        text = if (uiState.target > 0 && uiState.waterToday >= uiState.target) {
-                            "Цель на сегодня выполнена"
-                        } else if (java.time.LocalTime.now().hour >= 20 &&
-                            uiState.target > 0 &&
-                            uiState.target - uiState.waterToday >= 700
-                        ) {
-                            "После 20:00 не догоняйте большой объём — это мешает сну"
-                        } else if (uiState.target > 0) {
-                            "ещё ${uiState.target - uiState.waterToday} мл до ${uiState.target} мл"
-                        } else {
-                            "Цель: ${uiState.target} мл"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = heroContentColor().copy(alpha = 0.9f),
-                    )
-                }
-            }
+        val waterProgress = if (uiState.target > 0) {
+            (uiState.waterToday / uiState.target.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
         }
+        val numbers = remember { NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru")) }
+        AreaSummaryCard(
+            title = stringResource(R.string.water_today),
+            value = stringResource(R.string.water_ml_value, numbers.format(uiState.waterToday)),
+            caption = when {
+                uiState.target > 0 && uiState.waterToday >= uiState.target -> stringResource(R.string.water_caption_done)
+                java.time.LocalTime.now().hour >= 20 && uiState.target > 0 && uiState.target - uiState.waterToday >= 700 ->
+                    stringResource(R.string.water_caption_late)
+                uiState.target > 0 -> stringResource(R.string.water_caption_left, uiState.target - uiState.waterToday, uiState.target)
+                else -> stringResource(R.string.water_caption_goal, uiState.target)
+            },
+            accent = areaWaterColor(),
+            progress = if (uiState.target > 0) waterProgress else null,
+            modifier = Modifier.progressCelebrateEffect(uiState.progressCelebrateToken),
+        )
 
         if (uiState.isLoading) {
             CircularProgressIndicator()

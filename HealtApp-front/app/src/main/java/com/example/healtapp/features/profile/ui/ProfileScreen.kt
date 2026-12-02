@@ -95,6 +95,7 @@ import com.example.healtapp.features.profile.ui.components.ProfileGoalsHabitsFie
 import com.example.healtapp.features.profile.ui.components.ProfileGoalsStrip
 import com.example.healtapp.features.profile.ui.components.ProfileHeroBlock
 import com.example.healtapp.features.profile.ui.components.ProfileLogoutCard
+import com.example.healtapp.features.profile.ui.components.GentleModeRow
 import com.example.healtapp.features.profile.ui.components.ProfileNavLink
 import com.example.healtapp.features.profile.ui.components.ProfilePersonalDataFields
 import com.example.healtapp.features.profile.ui.components.ProfileSaveSuccessOverlay
@@ -542,6 +543,8 @@ private fun ProfileHealthTab(
                 onClick = onOpenNotifications,
                 showDivider = false,
             )
+            ProfileCardDivider()
+            GentleModeRow()
         }
     }
     AppButton(

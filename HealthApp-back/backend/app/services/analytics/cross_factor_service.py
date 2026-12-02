@@ -13,6 +13,11 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+from app.services.analytics.stats import (
+    EXPLORATORY_P,
+    compare_groups,
+    confidence_from_comparison,
+)
 from app.services.correlation_analyzer import (
     build_evidence,
     estimate_confidence,
@@ -79,30 +84,34 @@ def _maybe_insight(
     if not want_positive and factor_helps:
         return None
 
-    confidence = estimate_confidence(
-        len(with_g),
-        len(without_g),
-        abs(diff),
-        min_abs_diff,
-        base=base_confidence,
+    # Практическая разница уже есть; теперь проверяем, что это не случайность
+    cmp = compare_groups(
+        [row[outcome_key] for row in with_g],
+        [row[outcome_key] for row in without_g],
     )
+    if cmp is None or cmp.p_value > EXPLORATORY_P:
+        return None
+    confidence = confidence_from_comparison(cmp)
     severity = "high" if abs(diff) >= min_abs_diff * 2 else "medium"
     if impact_when_factor_worse == "positive":
         severity = "low"
 
+    metric_key = outcome_key.removeprefix("next_")
     evidence = [
         build_evidence(
-            f"{outcome_key}_with_factor",
+            f"{metric_key}_with_factor",
             avg_with,
             unit,
             with_note,
         ),
         build_evidence(
-            f"{outcome_key}_without_factor",
+            f"{metric_key}_without_factor",
             avg_without,
             unit,
             without_note,
         ),
+        build_evidence("p_value", cmp.p_value, None, "p-value критерия Уэлча"),
+        build_evidence("effect_size", cmp.hedges_g, None, "Размер эффекта (g Хеджеса)"),
     ]
     return {
         "insight_type": insight_type,
@@ -137,7 +146,7 @@ def discover_cross_factor_insights(
         _maybe_insight(
             day_rows=day_rows,
             pred=lambda d: bool(d.get("late_drink")),
-            outcome_key="sleep_duration",
+            outcome_key="next_sleep_duration",
             insight_type="late_drink_sleep_impact",
             title="Позднее питьё связано с более коротким сном",
             unit="hours",
@@ -155,7 +164,7 @@ def discover_cross_factor_insights(
         _maybe_insight(
             day_rows=day_rows,
             pred=lambda d: float(d.get("total_caffeine_mg") or 0) >= 200,
-            outcome_key="sleep_duration",
+            outcome_key="next_sleep_duration",
             insight_type="high_daily_caffeine_sleep_impact",
             title="Много кофеина за день связано с более коротким сном",
             unit="hours",
@@ -231,7 +240,7 @@ def discover_cross_factor_insights(
         _maybe_insight(
             day_rows=day_rows,
             pred=lambda d: bool(d.get("late_meal")) and bool(d.get("high_evening_activity")),
-            outcome_key="sleep_duration",
+            outcome_key="next_sleep_duration",
             insight_type="late_meal_and_evening_workout_sleep",
             title="Поздний ужин и вечерняя тренировка вместе бьют по сну",
             unit="hours",
@@ -251,7 +260,7 @@ def discover_cross_factor_insights(
         _maybe_insight(
             day_rows=day_rows,
             pred=lambda d: bool(d.get("late_meal")) and bool(d.get("late_caffeine")),
-            outcome_key="sleep_duration",
+            outcome_key="next_sleep_duration",
             insight_type="late_caffeine_and_late_meal_sleep",
             title="Поздний кофеин вместе с поздним ужином связан с худшим сном",
             unit="hours",
@@ -269,7 +278,7 @@ def discover_cross_factor_insights(
     add(
         _maybe_insight(
             day_rows=day_rows,
-            pred=lambda d: float(d.get("sleep_duration") or 0) < 6.5,
+            pred=lambda d: 0 < float(d.get("sleep_duration") or 0) < 6.5,
             outcome_key="mood",
             insight_type="short_sleep_low_mood",
             title="Короткий сон связан с более низким настроением",
@@ -288,7 +297,7 @@ def discover_cross_factor_insights(
     add(
         _maybe_insight(
             day_rows=day_rows,
-            pred=lambda d: float(d.get("sleep_duration") or 0) < 6.5,
+            pred=lambda d: 0 < float(d.get("sleep_duration") or 0) < 6.5,
             outcome_key="stress",
             insight_type="short_sleep_high_stress",
             title="Короткий сон связан с более высоким стрессом",
@@ -330,7 +339,7 @@ def discover_cross_factor_insights(
             day_rows=day_rows,
             pred=lambda d: bool(d.get("evening_light_activity"))
             and not bool(d.get("high_evening_activity")),
-            outcome_key="sleep_duration",
+            outcome_key="next_sleep_duration",
             insight_type="evening_walk_sleep_positive",
             title="Лёгкая вечерняя активность связана с более длинным сном",
             unit="hours",

@@ -17,7 +17,8 @@ def test_cross_factors_detect_late_workout_and_late_meal(db_session, test_user):
         day = now - timedelta(days=i)
         is_bad = i % 2 == 0
         sleep_hours = 5.6 if is_bad else 7.8
-        sleep_end = day.replace(hour=7, minute=0)
+        # вечерние привычки дня D влияют на сон, который закончится утром дня D+1
+        sleep_end = (day + timedelta(days=1)).replace(hour=7, minute=0)
         db_session.add(
             SleepRecord(
                 user_id=user_id,

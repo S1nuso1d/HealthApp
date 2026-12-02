@@ -54,6 +54,8 @@ object HealthNotificationHelper {
         highPriority: Boolean = false,
     ) {
         if (!canPost(context)) return
+        // «Тихий день» (пользователь болеет): обычные напоминания пропускаем, лекарства — никогда
+        if (!QuietMode.isExempt(channelId) && QuietMode.isQuietToday(context)) return
         val launch = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             navRoute?.let { putExtra(EXTRA_NAV_ROUTE, it) }

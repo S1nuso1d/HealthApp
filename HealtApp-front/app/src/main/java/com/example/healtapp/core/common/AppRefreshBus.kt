@@ -2,6 +2,8 @@ package com.example.healtapp.core.common
 
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.SharedFlow
 
 object AppRefreshBus {
@@ -21,6 +23,15 @@ object AppRefreshBus {
     )
 
     val sessionExpired: SharedFlow<Unit> = _sessionExpired
+
+    private val _updateRequired = MutableStateFlow(false)
+
+    /** true, когда сервер ответил 426: эта версия приложения больше не поддерживается. */
+    val updateRequired: StateFlow<Boolean> = _updateRequired
+
+    fun notifyUpdateRequired() {
+        _updateRequired.value = true
+    }
 
     fun notifyDataChanged() {
         _events.tryEmit(Unit)

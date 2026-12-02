@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.meal import MealRecord
 from app.models.saved_dish import SavedDish
@@ -54,14 +55,13 @@ def get_today_meal(
 def get_meal_history(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    page: Page = Depends(page_params()),
 ):
-    meals = (
+    return page.apply(
         db.query(MealRecord)
         .filter(MealRecord.user_id == current_user.id)
         .order_by(MealRecord.meal_time.desc())
-        .all()
     )
-    return meals
 
 
 @router.get("/saved", response_model=list[SavedDishOut])

@@ -28,6 +28,31 @@ from app.services.avatar_storage import (
 router = APIRouter(prefix="/profile", tags=["Profile"])
 
 
+def _gap_is_frozen(db: Session, profile: UserProfile) -> bool:
+    """Все пропущенные дни помечены как «болею» или «поездка» — серия не обнуляется."""
+    from datetime import date, datetime, timezone
+
+    from app.models.day_tag import DayTag
+    from app.services.day_tags_service import FREEZE_TAGS, streak_bridged
+
+    if not profile.last_active_date:
+        return False
+    try:
+        last = date.fromisoformat(profile.last_active_date)
+    except ValueError:
+        return False
+    today = datetime.now(timezone.utc).date()
+    if (today - last).days < 2:
+        return False
+    frozen = {
+        t.day
+        for t in db.query(DayTag)
+        .filter(DayTag.user_id == profile.user_id, DayTag.tag.in_(FREEZE_TAGS), DayTag.day > last, DayTag.day < today)
+        .all()
+    }
+    return streak_bridged(last, today, frozen)
+
+
 def _update_streak(db: Session, profile: UserProfile) -> None:
     from datetime import datetime, timedelta, timezone
 
@@ -36,7 +61,7 @@ def _update_streak(db: Session, profile: UserProfile) -> None:
         return
 
     yesterday = (datetime.now(timezone.utc).date() - timedelta(days=1)).isoformat()
-    if profile.last_active_date == yesterday:
+    if profile.last_active_date == yesterday or _gap_is_frozen(db, profile):
         profile.current_streak += 1
     else:
         profile.current_streak = 1

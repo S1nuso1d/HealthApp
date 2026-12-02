@@ -2,62 +2,83 @@ package com.example.healtapp.core.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Modern Premium Palette
-val MintPrimary = Color(0xFF1DD1A1)
-val MintPrimaryDark = Color(0xFF10AC84)
-val SkyPrimary = Color(0xFF54A0FF)
-val SkyPrimaryDark = Color(0xFF2E86DE)
-
-val AppBackgroundTop = Color(0xFFF2F2F7)
-val AppBackgroundBottom = Color(0xFFF2F2F7)
-val AppBackground = Color(0xFFF2F2F7)
-
 /**
- * Тёмная тема — та же мятно-небесная палитра, а не отдельный «брутальный» бренд.
+ * Палитра «спокойная и честная»: тёплый нейтральный фон, чернильный текст, один
+ * глубокий бирюзовый бренд-цвет и по одному акценту на область здоровья.
  *
- * Фон не чисто чёрный: холодный тёмно-бирюзовый оттенок сохраняет характер мяты
- * и неба, на нём мятные акценты читаются как продолжение светлой темы, а не как
- * другое приложение.
+ * Старые имена (MintPrimary, SkyPrimary…) оставлены, чтобы не править 190 файлов
+ * сразу: они указывают на новые значения. В новом коде используйте Brand* и Accent*.
  */
-val AppBackgroundTopDark = Color(0xFF07161A)
-val AppBackgroundBottomDark = Color(0xFF0A1D22)
-val AppBackgroundDark = Color(0xFF07161A)
+
+// ---- Бренд ----
+val BrandTeal = Color(0xFF1F6F6B)
+val BrandTealDark = Color(0xFF17504E)
+val BrandTealOnDark = Color(0xFF5CCBBE)
+/** Светлый оттенок для колец и деталей поверх тёмно-бирюзового hero-блока. */
+val HeroAccentSoft = Color(0xFFBFEDE6)
+
+// ---- Акценты областей: один цвет = одна область во всём приложении ----
+val AccentSleep = Color(0xFF4B52C9)
+val AccentWater = Color(0xFF0E8FA3)
+val AccentMove = Color(0xFF2F8F5B)
+val AccentFood = Color(0xFFC9771A)
+
+val AccentSleepOnDark = Color(0xFF9AA0F2)
+val AccentWaterOnDark = Color(0xFF5CC8DA)
+val AccentMoveOnDark = Color(0xFF6CD19A)
+val AccentFoodOnDark = Color(0xFFEBA757)
+
+// ---- Совместимость со старыми именами ----
+val MintPrimary = BrandTeal
+val MintPrimaryDark = BrandTealDark
+val SkyPrimary = AccentWater
+val SkyPrimaryDark = Color(0xFF0B6F80)
+
+// ---- Фон и поверхности ----
+val AppBackgroundTop = Color(0xFFF6F4EF)
+val AppBackgroundBottom = Color(0xFFF6F4EF)
+val AppBackground = Color(0xFFF6F4EF)
+
+/** Тёмная тема: не чисто чёрный, с лёгким зелёным подтоном — в тон бирюзовому бренду. */
+val AppBackgroundTopDark = Color(0xFF0F1514)
+val AppBackgroundBottomDark = Color(0xFF111917)
+val AppBackgroundDark = Color(0xFF0F1514)
 
 val AppSurface = Color(0xFFFFFFFF)
-val AppSurfaceSoft = Color(0xFFFAFAFA)
+val AppSurfaceSoft = Color(0xFFFBFAF7)
 
-val AppSurfaceDark = Color(0xFF10262C)
-val AppSurfaceSoftDark = Color(0xFF17323A)
+val AppSurfaceDark = Color(0xFF18201F)
+val AppSurfaceSoftDark = Color(0xFF202A28)
 
-/** Осветлённые мята и небо: на тёмном фоне исходные тона теряют контраст. */
-val MintOnDark = Color(0xFF4FE3BE)
-val MintOnDarkSoft = Color(0xFF2BA98D)
-val SkyOnDark = Color(0xFF7CC0FF)
-val SkyOnDarkSoft = Color(0xFF3E82C4)
+/** Осветлённые бренд и вода: на тёмном фоне исходные тона теряют контраст. */
+val MintOnDark = BrandTealOnDark
+val MintOnDarkSoft = Color(0xFF2E8F86)
+val SkyOnDark = AccentWaterOnDark
+val SkyOnDarkSoft = Color(0xFF2A8EA0)
 
-val TextPrimary = Color(0xFF1C1C1E)
-val TextSecondary = Color(0xFF8E8E93)
-val TextHint = Color(0xFFC7C7CC)
+// ---- Текст (контраст с белым/фоном не ниже WCAG AA для основного и вторичного текста) ----
+val TextPrimary = Color(0xFF17201F)
+val TextSecondary = Color(0xFF55605B)
+val TextHint = Color(0xFF8A938E)
 
-val TextPrimaryDark = Color(0xFFEAF6F4)
-val TextSecondaryDark = Color(0xFFA7C2C4)
+val TextPrimaryDark = Color(0xFFEEF2EF)
+val TextSecondaryDark = Color(0xFFA9B6B1)
 
-val BorderSoft = Color(0x14000000)
-val DividerSoft = Color(0x0F000000)
+val BorderSoft = Color(0x1F17201F)
+val DividerSoft = Color(0x1417201F)
 
-/** Обводки в тёмной теме слегка мятные — тот же приём, что и на светлых карточках. */
-val BorderSoftDark = Color(0x334FE3BE)
-val DividerSoftDark = Color(0x1F7CC0FF)
+val BorderSoftDark = Color(0x2EEEF2EF)
+val DividerSoftDark = Color(0x1FEEF2EF)
 
-val ErrorColor = Color(0xFFFF3B30)
-val SuccessColor = Color(0xFF34C759)
-val WarningColor = Color(0xFFFF9500)
+val ErrorColor = Color(0xFFC62F2A)
+val SuccessColor = Color(0xFF2F8F5B)
+val WarningColor = Color(0xFFC9771A)
 
-val CardBlue = Color(0xFFEAF5FF)
-val CardMint = Color(0xFFEBFFF5)
-val CardLavender = Color(0xFFF4F0FF)
+// ---- Подложки карточек: вода / активность / сон ----
+val CardBlue = Color(0xFFE5F1F3)
+val CardMint = Color(0xFFE6F1EA)
+val CardLavender = Color(0xFFEBEBF8)
 
-/** Подложки карточек в тёмной теме: те же три акцента, но приглушённые. */
-val CardBlueDark = Color(0xFF16323F)
-val CardMintDark = Color(0xFF12332F)
-val CardLavenderDark = Color(0xFF232541)
+val CardBlueDark = Color(0xFF14292D)
+val CardMintDark = Color(0xFF142A20)
+val CardLavenderDark = Color(0xFF1E2040)

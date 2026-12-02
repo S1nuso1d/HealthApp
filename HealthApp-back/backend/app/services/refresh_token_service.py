@@ -57,10 +57,15 @@ def revoke(
     user_id: int,
     expires_at: datetime,
     reason: str = "rotated",
-) -> None:
-    """Помечает конкретный refresh-токен как потраченный."""
+) -> bool:
+    """Помечает refresh-токен как потраченный.
+
+    Возвращает False, если этот jti уже был потрачен параллельным запросом: тогда
+    вызывающий НЕ должен выдавать новую пару токенов (иначе один refresh-токен
+    породил бы два живых).
+    """
     if not jti:
-        return
+        return True  # старые токены без jti отзывать нечем
     db.add(
         RevokedRefreshToken(
             jti=jti,
@@ -73,8 +78,9 @@ def revoke(
     try:
         db.commit()
     except IntegrityError:
-        # Параллельный запрос успел записать тот же jti — состояние уже верное
         db.rollback()
+        return False
+    return True
 
 
 def revoke_all_for_user(db: Session, user: User, reason: str = "revoked_all") -> None:
