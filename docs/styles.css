@@ -2282,3 +2282,45 @@ h1,h2,h3,h4,.brand,.section-index { font-family:Manrope, Inter, "Segoe UI", sans
 .integration-pending .integration-icon { color:#8a7460; background:#f4f0e9; }
 @media(max-width:980px) { .integration-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:640px) { .integration-grid { grid-template-columns:1fr; } }
+
+
+/* AI section: lighter contrast, clearer cards and readable safety note. */
+.ai-section { background:linear-gradient(135deg,#f1faf6 0%,#f5f9fb 100%) !important; color:#173c33; }
+.ai-section .section-kicker { color:#087f68; }
+.ai-section .section-kicker::before { background:#20bd91; }
+.ai-section .section-index { color:#087f68; border-color:rgba(8,127,104,.2); background:rgba(255,255,255,.72); }
+.ai-section .section-intro { color:#60766e; }
+.ai-step { background:rgba(255,255,255,.92); border:1px solid rgba(17,91,70,.10); box-shadow:0 12px 30px rgba(22,76,59,.055); }
+.ai-step-number { color:#087f68; }
+.ai-step-icon { background:#e4f6ed; color:#087f68; }
+.ai-step h3 { color:#173c33; }
+.ai-step p { color:#667b73; }
+.ai-step-result { background:linear-gradient(145deg,#e1f7ed,#eaf5f5); border-color:rgba(8,127,104,.2); }
+.ai-connector { color:#149b7b; font-size:23px; font-weight:700; }
+.ai-disclaimer { max-width:none; margin:26px 0 0; padding:17px 20px; border:1px solid #d5e9df; border-left:4px solid #16a77e; border-radius:14px; background:#fff; box-shadow:0 8px 24px rgba(22,76,59,.045); }
+.ai-disclaimer-mark { width:28px; height:28px; background:#e5f6ed; color:#087f68; }
+.ai-disclaimer p { color:#526a61; font-size:12px; line-height:1.7; }
+.ai-disclaimer strong { color:#173c33; }
+
+/* Product logo: transparent mark, no device frame or opaque tile behind it. */
+.ecosystem-visual { min-height:490px; }
+.ecosystem-center { width:min(76%,390px); height:auto; aspect-ratio:1.59; display:grid; place-items:center; padding:0; border-radius:0; background:transparent; box-shadow:none; transform:none; }
+.ecosystem-center img.healthapp-brand-mark { display:block; width:100%; height:100%; object-fit:contain; border-radius:0; filter:drop-shadow(0 16px 26px rgba(14,117,91,.12)); }
+.ecosystem-visual::before { width:390px; height:390px; background:radial-gradient(circle,#e2f8ee 0%,rgba(226,248,238,.55) 48%,transparent 72%); }
+.ecosystem-orbit { border-color:rgba(19,151,115,.11); }
+.project-proof { grid-template-columns:54px minmax(0,1fr); align-items:start; gap:18px; padding:27px 30px; border:1px solid #dcece4; background:linear-gradient(115deg,#f4fbf7 0%,#f7fafb 100%); }
+.project-proof-mark { width:46px; height:46px; background:#e2f5eb; color:#0a8c6e; }
+.project-proof-content { min-width:0; }
+.project-proof h3 { margin:7px 0 8px; font-size:clamp(17px,2vw,20px); line-height:1.35; }
+.project-proof p { max-width:900px; color:#536b62; font-size:13px; line-height:1.75; }
+.project-proof-link { display:inline-flex; gap:8px; align-items:center; margin-top:13px; color:#087f68; font-size:12px; font-weight:800; text-decoration:none; }
+.project-proof-link:hover { text-decoration:underline; }
+@media(max-width:640px) {
+  .ai-disclaimer { align-items:flex-start; padding:15px; }
+  .project-proof { grid-template-columns:38px minmax(0,1fr); gap:12px; padding:18px; }
+  .project-proof-mark { width:36px; height:36px; }
+  .project-proof p { font-size:12px; }
+  .ecosystem-visual { min-height:330px; transform:none; margin:-8px -12px; }
+  .ecosystem-center { width:64%; }
+  .ecosystem-visual::before { width:280px; height:280px; }
+}
