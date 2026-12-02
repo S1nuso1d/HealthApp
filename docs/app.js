@@ -90,4 +90,29 @@
     }
   }, { passive: true });
   updateProgress();
+
+  // Filter project updates without reloading the page.
+  const newsSection = document.querySelector("#news");
+  if (newsSection) {
+    const filterButtons = newsSection.querySelectorAll("[data-news-filter]");
+    const newsCards = newsSection.querySelectorAll("[data-news-category]");
+    const emptyState = newsSection.querySelector(".news-empty");
+    filterButtons.forEach(function (button) {
+      button.addEventListener("click", function () {
+        const category = button.dataset.newsFilter;
+        filterButtons.forEach(function (item) {
+          const active = item === button;
+          item.classList.toggle("is-active", active);
+          item.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        let visibleCount = 0;
+        newsCards.forEach(function (card) {
+          const visible = category === "all" || card.dataset.newsCategory === category;
+          card.hidden = !visible;
+          if (visible) visibleCount += 1;
+        });
+        if (emptyState) emptyState.hidden = visibleCount > 0;
+      });
+    });
+  }
 })();
