@@ -281,18 +281,44 @@
         <div class="section-intro-row">
           <div>
             <p class="section-kicker">Источники и интеграции</p>
-            <h2>Данные поступают из разных источников</h2>
-            <p class="muted section-intro">В HealthApp сочетаются пользовательский ввод, возможности смартфона и внешние сервисы. Способ получения зависит от типа данных и доступности источника.</p>
+            <h2>Разные способы вести дневник и дополнять данные</h2>
+            <p class="muted section-intro">В HealthApp сочетаются ручной ввод, локальная синхронизация, внешние каталоги продуктов и инструменты для тренировок. Статусы ниже отражают возможности текущего прототипа, а не планы на будущее.</p>
           </div>
           <span class="section-index">03 / СИНХРОНИЗАЦИЯ</span>
         </div>
         <div class="integration-grid">
-          <article class="integration-card integration-device"><div class="integration-card-top"><span class="integration-icon">⌁</span><span class="integration-tag">Устройство</span></div><h3>Телефон и Android</h3><p>Локальные записи дневника, шаги и GPS-маршруты тренировок — в пределах разрешений и возможностей устройства.</p><div class="integration-meta">Ручной ввод · системные данные</div></article>
-          <article class="integration-card"><div class="integration-card-top"><span class="integration-icon">▦</span><span class="integration-tag">Каталог питания</span></div><h3>Open Food Facts</h3><p>Внешний каталог продуктов для поиска и заполнения записей о питании.</p><div class="integration-meta">Поиск продуктов</div></article>
-          <article class="integration-card"><div class="integration-card-top"><span class="integration-icon">◉</span><span class="integration-tag">Сервис питания</span></div><h3>FatSecret</h3><p>Дополнительный источник данных о продуктах и питательной ценности.</p><div class="integration-meta">Данные о питании</div></article>
-          <article class="integration-card"><div class="integration-card-top"><span class="integration-icon">⌖</span><span class="integration-tag">Контекст тренировки</span></div><h3>Карты и погода</h3><p>Геоданные помогают отображать маршрут активности, а погодная информация дополняет контекст тренировки.</p><div class="integration-meta">GPS · маршрут · погода</div></article>
+          <article class="integration-card">
+            <div class="integration-card-top"><span class="integration-icon">⌁</span><span class="integration-tag status-active">Работает</span></div>
+            <h3>Дневник и синхронизация</h3>
+            <p>Записи о сне, питании, воде и активности можно вести в приложении. При отсутствии сети данные сохраняются локально и синхронизируются позже.</p>
+            <div class="integration-meta">Ручной ввод · локальная очередь</div>
+          </article>
+          <article class="integration-card integration-pending">
+            <div class="integration-card-top"><span class="integration-icon">♡</span><span class="integration-tag status-pending">Не подключено</span></div>
+            <h3>Health Connect</h3>
+            <p>Раздел интеграций предусмотрен в профиле, однако подключение Health Connect в текущем прототипе отображается как неактивное.</p>
+            <div class="integration-meta">Автоматический импорт пока недоступен</div>
+          </article>
+          <article class="integration-card">
+            <div class="integration-card-top"><span class="integration-icon">▦</span><span class="integration-tag">Каталоги данных</span></div>
+            <h3>Open Food Facts и FatSecret</h3>
+            <p>Внешние источники продуктовой информации помогают заполнять дневник питания и работать с данными о продуктах.</p>
+            <div class="integration-meta">Поиск продуктов · питание</div>
+          </article>
+          <article class="integration-card integration-pending">
+            <div class="integration-card-top"><span class="integration-icon">⌚</span><span class="integration-tag status-pending">Не подключено</span></div>
+            <h3>Умные часы и браслеты</h3>
+            <p>Возможность подключения носимых устройств предусмотрена в концепции продукта, но активного подключения часов в текущем прототипе нет.</p>
+            <div class="integration-meta">Xiaomi Mi Band и другие устройства — не активны</div>
+          </article>
+          <article class="integration-card">
+            <div class="integration-card-top"><span class="integration-icon">⌖</span><span class="integration-tag">Активность</span></div>
+            <h3>GPS, карты и погода</h3>
+            <p>GPS-маршрут используется в сценарии живой тренировки, а карты и погодная информация дополняют контекст активности.</p>
+            <div class="integration-meta">Маршрут тренировки · контекст</div>
+          </article>
         </div>
-        <p class="integration-note">Набор доступных источников может зависеть от версии приложения, разрешений устройства и доступности внешних сервисов. Не все показатели поступают автоматически.</p>
+        <p class="integration-note">Google Fit API и Xiaomi Mi Band встречались в первоначальных требованиях проекта. Они не представлены здесь как действующие подключения: в актуальном описании профиля Health Connect и умные часы отмечены статусом «Не подключено».</p>
       </div>
     </section>
 
@@ -308,7 +334,8 @@
               <tr><th>Клиент</th><td>Kotlin, Jetpack Compose, Hilt, Room/DataStore, виджеты и уведомления</td></tr>
               <tr><th>Сервер</th><td>FastAPI, PostgreSQL, JWT, REST и WebSocket, версия API 1.1.0</td></tr>
               <tr><th>Синхронизация</th><td>Офлайн-очередь на телефоне, отправка записей при появлении сети</td></tr>
-              <tr><th>Интеграции</th><td>Open Food Facts, FatSecret, карты и погода</td></tr>
+              <tr><th>Внешние сервисы</th><td>Каталоги Open Food Facts и FatSecret, карты и погодные данные</td></tr>
+              <tr><th>Health Connect и часы</th><td>В текущем прототипе отображаются как «Не подключено»</td></tr>
               <tr><th>ИИ</th><td>Персональные ответы только по данным дневника пользователя</td></tr>
               <tr><th>Безопасность</th><td>Хеш пароля, политика конфиденциальности, удаление аккаунта</td></tr>
               <tr><th>Идентификатор</th><td>com.healthapp.android</td></tr>
