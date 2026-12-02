@@ -7,7 +7,7 @@
   <meta name="description" content="HealthApp — прототип Android-приложения для учёта сна, питания, воды и активности с ИИ-помощником. Проект ООО «Код Арт» при поддержке Фонда содействия инновациям." />
   <link rel="icon" href="assets/logo-healthapp.png" />
   <link rel="apple-touch-icon" href="assets/logo-healthapp.png" />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=39" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -233,8 +233,12 @@
           <div class="ecosystem-visual">
             <div class="ecosystem-orbit orbit-one"></div>
             <div class="ecosystem-orbit orbit-two"></div>
-            <div class="ecosystem-center">
-              <img class="healthapp-brand-mark" src="assets/healthapp-logo-ecosystem.svg?v=1" alt="Логотип HealthApp — медицинский крест с сердцем" loading="lazy" />
+            <div class="ecosystem-center ecosystem-device">
+              <div class="ecosystem-device-frame">
+                <div class="ecosystem-device-camera" aria-hidden="true"></div>
+                <img class="ecosystem-home-screen" src="assets/device-home.png" alt="Главный экран приложения HealthApp со сводкой показателей за день" loading="lazy" />
+              </div>
+              <span class="ecosystem-device-caption"><span class="ecosystem-caption-dot"></span>Главный экран HealthApp</span>
             </div>
             <div class="ecosystem-node node-sleep"><span class="node-symbol">☾</span><span><b>Сон</b><small>качество и режим</small></span></div>
             <div class="ecosystem-node node-food"><span class="node-symbol">◒</span><span><b>Питание</b><small>дневник и КБЖУ</small></span></div>
