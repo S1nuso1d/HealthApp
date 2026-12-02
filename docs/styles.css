@@ -1593,3 +1593,78 @@ body { overflow-x: clip; }
  *,*::before,*::after { animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important; }
  .js-ready .reveal { opacity:1;transform:none; }
 }
+
+/* Newsroom: dated updates, category filters and featured story */
+.news-section {
+  background:
+    radial-gradient(ellipse at 92% 8%, rgba(80,214,177,.13), transparent 28rem),
+    linear-gradient(180deg, #f3faf7 0%, #eaf4f0 100%);
+}
+.news-heading {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  gap:28px; margin-bottom:30px;
+}
+.news-heading h2 { margin-bottom:12px; }
+.news-intro { max-width:620px; color:#627c73; line-height:1.75; }
+.news-heading-note {
+  display:inline-flex; align-items:center; gap:9px; flex:none;
+  margin-bottom:8px; padding:11px 15px; border:1px solid rgba(14,145,111,.14);
+  border-radius:999px; background:rgba(255,255,255,.72);
+  color:#2c6c5a; font-size:12px; font-weight:750;
+}
+.news-live-dot {
+  width:8px;height:8px;border-radius:50%;background:#20b889;
+  box-shadow:0 0 0 4px rgba(32,184,137,.13);
+}
+.news-toolbar { display:flex; flex-wrap:wrap; gap:9px; margin:0 0 22px; }
+.news-filter {
+  appearance:none; border:1px solid rgba(29,91,75,.12); border-radius:999px;
+  padding:10px 16px; background:rgba(255,255,255,.72); color:#47675d;
+  font:inherit; font-size:12px; font-weight:750; cursor:pointer;
+  transition:background .2s ease,color .2s ease,border-color .2s ease,transform .2s ease;
+}
+.news-filter:hover { transform:translateY(-2px); border-color:rgba(14,159,125,.3); }
+.news-filter.is-active { color:#fff; background:#0e9274; border-color:#0e9274; box-shadow:0 7px 18px rgba(14,146,116,.18); }
+.news-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:17px; align-items:stretch; }
+.news-card {
+  min-height:225px; display:flex; flex-direction:column; align-items:flex-start;
+  padding:clamp(22px,2.7vw,32px); border:1px solid rgba(23,87,69,.09);
+  border-radius:23px; background:rgba(255,255,255,.88);
+  box-shadow:0 10px 30px rgba(20,66,57,.045);
+  transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease;
+}
+.news-card:hover { transform:translateY(-5px); border-color:rgba(14,159,125,.23); box-shadow:0 20px 44px rgba(20,66,57,.1); }
+.news-card-featured {
+  background:linear-gradient(135deg,#0d4b42 0%,#0d6b59 100%);
+  border-color:transparent; color:#fff;
+}
+.news-card-featured h3 { color:#fff; }
+.news-card-featured p { color:rgba(239,255,249,.76); }
+.news-card-top { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:23px; }
+.news-card time { color:#6b8c80; font-size:11px; font-weight:750; letter-spacing:.04em; white-space:nowrap; }
+.news-card-featured time { color:rgba(235,255,247,.7); }
+.news-tag {
+  display:inline-flex; padding:7px 10px; border-radius:999px;
+  background:#e5f7ef; color:#0a8063; font-size:10px; font-weight:800;
+  letter-spacing:.04em; text-transform:uppercase;
+}
+.news-card-featured .news-tag { background:rgba(224,255,243,.14); color:#c7f7e6; }
+.news-card h3 { margin:0 0 10px; color:#173f36; font-size:clamp(1.12rem,1.8vw,1.35rem); letter-spacing:-.035em; }
+.news-card p { margin:0 0 22px; color:#607970; font-size:13px; line-height:1.8; }
+.news-card-link {
+  display:inline-flex; align-items:center; gap:8px; margin-top:auto;
+  color:#078363; font-size:12px; font-weight:800; text-decoration:none;
+}
+.news-card-featured .news-card-link { color:#c4f6e5; }
+a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
+.news-card[hidden] { display:none !important; }
+.news-empty { margin:20px 0 0; color:#6a8179; font-size:14px; }
+@media(max-width:700px) {
+  .news-heading { align-items:flex-start; flex-direction:column; gap:12px; }
+  .news-heading-note { margin:0; }
+  .news-toolbar { gap:7px; }
+  .news-filter { padding:9px 12px; font-size:11px; }
+  .news-grid { grid-template-columns:1fr; }
+  .news-card { min-height:0; }
+  .news-card-top { margin-bottom:18px; }
+}
