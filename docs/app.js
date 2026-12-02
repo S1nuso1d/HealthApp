@@ -155,6 +155,11 @@
     if (!video || !play || !seek) return;
     video.removeAttribute("controls");
     video.disablePictureInPicture = true;
+    function fitPhoneToVideo() {
+      if (video.videoWidth && video.videoHeight) wrapper.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
+    }
+    video.addEventListener("loadedmetadata", fitPhoneToVideo);
+    fitPhoneToVideo();
     video.controlsList = "nofullscreen noremoteplayback nodownload";
     function timeLabel(value) {
       if (!Number.isFinite(value)) return "0:00";
