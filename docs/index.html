@@ -7,7 +7,7 @@
   <meta name="description" content="HealthApp — прототип Android-приложения для учёта сна, питания, воды и активности с ИИ-помощником. Проект ООО «Код Арт» при поддержке Фонда содействия инновациям." />
   <link rel="icon" href="assets/logo-healthapp.png" />
   <link rel="apple-touch-icon" href="assets/logo-healthapp.png" />
-  <link rel="stylesheet" href="styles.css?v=17" />
+  <link rel="stylesheet" href="styles.css?v=18" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -290,7 +290,7 @@
           <p class="muted video-lead">Посмотрите, как устроено приложение и как работают его основные разделы.</p>
           <div class="video-device" aria-label="Видео в рамке экрана смартфона">
             <div class="video-device-screen">
-              <video class="project-video" controls playsinline preload="metadata">
+              <video class="project-video" playsinline preload="metadata">
                 <source src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/%D0%92%D0%B8%D0%B4%D0%B5%D0%BE.mp4" type="video/mp4" />
                 Ваш браузер не поддерживает воспроизведение видео.
               </video>
@@ -298,101 +298,38 @@
           </div>
         </figure>
 
-        <figure class="card scheme-card devices-card demo-card">
-          <figcaption>Демонстрация работы прототипа</figcaption>
-          <p class="muted demo-lead">Нажимайте разделы — экраны также переключаются сами.</p>
-          <div class="demo-canvas">
-            <div class="phone-stage">
-              <div class="phone" id="demo-phone">
-                <div class="phone-screen">
-                  <div class="screen is-on" data-screen="home">
-                    <div class="app-hero">
-                      <small>Главная</small>
-                      <h3>Сводка дня</h3>
-                      <b class="score">Индекс 82</b>
-                    </div>
-                    <div class="metric-row">
-                      <div class="metric"><small>Сон</small><b>7:40</b></div>
-                      <div class="metric"><small>Вода</small><b>72%</b></div>
-                      <div class="metric"><small>Еда</small><b>1820</b></div>
-                      <div class="metric"><small>Шаги</small><b>8420</b></div>
-                    </div>
-                    <div class="pill">Фокус: вода и отход ко сну</div>
-                  </div>
-                  <div class="screen" data-screen="sleep">
-                    <div class="app-hero"><small>Сон</small><h3>Последняя ночь</h3><b>7 ч 40 мин · качество 86</b></div>
-                    <div class="pill">Цель: 8 часов</div>
-                    <div class="progress"><span></span></div>
-                    <div class="pill">ИИ-сводка по звукам ночи доступна после записи</div>
-                  </div>
-                  <div class="screen" data-screen="food">
-                    <div class="app-hero"><small>Питание</small><h3>1 820 ккал</h3><span>Б 96 · Ж 58 · У 210</span></div>
-                    <div class="pill"><b>Завтрак</b> Овсянка на молоке · 420 ккал</div>
-                    <div class="pill"><b>Обед</b> Курица и рис · 680 ккал</div>
-                    <div class="pill">Сканер штрихкода и свои блюда</div>
-                  </div>
-                  <div class="screen" data-screen="move">
-                    <div class="app-hero"><small>Активность</small><h3>8 420 шагов</h3><span>цель 10 000</span></div>
-                    <div class="progress"><span class="wide"></span></div>
-                    <div class="pill"><b>Живая тренировка</b> GPS-маршрут, темп, погода</div>
-                    <div class="pill">GPS-маршрут и ручные тренировки</div>
-                  </div>
-                  <div class="screen" data-screen="ai">
-                    <div class="app-hero"><small>ИИ-помощник</small><h3>Разбор по дневнику</h3></div>
-                    <div class="chat">Здравствуйте. Вижу недосып в среду и мало воды вчера. С чего начнём?</div>
-                    <div class="chat me">Разбери сон за 14 дней</div>
-                    <div class="chat">Средняя длительность 7,1 ч, цель 8 ч. Самый короткий сон — в ночь после позднего ужина.</div>
-                  </div>
-                  <div class="nav-bar">
-                    <button type="button" class="is-active" data-demo="home"><span class="dot"></span>Главная</button>
-                    <button type="button" data-demo="sleep"><span class="dot"></span>Сон</button>
-                    <button type="button" data-demo="food"><span class="dot"></span>Еда</button>
-                    <button type="button" data-demo="move"><span class="dot"></span>Шаги</button>
-                    <button type="button" data-demo="ai"><span class="dot"></span>ИИ</button>
-                  </div>
-                </div>
-              </div>
+        <section class="prototype-showcase" aria-label="Скриншоты реальных версий приложения">
+          <div class="prototype-version-head">
+            <div>
+              <span class="prototype-eyebrow">Реальные экраны приложения</span>
+              <h3>Версия <span id="prototype-version-label">1.0</span></h3>
+              <p class="muted" id="prototype-version-description">Текущий интерфейс HealthApp на Android. Выберите экран, чтобы рассмотреть его подробнее.</p>
+            </div>
+            <div class="version-switch" role="group" aria-label="Версия приложения">
+              <button type="button" class="version-tab is-active" data-version="v1" aria-pressed="true">v.1</button>
+              <button type="button" class="version-tab" data-version="v2" aria-pressed="false" disabled title="Скриншоты версии 2 появятся позже">v.2 <span>скоро</span></button>
             </div>
           </div>
-          <div class="demo-controls">
-            <button class="chip is-on" type="button" data-demo="home">Главная</button>
-            <button class="chip" type="button" data-demo="sleep">Сон</button>
-            <button class="chip" type="button" data-demo="food">Питание</button>
-            <button class="chip" type="button" data-demo="move">Активность</button>
-            <button class="chip" type="button" data-demo="ai">ИИ-чат</button>
+          <div class="prototype-version-panel is-active" data-version-panel="v1">
+            <div class="device-shot-grid">
+              <figure class="device-shot"><button type="button" class="device-shot-open" data-image="assets/device-home.png" aria-label="Увеличить скриншот: Главная"><img src="assets/device-home.png" alt="Главный экран HealthApp на Android" loading="lazy" /><span>↗</span></button><figcaption><b>Главная</b><small>Сводка дня и показатели</small></figcaption></figure>
+              <figure class="device-shot"><button type="button" class="device-shot-open" data-image="assets/device-sleep.png" aria-label="Увеличить скриншот: Сон"><img src="assets/device-sleep.png" alt="Экран сна HealthApp на Android" loading="lazy" /><span>↗</span></button><figcaption><b>Сон</b><small>Продолжительность и качество</small></figcaption></figure>
+              <figure class="device-shot"><button type="button" class="device-shot-open" data-image="assets/device-nutrition.png" aria-label="Увеличить скриншот: Питание"><img src="assets/device-nutrition.png" alt="Экран питания HealthApp на Android" loading="lazy" /><span>↗</span></button><figcaption><b>Питание</b><small>Калории и КБЖУ</small></figcaption></figure>
+              <figure class="device-shot"><button type="button" class="device-shot-open" data-image="assets/device-activity.png" aria-label="Увеличить скриншот: Активность"><img src="assets/device-activity.png" alt="Экран активности HealthApp на Android" loading="lazy" /><span>↗</span></button><figcaption><b>Активность</b><small>Шаги и движение</small></figcaption></figure>
+              <figure class="device-shot"><button type="button" class="device-shot-open" data-image="assets/device-profile.png" aria-label="Увеличить скриншот: Профиль"><img src="assets/device-profile.png" alt="Профиль HealthApp на Android" loading="lazy" /><span>↗</span></button><figcaption><b>Профиль</b><small>Цели и параметры</small></figcaption></figure>
+              <figure class="device-shot"><button type="button" class="device-shot-open" data-image="assets/device-ai.png" aria-label="Увеличить скриншот: ИИ-помощник"><img src="assets/device-ai.png" alt="ИИ-помощник HealthApp на Android" loading="lazy" /><span>↗</span></button><figcaption><b>ИИ-помощник</b><small>Анализ дневника</small></figcaption></figure>
+            </div>
           </div>
-        </figure>
-
-        <h3 class="gallery-sub">Как это реализовано</h3>
-        <p class="muted">Снимки с устройства. Те же экраны, что на макетах: сводка дня, сон, питание, активность, профиль и ИИ-помощник.</p>
-        <div class="shot-grid">
-          <figure class="card shot shot-device">
-            <img src="assets/device-home.png" alt="Главный экран HealthApp на Android: индекс дня 75, сон 8 ч, вода 2600 мл, ИИ-чат и разбор" width="460" height="1024" />
-            <figcaption>Главная на устройстве</figcaption>
-          </figure>
-          <figure class="card shot shot-device">
-            <img src="assets/device-sleep.png" alt="Экран сна на Android: 8 часов, цель из профиля, качество 90 и график недели" width="460" height="1024" />
-            <figcaption>Сон на устройстве</figcaption>
-          </figure>
-          <figure class="card shot shot-device">
-            <img src="assets/device-nutrition.png" alt="Экран питания на Android: цель 2705 ккал, КБЖУ, ИИ-план и дневник по дням" width="460" height="1024" />
-            <figcaption>Питание на устройстве</figcaption>
-          </figure>
-          <figure class="card shot shot-device">
-            <img src="assets/device-activity.png" alt="Экран активности на Android: 65 шагов из Health Connect, калории и цель 10 000" width="460" height="1024" />
-            <figcaption>Активность на устройстве</figcaption>
-          </figure>
-          <figure class="card shot shot-device">
-            <img src="assets/device-profile.png" alt="Профиль HealthApp на Android: цели по сну, воде и шагам, показатели тела" width="460" height="1024" />
-            <figcaption>Профиль на устройстве</figcaption>
-          </figure>
-          <figure class="card shot shot-device">
-            <img src="assets/device-ai.png" alt="ИИ-помощник на Android: разбор сна, питания, активности, гидратации и связей" width="460" height="1024" />
-            <figcaption>ИИ-помощник на устройстве</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
+          <div class="prototype-version-panel version-coming" data-version-panel="v2" hidden>
+            <div class="version-coming-icon">✦</div>
+            <h4>Следующая версия в разработке</h4>
+            <p>Когда подготовим новые экраны, здесь появится версия v.2. Можно будет переключаться между версиями и сравнивать изменения интерфейса.</p>
+          </div>
+          <div class="image-lightbox" id="prototype-lightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр скриншота">
+            <button type="button" class="lightbox-close" aria-label="Закрыть просмотр">×</button>
+            <img src="" alt="Увеличенный скриншот приложения" />
+          </div>
+        </section></section>
 
     <section class="section news-section" id="news">
       <div class="wrap">
@@ -412,25 +349,25 @@
         </div>
         <div class="news-grid">
           <article class="card news-card news-card-featured" data-news-category="website">
-            <div class="news-card-top"><span class="news-tag">Сайт и материалы</span><time datetime="2026-12-02">02.12.2026</time></div>
+            <div class="news-meta">Сайт и материалы <span>·</span> <time datetime="2026-12-02">02.12.2026</time></div>
             <h3>Обновлён сайт HealthApp</h3>
             <p>Переработали визуальную подачу проекта: обновили главный экран, усилили структуру разделов, добавили плавное появление блоков и адаптацию интерфейса для мобильных устройств.</p>
             <span class="news-card-link">Новый визуальный стиль <span aria-hidden="true">↗</span></span>
           </article>
           <article class="card news-card" data-news-category="website">
-            <div class="news-card-top"><span class="news-tag">Демонстрация</span><time datetime="2026-12-02">02.12.2026</time></div>
+            <div class="news-meta">Демонстрация <span>·</span> <time datetime="2026-12-02">02.12.2026</time></div>
             <h3>Видеообзор приложения</h3>
             <p>На сайте размещён видеообзор HealthApp. Можно посмотреть интерфейс приложения и познакомиться с основными разделами прототипа.</p>
             <a class="news-card-link" href="#gallery">Смотреть демонстрацию <span aria-hidden="true">↗</span></a>
           </article>
           <article class="card news-card" data-news-category="product">
-            <div class="news-card-top"><span class="news-tag">Продукт</span><time datetime="2026-09-15">15.09.2026</time></div>
+            <div class="news-meta">Продукт <span>·</span> <time datetime="2026-09-15">15.09.2026</time></div>
             <h3>Прототип 1.1.0</h3>
             <p>В описании текущей версии представлены сводка дня, дневники, ИИ-помощник и синхронизация с сервером. Продолжается развитие пользовательского сценария приложения.</p>
             <span class="news-card-link">Развитие продукта</span>
           </article>
           <article class="card news-card" data-news-category="milestone">
-            <div class="news-card-top"><span class="news-tag">Этап проекта</span><time datetime="2025-10-31">31.10.2025</time></div>
+            <div class="news-meta">Этап проекта <span>·</span> <time datetime="2025-10-31">31.10.2025</time></div>
             <h3>Зарегистрировано предприятие</h3>
             <p>ООО «Код Арт» создано для разработки программного обеспечения и организационного сопровождения проекта HealthApp.</p>
             <span class="news-card-link">Организационная основа проекта</span>
@@ -504,6 +441,6 @@
       </div>
     </div>
   </footer>
-  <script src="app.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
 </body>
 </html>
