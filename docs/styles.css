@@ -2923,3 +2923,63 @@ h1,h2,h3,h4,.brand,.section-index { font-family:Manrope, Inter, "Segoe UI", sans
     transition: none !important;
   }
 }
+
+
+/* Final layout tuning: give the tall real dashboard screenshot enough room. */
+.ecosystem-visual {
+  min-height: 700px;
+  overflow: visible;
+}
+.ecosystem-center.ecosystem-device {
+  width: min(100%, 318px);
+  max-width: 318px;
+}
+.ecosystem-device-frame {
+  padding: 7px;
+  border-radius: 28px;
+}
+.ecosystem-device-frame img.ecosystem-home-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  aspect-ratio: auto;
+  object-fit: contain;
+  object-position: center top;
+  border-radius: 21px;
+}
+@media (max-width: 980px) {
+  .ecosystem-visual {
+    min-height: 650px;
+  }
+  .ecosystem-center.ecosystem-device {
+    width: min(76vw, 290px);
+  }
+}
+@media (max-width: 640px) {
+  .ecosystem-visual {
+    min-height: 540px;
+    margin: 0 -8px;
+    overflow: visible;
+  }
+  .ecosystem-center.ecosystem-device {
+    width: min(66vw, 230px);
+    gap: 9px;
+  }
+  .ecosystem-device-frame {
+    padding: 6px;
+    border-radius: 23px;
+  }
+  .ecosystem-device-frame img.ecosystem-home-screen {
+    max-height: none;
+    border-radius: 17px;
+  }
+  /* On narrow screens the screenshot takes priority over floating labels. */
+  .ecosystem-node {
+    display: none;
+  }
+  .ecosystem-visual::before {
+    width: 290px;
+    height: 290px;
+  }
+}
