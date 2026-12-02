@@ -11,14 +11,27 @@ class AuthInterceptor(
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val token = tokenProvider.getToken()
+        val original = chain.request()
+        val path = original.url.encodedPath
 
-        val request = chain.request().newBuilder().apply {
-            // Сервер по этой версии решает, не пора ли требовать обновление (ответ 426)
-            addHeader("X-App-Version-Code", BuildConfig.VERSION_CODE.toString())
-            addHeader("X-App-Platform", "android")
-            if (!token.isNullOrBlank()) {
-                addHeader("Authorization", "Bearer $token")
+        // Login and refresh are public endpoints: never send an old access token.
+        val isPublicAuthEndpoint =
+            path.endsWith("/auth/login") || path.endsWith("/auth/refresh")
+
+        val request = original.newBuilder().apply {
+            // Keep v13 application-version headers on every API request.
+            header("X-App-Version-Code", BuildConfig.VERSION_CODE.toString())
+            header("X-App-Platform", "android")
+
+            if (isPublicAuthEndpoint) {
+                removeHeader("Authorization")
+            } else {
+                val token = tokenProvider.getToken()
+                if (!token.isNullOrBlank()) {
+                    header("Authorization", "Bearer $token")
+                } else {
+                    removeHeader("Authorization")
+                }
             }
         }.build()
 

@@ -80,7 +80,8 @@ class ConnectivitySyncCoordinator @Inject constructor(
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             "OfflineSyncNow",
-            ExistingWorkPolicy.REPLACE,
+            // A repeated connectivity event must not cancel an active sync.
+            ExistingWorkPolicy.KEEP,
             request,
         )
     }
