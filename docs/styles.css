@@ -2768,3 +2768,168 @@ h1,h2,h3,h4,.brand,.section-index { font-family:Manrope, Inter, "Segoe UI", sans
 @media (max-width: 640px) {
   .ecosystem-center { width: min(56%, 230px); }
 }
+
+
+/* Ecosystem: real product screen in an animated device mockup. */
+.ecosystem-visual { min-height: 520px; }
+.ecosystem-center.ecosystem-device {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 218px;
+  height: auto;
+  aspect-ratio: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+  animation: ecosystem-device-float 6s ease-in-out infinite;
+  z-index: 3;
+}
+.ecosystem-device-frame {
+  position: relative;
+  width: 100%;
+  padding: 9px;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.72);
+  border-radius: 31px;
+  background: linear-gradient(145deg,#173b32,#071f1a);
+  box-shadow: 0 28px 65px rgba(13,66,50,.24), 0 8px 18px rgba(13,66,50,.12), inset 0 1px 0 rgba(255,255,255,.35);
+}
+.ecosystem-device-frame::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: 2;
+  pointer-events: none;
+  border: 1px solid rgba(255,255,255,.16);
+  border-radius: 25px;
+}
+.ecosystem-device-camera {
+  position: absolute;
+  top: 13px;
+  left: 50%;
+  z-index: 4;
+  width: 54px;
+  height: 12px;
+  transform: translateX(-50%);
+  border-radius: 0 0 10px 10px;
+  background: #102b24;
+}
+.ecosystem-device-frame img.ecosystem-home-screen {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 0.49;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 23px;
+  background: #f4f8f6;
+  filter: none;
+  animation: none;
+}
+.ecosystem-device-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(18,112,83,.12);
+  border-radius: 999px;
+  background: rgba(255,255,255,.9);
+  box-shadow: 0 8px 22px rgba(17,69,51,.08);
+  color: #42675a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .025em;
+  white-space: nowrap;
+}
+.ecosystem-caption-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16b887;
+  box-shadow: 0 0 0 4px rgba(22,184,135,.12);
+  animation: ecosystem-dot-pulse 2s ease-in-out infinite;
+}
+.ecosystem-visual::before {
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle,rgba(197,244,222,.95) 0%,rgba(221,248,235,.65) 43%,rgba(221,248,235,0) 72%);
+  animation: ecosystem-glow 7s ease-in-out infinite alternate;
+}
+.ecosystem-visual .orbit-one { animation: ecosystem-orbit-drift 16s linear infinite; }
+.ecosystem-visual .orbit-two { animation: ecosystem-orbit-drift 22s linear infinite reverse; }
+.ecosystem-node {
+  transition: transform .3s ease, box-shadow .3s ease, border-color .3s ease;
+  animation: ecosystem-node-appear .8s both;
+}
+.ecosystem-node:hover {
+  transform: translateY(-4px);
+  border-color: rgba(16,151,111,.3);
+  box-shadow: 0 17px 34px rgba(18,62,51,.13);
+}
+.ecosystem-node.node-sleep { animation-delay: .08s; }
+.ecosystem-node.node-food { animation-delay: .2s; }
+.ecosystem-node.node-water { animation-delay: .32s; }
+.ecosystem-node.node-move { animation-delay: .44s; }
+@keyframes ecosystem-device-float {
+  0%,100% { transform: translateY(2px) rotate(-2deg); }
+  50% { transform: translateY(-9px) rotate(1deg); }
+}
+@keyframes ecosystem-dot-pulse {
+  0%,100% { box-shadow: 0 0 0 4px rgba(22,184,135,.12); }
+  50% { box-shadow: 0 0 0 7px rgba(22,184,135,.04); }
+}
+@keyframes ecosystem-glow {
+  from { opacity: .72; transform: scale(.94); }
+  to { opacity: 1; transform: scale(1.05); }
+}
+@keyframes ecosystem-orbit-drift {
+  from { rotate: 0deg; }
+  to { rotate: 360deg; }
+}
+@keyframes ecosystem-node-appear {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (max-width: 980px) {
+  .ecosystem-visual { min-height: 510px; }
+  .ecosystem-center.ecosystem-device { width: 204px; }
+}
+@media (max-width: 640px) {
+  .ecosystem-visual {
+    min-height: 430px;
+    margin: -4px -14px 0;
+    overflow: visible;
+  }
+  .ecosystem-center.ecosystem-device {
+    width: 164px;
+    gap: 10px;
+  }
+  .ecosystem-device-frame { padding: 7px; border-radius: 25px; }
+  .ecosystem-device-frame img.ecosystem-home-screen { border-radius: 18px; }
+  .ecosystem-device-frame::before { border-radius: 19px; }
+  .ecosystem-device-camera { top: 10px; width: 42px; height: 9px; }
+  .ecosystem-device-caption { padding: 7px 9px; font-size: 9px; }
+  .ecosystem-visual::before { width: 300px; height: 300px; }
+  .ecosystem-node { min-width: 118px; padding: 8px 9px; }
+  .ecosystem-node b { font-size: 11px; }
+  .ecosystem-node small { font-size: 8px; }
+  .node-symbol { width: 29px; height: 29px; font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ecosystem-center.ecosystem-device,
+  .ecosystem-caption-dot,
+  .ecosystem-visual::before,
+  .ecosystem-visual .orbit-one,
+  .ecosystem-visual .orbit-two,
+  .ecosystem-node {
+    animation: none !important;
+    transition: none !important;
+  }
+}
