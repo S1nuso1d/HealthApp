@@ -7,10 +7,10 @@
   <meta name="description" content="HealthApp — прототип Android-приложения для учёта сна, питания, воды и активности с ИИ-помощником. Проект ООО «Код Арт» при поддержке Фонда содействия инновациям." />
   <link rel="icon" href="assets/logo-healthapp.png" />
   <link rel="apple-touch-icon" href="assets/logo-healthapp.png" />
-  <link rel="stylesheet" href="styles.css?v=27" />
+  <link rel="stylesheet" href="styles.css?v=28" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <meta name="yandex-verification" content="92ac9bddad5e6b17" />
   <meta name="yandex-verification" content="8a5815692f3223f4" />
   <link rel="canonical" href="https://health-app.ru/" />
@@ -63,7 +63,9 @@
       <nav id="site-nav" class="nav" aria-label="Разделы сайта">
         <a href="#about">О проекте</a>
         <a href="#product">Продукт</a>
-        <a href="#tech">Разработка</a>
+        <a href="#ai">ИИ-помощник</a>
+        <a href="#integrations">Интеграции</a>
+        <a href="#tech">Технологии</a>
         <a href="#gallery">Прототип</a>
         <a href="#news">Новости</a>
         <a href="#contacts" class="nav-cta">Контакты</a>
@@ -82,8 +84,8 @@
             и отвечает на вопросы по вашему дневнику. Это работающий прототип, а не медицинское изделие.
           </p>
           <div class="hero-actions">
-            <a class="btn btn-light" href="#gallery">Посмотреть приложение</a>
-            <a class="btn btn-ghost" href="#about">Как это работает</a>
+            <a class="btn btn-light" href="#product">Возможности HealthApp</a>
+            <a class="btn btn-ghost" href="#gallery">Смотреть прототип</a>
           </div>
           <div class="hero-stats">
             <div><strong>4 опоры</strong><span>сон, вода, еда, движение</span></div>
@@ -217,10 +219,88 @@
       </div>
     </section>
 
+    <section class="section ecosystem-section" id="ecosystem">
+      <div class="wrap">
+        <div class="section-intro-row">
+          <div>
+            <p class="section-kicker">Единая экосистема</p>
+            <h2>Не отдельные показатели, а целостная картина дня</h2>
+            <p class="muted section-intro">HealthApp объединяет ключевые привычки и показатели в одном дневнике — чтобы видеть взаимосвязи и понимать, на что обратить внимание сегодня.</p>
+          </div>
+          <span class="section-index">01 / ПРОДУКТ</span>
+        </div>
+        <div class="ecosystem-layout">
+          <div class="ecosystem-visual">
+            <div class="ecosystem-orbit orbit-one"></div>
+            <div class="ecosystem-orbit orbit-two"></div>
+            <div class="ecosystem-center">
+              <img src="assets/screen-home.svg" alt="Главный экран HealthApp со сводкой дня" loading="lazy" />
+            </div>
+            <div class="ecosystem-node node-sleep"><span class="node-symbol">☾</span><span><b>Сон</b><small>качество и режим</small></span></div>
+            <div class="ecosystem-node node-food"><span class="node-symbol">◒</span><span><b>Питание</b><small>дневник и КБЖУ</small></span></div>
+            <div class="ecosystem-node node-water"><span class="node-symbol">⌁</span><span><b>Вода</b><small>цель и прогресс</small></span></div>
+            <div class="ecosystem-node node-move"><span class="node-symbol">↗</span><span><b>Активность</b><small>шаги и тренировки</small></span></div>
+          </div>
+          <div class="ecosystem-copy">
+            <article class="ecosystem-point"><span>01</span><div><h3>Собирайте данные удобным способом</h3><p>Заполняйте дневники вручную или используйте доступные функции телефона и подключённые источники.</p></div></article>
+            <article class="ecosystem-point"><span>02</span><div><h3>Смотрите на день целиком</h3><p>Главный экран сводит показатели, цели и прогресс в понятную ежедневную картину.</p></div></article>
+            <article class="ecosystem-point"><span>03</span><div><h3>Замечайте, что можно улучшить</h3><p>История записей помогает отслеживать динамику, а ИИ-помощник — разбирать вопросы по дневнику.</p></div></article>
+            <a class="text-link" href="#gallery">Посмотреть реальные экраны приложения <span aria-hidden="true">↗</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section ai-section" id="ai">
+      <div class="wrap">
+        <div class="section-intro-row">
+          <div>
+            <p class="section-kicker">Персональный ИИ-помощник</p>
+            <h2>От записей в дневнике — к понятным рекомендациям</h2>
+            <p class="muted section-intro">ИИ-помощник работает с контекстом пользовательских записей: помогает осмыслить динамику и ответить на вопросы о привычках.</p>
+          </div>
+          <span class="section-index">02 / АНАЛИЗ</span>
+        </div>
+        <div class="ai-flow" aria-label="Этапы работы ИИ-помощника">
+          <article class="ai-step"><span class="ai-step-number">01</span><div class="ai-step-icon">▤</div><h3>Данные дневника</h3><p>Сон, питание, вода, активность и история наблюдений.</p></article>
+          <div class="ai-connector" aria-hidden="true">→</div>
+          <article class="ai-step"><span class="ai-step-number">02</span><div class="ai-step-icon">⌕</div><h3>Контекст и анализ</h3><p>Сопоставление вопроса с доступными записями пользователя.</p></article>
+          <div class="ai-connector" aria-hidden="true">→</div>
+          <article class="ai-step"><span class="ai-step-number">03</span><div class="ai-step-icon">✧</div><h3>Персональный ответ</h3><p>Объяснение наблюдений и практичные подсказки по дневнику.</p></article>
+          <div class="ai-connector" aria-hidden="true">→</div>
+          <article class="ai-step ai-step-result"><span class="ai-step-number">04</span><div class="ai-step-icon">✓</div><h3>Следующий шаг</h3><p>Пользователь решает, какие изменения внести в свои привычки.</p></article>
+        </div>
+        <div class="ai-disclaimer"><span class="ai-disclaimer-mark">i</span><p><strong>Важно:</strong> ИИ-помощник носит информационный характер, не ставит диагнозы и не заменяет консультацию медицинского специалиста.</p></div>
+      </div>
+    </section>
+
+    
+
+    <section class="section integrations-section" id="integrations">
+      <div class="wrap">
+        <div class="section-intro-row">
+          <div>
+            <p class="section-kicker">Источники и интеграции</p>
+            <h2>Данные поступают из разных источников</h2>
+            <p class="muted section-intro">В HealthApp сочетаются пользовательский ввод, возможности смартфона и внешние сервисы. Способ получения зависит от типа данных и доступности источника.</p>
+          </div>
+          <span class="section-index">03 / СИНХРОНИЗАЦИЯ</span>
+        </div>
+        <div class="integration-grid">
+          <article class="integration-card integration-device"><div class="integration-card-top"><span class="integration-icon">⌁</span><span class="integration-tag">Устройство</span></div><h3>Телефон и Android</h3><p>Локальные записи дневника, шаги и GPS-маршруты тренировок — в пределах разрешений и возможностей устройства.</p><div class="integration-meta">Ручной ввод · системные данные</div></article>
+          <article class="integration-card"><div class="integration-card-top"><span class="integration-icon">▦</span><span class="integration-tag">Каталог питания</span></div><h3>Open Food Facts</h3><p>Внешний каталог продуктов для поиска и заполнения записей о питании.</p><div class="integration-meta">Поиск продуктов</div></article>
+          <article class="integration-card"><div class="integration-card-top"><span class="integration-icon">◉</span><span class="integration-tag">Сервис питания</span></div><h3>FatSecret</h3><p>Дополнительный источник данных о продуктах и питательной ценности.</p><div class="integration-meta">Данные о питании</div></article>
+          <article class="integration-card"><div class="integration-card-top"><span class="integration-icon">⌖</span><span class="integration-tag">Контекст тренировки</span></div><h3>Карты и погода</h3><p>Геоданные помогают отображать маршрут активности, а погодная информация дополняет контекст тренировки.</p><div class="integration-meta">GPS · маршрут · погода</div></article>
+        </div>
+        <p class="integration-note">Набор доступных источников может зависеть от версии приложения, разрешений устройства и доступности внешних сервисов. Не все показатели поступают автоматически.</p>
+      </div>
+    </section>
+
     <section class="section" id="tech">
       <div class="wrap">
-        <p class="section-kicker">Разработка</p>
-        <h2>Технические характеристики</h2>
+        <p class="section-kicker">Технологическая основа</p>
+        <h2>Архитектура продукта</h2>
+        <p class="muted section-intro">Мобильный клиент, API и база данных работают как единая система: приложение сохраняет записи локально и синхронизирует их с сервером при наличии сети.</p>
         <div class="tech-grid">
           <div class="card">
             <table class="tech-table">
@@ -237,11 +317,15 @@
         </div>
         <figure class="card scheme-card scheme-wide">
           <figcaption>Схема архитектуры прототипа</figcaption>
-          <img src="assets/architecture.svg" alt="Схема: Android-приложение подключается к API FastAPI, данные хранятся в PostgreSQL, снаружи — ИИ, каталоги продуктов, карты" width="1100" height="560" />
+          <img src="assets/architecture.svg" alt="Архитектура HealthApp: Android-клиент, FastAPI, PostgreSQL и внешние сервисы" width="1100" height="560" loading="lazy" />
         </figure>
         <figure class="card scheme-card flow-card">
           <figcaption>Схема потока данных</figcaption>
-          <img src="assets/data-flow.svg" alt="Поток данных: ввод на устройстве, очередь на телефоне, API, PostgreSQL и персональный ответ" width="1100" height="420" />
+          <img src="assets/data-flow.svg" alt="Поток данных: ввод на устройстве, очередь на телефоне, API, PostgreSQL и персональный ответ" width="1100" height="420" loading="lazy" />
+        </figure>
+        <figure class="card scheme-card flow-card">
+          <figcaption>Пользовательский сценарий: от записи до следующего действия</figcaption>
+          <img src="assets/user-journey.svg" alt="Пользовательский сценарий HealthApp: внести данные, посмотреть сводку, задать вопрос ИИ-помощнику и выбрать следующий шаг" width="1100" height="360" loading="lazy" />
         </figure>
       </div>
     </section>
@@ -254,7 +338,7 @@
 
         <figure class="card scheme-card devices-card">
           <figcaption>Смартфон со сводкой дня</figcaption>
-          <img src="assets/devices.svg" alt="Схема прототипа: смартфон HealthApp со сводкой дня, сном, водой, питанием и шагами" width="920" height="560" />
+          <img src="assets/devices.svg" alt="Схема прототипа: смартфон HealthApp со сводкой дня, сном, водой, питанием и шагами" width="920" height="560" loading="lazy" />
         </figure>
 
         <h3 class="gallery-sub">Макеты разделов</h3>
@@ -375,7 +459,7 @@
           <div>
             <p class="section-kicker">Дневник проекта</p>
             <h2>HealthApp развивается</h2>
-            <p class="news-intro">Рассказываем о важных этапах, обновлениях продукта и новых материалах.</p>
+            <p class="news-intro">От первых организационных шагов до работающего прототипа и публичной демонстрации продукта.</p>
           </div>
           
         </div>
@@ -405,6 +489,7 @@
             <span class="news-card-link">Организационная основа проекта</span>
           </article>
         </div>
+        <div class="project-proof"><div class="project-proof-mark">✦</div><div><span class="proof-kicker">Поддержка и развитие</span><h3>HealthApp — проект студенческого технологического предпринимательства</h3><p>Проект реализуется при поддержке Фонда содействия инновациям в рамках программы «Студенческий стартап».</p></div><a href="https://fasie.ru/" target="_blank" rel="noopener noreferrer">О фонде <span aria-hidden="true">↗</span></a></div>
         <p class="news-empty" hidden>В этой категории пока нет публикаций.</p>
       </div>
     </section>
