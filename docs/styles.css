@@ -1944,3 +1944,12 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
   .video-device { width: min(100%, 320px); padding: 8px; border-radius: 40px; }
   .video-device-screen { border-radius: 32px; }
 }
+
+
+/* Video frame: preserve the complete recording and match the phone bezel to its native ratio. */
+.video-device{width:min(100%,350px);aspect-ratio:9/16;height:auto;padding:9px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.62);border-radius:46px;background:linear-gradient(145deg,#193f3a 0%,#071d1a 62%,#254b44 100%);box-shadow:0 24px 55px rgba(8,44,39,.2),inset 0 1px 1px rgba(255,255,255,.24),inset 0 0 0 2px rgba(0,0,0,.18)}
+.video-device::before{display:none!important;content:none!important}
+.video-device-screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:37px;background:#061b19;box-shadow:none}
+.project-video{position:absolute;inset:0;display:block;width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:contain;object-position:center;border:0;border-radius:inherit;background:#061b19;box-shadow:none;transform:none!important}
+.video-controls{z-index:5}
+@media(max-width:640px){.video-device{width:min(100%,320px);padding:8px;border-radius:40px}.video-device-screen{border-radius:32px}}
