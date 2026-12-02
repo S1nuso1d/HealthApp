@@ -2051,3 +2051,56 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
   right: 0;
   bottom: 0;
 }
+
+
+/* Video overview: use the same balanced smartphone frame as the prototype demo. */
+.video-card .video-device {
+  width: min(100%, 350px);
+  aspect-ratio: 9 / 16;
+  height: auto;
+  padding: 8px !important;
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,.82) !important;
+  border-radius: 34px;
+  background: linear-gradient(145deg, #153f3a 0%, #071d1a 68%, #28554c 100%) !important;
+  box-shadow: 0 22px 48px rgba(12,57,47,.23), inset 0 0 0 2px rgba(0,0,0,.14) !important;
+}
+.video-card .video-device-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 26px;
+  background: #061b19;
+}
+.video-card .video-device .project-video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: auto;
+  object-fit: cover !important;
+  object-position: center;
+  transform: none !important;
+  border: 0;
+  border-radius: inherit;
+  margin: 0;
+  background: #061b19;
+}
+.video-card .video-device .video-controls {
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+}
+@media (max-width: 640px) {
+  .video-card .video-device {
+    width: min(100%, 320px);
+    padding: 7px !important;
+    border-radius: 30px;
+  }
+  .video-card .video-device-screen { border-radius: 23px; }
+}
