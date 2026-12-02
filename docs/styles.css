@@ -1993,3 +1993,27 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
   .video-device { width: min(100%, 320px); padding: 8px; }
   .video-device-screen { border-radius: 32px; }
 }
+
+
+/* Prototype showcase: version switching and full-screen capture previews. */
+.demo-version-panel[hidden] { display:none !important; }
+.demo-version-panel { animation:demoPanelIn .32s ease both; }
+@keyframes demoPanelIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.demo-version-caption { margin:0 0 12px; color:#71877e; text-align:center; font-size:12px; font-weight:650; }
+.demo-version-tab { cursor:pointer; }
+.demo-version-tab:focus-visible,.demo-screen-tab:focus-visible { outline:3px solid rgba(12,150,116,.35); outline-offset:3px; }
+.demo-phone-frame-v2 { width:min(100%,230px); aspect-ratio:1/2; }
+.demo-phone-frame-v2 .demo-phone-screen { border-radius:27px; background:#f7f6f2; }
+.demo-phone-frame-v2 .demo-screen-shot { object-fit:contain; object-position:center; background:#f7f6f2; }
+.demo-screen-shot { cursor:zoom-in; }
+.demo-lightbox[hidden] { display:none !important; }
+.demo-lightbox { position:fixed; inset:0; z-index:9999; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(5,20,17,.88); backdrop-filter:blur(8px); }
+.demo-lightbox img { display:block; max-width:min(92vw,620px); max-height:88vh; width:auto; height:auto; object-fit:contain; border-radius:16px; box-shadow:0 24px 80px rgba(0,0,0,.4); }
+.demo-lightbox-close { position:absolute; top:18px; right:22px; width:44px; height:44px; border:1px solid rgba(255,255,255,.35); border-radius:50%; background:rgba(255,255,255,.12); color:#fff; font-size:30px; line-height:1; cursor:pointer; }
+@media(max-width:640px) {
+  .demo-showcase-head { align-items:flex-start; flex-direction:column; }
+  .demo-version-switch { align-self:flex-start; }
+  .demo-phone-frame-v2 { width:min(68vw,210px); }
+  .demo-lightbox { padding:12px; }
+  .demo-lightbox img { max-width:96vw; max-height:84vh; }
+}
