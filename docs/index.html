@@ -7,7 +7,7 @@
   <meta name="description" content="HealthApp — прототип Android-приложения для учёта сна, питания, воды и активности с ИИ-помощником. Проект ООО «Код Арт» при поддержке Фонда содействия инновациям." />
   <link rel="icon" href="assets/logo-healthapp.png" />
   <link rel="apple-touch-icon" href="assets/logo-healthapp.png" />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=22" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -309,33 +309,63 @@
             <div>
               <p class="section-kicker">Интерфейс приложения</p>
               <h3>Демонстрация работы прототипа</h3>
-              <p class="muted">Нажимайте разделы — экраны также переключаются сами.</p>
+              <p class="muted">Переключайте версии и разделы приложения. Экраны также сменяются автоматически.</p>
             </div>
             <div class="demo-version-switch" role="group" aria-label="Версия приложения">
               <span class="demo-version-label">Версия</span>
-              <button type="button" class="demo-version-tab is-active" aria-pressed="true">v.1</button>
-              <button type="button" class="demo-version-tab" disabled title="Скриншоты второй версии появятся позже">v.2 <small>скоро</small></button>
+              <button type="button" class="demo-version-tab is-active" data-version="v1" aria-pressed="true">v.1</button>
+              <button type="button" class="demo-version-tab" data-version="v2" aria-pressed="false">v.2</button>
             </div>
           </div>
-          <div class="demo-showcase-stage">
-            <div class="demo-phone-frame" id="demo-phone">
-              <div class="demo-phone-screen">
-                <img class="demo-screen-shot is-on" data-screen="home" src="assets/device-home.png" alt="Главный экран HealthApp — сводка дня" />
-                <img class="demo-screen-shot" data-screen="sleep" src="assets/device-sleep.png" alt="Раздел сна HealthApp" />
-                <img class="demo-screen-shot" data-screen="food" src="assets/device-nutrition.png" alt="Раздел питания HealthApp" />
-                <img class="demo-screen-shot" data-screen="move" src="assets/device-activity.png" alt="Раздел активности HealthApp" />
-                <img class="demo-screen-shot" data-screen="profile" src="assets/device-profile.png" alt="Профиль пользователя HealthApp" />
-                <img class="demo-screen-shot" data-screen="ai" src="assets/device-ai.png" alt="ИИ-помощник HealthApp" />
+          <div class="demo-version-panel is-active" data-version-panel="v1">
+            <p class="demo-version-caption">Первая версия · базовые экраны HealthApp</p>
+            <div class="demo-showcase-stage">
+              <div class="demo-phone-frame" id="demo-phone-v1">
+                <div class="demo-phone-screen">
+                  <img class="demo-screen-shot is-on" data-demo-screen="home" src="assets/device-home.png" alt="Главный экран HealthApp — сводка дня" />
+                  <img class="demo-screen-shot" data-demo-screen="sleep" src="assets/device-sleep.png" alt="Раздел сна HealthApp" />
+                  <img class="demo-screen-shot" data-demo-screen="food" src="assets/device-nutrition.png" alt="Раздел питания HealthApp" />
+                  <img class="demo-screen-shot" data-demo-screen="move" src="assets/device-activity.png" alt="Раздел активности HealthApp" />
+                  <img class="demo-screen-shot" data-demo-screen="profile" src="assets/device-profile.png" alt="Профиль пользователя HealthApp" />
+                  <img class="demo-screen-shot" data-demo-screen="ai" src="assets/device-ai.png" alt="ИИ-помощник HealthApp" />
+                </div>
               </div>
             </div>
+            <div class="demo-screen-picker" role="group" aria-label="Экраны первой версии">
+              <button type="button" class="demo-screen-tab is-on" data-demo="home">Главная</button>
+              <button type="button" class="demo-screen-tab" data-demo="sleep">Сон</button>
+              <button type="button" class="demo-screen-tab" data-demo="food">Питание</button>
+              <button type="button" class="demo-screen-tab" data-demo="move">Активность</button>
+              <button type="button" class="demo-screen-tab" data-demo="profile">Профиль</button>
+              <button type="button" class="demo-screen-tab" data-demo="ai">ИИ-чат</button>
+            </div>
           </div>
-          <div class="demo-screen-picker" role="group" aria-label="Разделы приложения">
-            <button type="button" class="demo-screen-tab is-on" data-demo="home">Главная</button>
-            <button type="button" class="demo-screen-tab" data-demo="sleep">Сон</button>
-            <button type="button" class="demo-screen-tab" data-demo="food">Питание</button>
-            <button type="button" class="demo-screen-tab" data-demo="move">Активность</button>
-            <button type="button" class="demo-screen-tab" data-demo="profile">Профиль</button>
-            <button type="button" class="demo-screen-tab" data-demo="ai">ИИ-чат</button>
+          <div class="demo-version-panel" data-version-panel="v2" hidden>
+            <p class="demo-version-caption">Вторая версия · обновлённый интерфейс и расширенные разделы</p>
+            <div class="demo-showcase-stage">
+              <div class="demo-phone-frame demo-phone-frame-v2" id="demo-phone-v2">
+                <div class="demo-phone-screen">
+                  <img class="demo-screen-shot is-on" data-demo-screen="home" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/1.jpg" alt="HealthApp v.2 — главная, баланс дня и самочувствие" />
+                  <img class="demo-screen-shot" data-demo-screen="sleep" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/2.jpg" alt="HealthApp v.2 — сон и недельная динамика" />
+                  <img class="demo-screen-shot" data-demo-screen="food" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/3.jpg" alt="HealthApp v.2 — питание и КБЖУ" />
+                  <img class="demo-screen-shot" data-demo-screen="move" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/4.jpg" alt="HealthApp v.2 — активность и шаги" />
+                  <img class="demo-screen-shot" data-demo-screen="profile" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/5.jpg" alt="HealthApp v.2 — профиль и цели" />
+                  <img class="demo-screen-shot" data-demo-screen="ai" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/6.jpg" alt="HealthApp v.2 — ИИ-помощник" />
+                </div>
+              </div>
+            </div>
+            <div class="demo-screen-picker" role="group" aria-label="Экраны второй версии">
+              <button type="button" class="demo-screen-tab is-on" data-demo="home">Главная</button>
+              <button type="button" class="demo-screen-tab" data-demo="sleep">Сон</button>
+              <button type="button" class="demo-screen-tab" data-demo="food">Питание</button>
+              <button type="button" class="demo-screen-tab" data-demo="move">Активность</button>
+              <button type="button" class="demo-screen-tab" data-demo="profile">Профиль</button>
+              <button type="button" class="demo-screen-tab" data-demo="ai">ИИ-помощник</button>
+            </div>
+          </div>
+          <div class="demo-lightbox" id="demo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр скриншота">
+            <button type="button" class="demo-lightbox-close" aria-label="Закрыть">×</button>
+            <img src="" alt="Увеличенный экран HealthApp" />
           </div>
         </section></section>
 
