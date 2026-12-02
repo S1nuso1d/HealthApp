@@ -1809,3 +1809,90 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
   .video-current,.video-duration { font-size:9px; }
   #contacts .social { width:44px;height:44px; }
 }
+
+
+/* Prototype showcase v1: original phone presentation with real screenshots */
+.demo-showcase {
+  margin-top:42px; padding:clamp(22px,3.2vw,38px);
+  border:1px solid rgba(17,91,69,.09); border-radius:28px;
+  background:linear-gradient(145deg,#fff 0%,#eff9f5 100%);
+  box-shadow:0 18px 48px rgba(20,66,57,.055);
+}
+.demo-showcase-head {
+  display:flex; align-items:flex-end; justify-content:space-between;
+  gap:24px; margin-bottom:24px;
+}
+.demo-showcase-head h3 {
+  margin:0 0 9px; color:#153f36; font-size:clamp(1.55rem,2.7vw,2.1rem);
+  letter-spacing:-.05em;
+}
+.demo-showcase-head .section-kicker { margin:0 0 9px; }
+.demo-showcase-head .muted { margin:0; color:#6b8179; font-size:13px; line-height:1.7; }
+.demo-version-switch {
+  display:inline-flex; align-items:center; gap:5px; flex:none;
+  padding:5px; border:1px solid #dcece5; border-radius:14px; background:#eaf4ef;
+}
+.demo-version-label { padding:0 8px; color:#789087; font-size:11px; font-weight:700; }
+.demo-version-tab {
+  display:inline-flex; align-items:center; gap:5px; padding:9px 13px;
+  border:0; border-radius:10px; background:transparent; color:#58736a;
+  font:inherit; font-size:12px; font-weight:800;
+}
+.demo-version-tab.is-active { color:#fff; background:#0c9674; box-shadow:0 5px 13px rgba(12,150,116,.2); }
+.demo-version-tab:disabled { opacity:.48; cursor:not-allowed; }
+.demo-version-tab small { font-size:9px; font-weight:650; }
+.demo-showcase-stage {
+  display:flex; align-items:center; justify-content:center;
+  min-height:390px; padding:28px 18px;
+  border:1px solid rgba(14,145,111,.08); border-radius:22px;
+  background:radial-gradient(ellipse at 50% 42%,rgba(255,255,255,.92),transparent 42%),linear-gradient(135deg,#e1f3ed,#eaf7f2 54%,#e0f1eb);
+  overflow:hidden;
+}
+.demo-phone-frame {
+  width:min(100%,230px); aspect-ratio:460/1024; padding:8px;
+  border-radius:34px; background:linear-gradient(145deg,#153f3a,#071d1a 65%,#28554c);
+  border:1px solid rgba(255,255,255,.8);
+  box-shadow:0 22px 48px rgba(12,57,47,.23),inset 0 0 0 2px rgba(0,0,0,.14);
+  transition:transform .35s ease,box-shadow .35s ease;
+}
+.demo-phone-frame:hover { transform:translateY(-3px); box-shadow:0 28px 55px rgba(12,57,47,.27),inset 0 0 0 2px rgba(0,0,0,.14); }
+.demo-phone-screen {
+  position:relative; width:100%; height:100%; overflow:hidden;
+  border-radius:27px; background:#f7fbf9;
+}
+.demo-screen-shot {
+  position:absolute; inset:0; display:block; width:100%; height:100%;
+  object-fit:cover; object-position:top center; opacity:0;
+  transform:scale(1.015); transition:opacity .45s ease,transform .6s ease;
+}
+.demo-screen-shot.is-on { opacity:1; transform:scale(1); }
+.demo-screen-picker {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:18px;
+}
+.demo-screen-tab {
+  padding:9px 14px; border:1px solid rgba(26,104,81,.12); border-radius:999px;
+  background:#fff; color:#547168; font:inherit; font-size:11px; font-weight:750;
+  cursor:pointer; transition:background .2s ease,color .2s ease,border-color .2s ease,transform .2s ease;
+}
+.demo-screen-tab:hover { transform:translateY(-2px); border-color:#9ddbc5; }
+.demo-screen-tab.is-on { color:#fff; background:#0c9674; border-color:#0c9674; box-shadow:0 6px 15px rgba(12,150,116,.16); }
+
+/* Video crop: remove side mattes, earpiece decoration and recorded status bar */
+.video-device { padding:0; border:0; background:transparent; box-shadow:none; overflow:hidden; }
+.video-device::before { display:none !important; content:none !important; }
+.video-device-screen { border-radius:30px; box-shadow:none; background:#061b19; }
+.project-video {
+  width:100%; height:100%; object-fit:cover; object-position:center;
+  transform:scale(1.13) translateY(-3.2%);
+  transform-origin:center center;
+}
+.video-controls { z-index:5; }
+@media(max-width:640px) {
+  .demo-showcase { padding:18px 14px; border-radius:22px; }
+  .demo-showcase-head { align-items:flex-start; flex-direction:column; gap:14px; }
+  .demo-showcase-stage { min-height:330px; padding:20px 12px; }
+  .demo-phone-frame { width:min(68vw,210px); }
+  .demo-screen-picker { gap:6px; }
+  .demo-screen-tab { padding:8px 11px; font-size:10px; }
+  .video-device-screen { border-radius:24px; }
+}
