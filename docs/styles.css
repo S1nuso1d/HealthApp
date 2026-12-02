@@ -2112,6 +2112,6 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
 .video-card .video-device .project-video {
   object-fit: cover !important;
   object-position: center center;
-  transform: scaleY(1.055) !important;
+  transform: translateY(-0.8%) scaleY(1.08) !important;
   transform-origin: center center;
 }
