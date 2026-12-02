@@ -2017,3 +2017,37 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
   .demo-lightbox { padding:12px; }
   .demo-lightbox img { max-width:96vw; max-height:84vh; }
 }
+
+
+/* Video: remove the inner bezel gaps so the recording reaches the screen edges. */
+.video-device {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: hidden;
+}
+.video-device-screen {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.video-device .project-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill !important;
+  object-position: center;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.video-device .video-controls {
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
