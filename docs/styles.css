@@ -3688,3 +3688,28 @@ a, button, .chip, .news-filter {
     width: min(64vw, 200px);
   }
 }
+
+
+/* Keep the framed dashboard comfortably clear of the surrounding ecosystem labels. */
+.ecosystem-center.ecosystem-device {
+  width: min(100%, 248px);
+  max-width: 248px;
+}
+.ecosystem-device-frame {
+  width: 100%;
+}
+@media (max-width: 980px) {
+  .ecosystem-center.ecosystem-device {
+    width: min(70vw, 224px);
+  }
+}
+@media (max-width: 640px) {
+  .ecosystem-center.ecosystem-device {
+    width: min(54vw, 184px);
+  }
+}
+@media (max-width: 380px) {
+  .ecosystem-center.ecosystem-device {
+    width: min(58vw, 174px);
+  }
+}
