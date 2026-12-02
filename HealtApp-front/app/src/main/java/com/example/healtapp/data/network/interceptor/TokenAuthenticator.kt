@@ -4,79 +4,113 @@ import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.network.api.AuthApi
 import com.example.healtapp.data.network.auth.TokenProvider
 import com.example.healtapp.data.network.dto.auth.RefreshTokenRequestDto
+import com.example.healtapp.data.network.dto.auth.TokenResponseDto
 import com.example.healtapp.data.preferences.TokenStorage
+import com.google.gson.Gson
 import dagger.Lazy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.Authenticator
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.Route
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 class TokenAuthenticator @Inject constructor(
     private val tokenProvider: TokenProvider,
     private val tokenStorage: TokenStorage,
-    private val authApiProvider: Lazy<AuthApi>
+    @Suppress("UNUSED_PARAMETER") authApiProvider: Lazy<AuthApi>
 ) : Authenticator {
 
-    private val sessionExpiredNotified = AtomicBoolean(false)
+    // A separate client is essential: refresh must not pass through the normal
+    // Authenticator/dispatcher, otherwise concurrent 401 responses can deadlock
+    // while all normal OkHttp dispatcher threads wait for the refresh call.
+    private val refreshClient = OkHttpClient.Builder()
+        .connectTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(25, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
+    private val gson = Gson()
 
+    @Synchronized
     override fun authenticate(route: Route?, response: Response): Request? {
+        // Never try to refresh a refresh request.
+        if (response.request.url.encodedPath.endsWith("/auth/refresh")) {
+            return null
+        }
+
         val currentToken = tokenProvider.getToken()
-        
-        // If there's no token, we can't refresh
         if (currentToken.isNullOrBlank()) {
             return null
         }
 
-        // Check if the request already failed with the *same* token we currently have.
-        // If it failed with a different token, another thread might have already refreshed it.
-        val requestToken = response.request.header("Authorization")?.removePrefix("Bearer ")
-        
-        synchronized(this) {
-            val newToken = tokenProvider.getToken()
-            if (requestToken != newToken && !newToken.isNullOrBlank()) {
-                // Token was already refreshed by another thread
-                return response.request.newBuilder()
-                    .header("Authorization", "Bearer $newToken")
-                    .build()
+        val requestToken = response.request.header("Authorization")
+            ?.removePrefix("Bearer ")
+
+        // Another request may already have refreshed the access token.
+        if (requestToken != currentToken) {
+            return response.request.newBuilder()
+                .header("Authorization", "Bearer $currentToken")
+                .build()
+        }
+
+        val refreshToken = tokenProvider.getRefreshToken()
+        if (refreshToken.isNullOrBlank()) {
+            notifySessionExpired()
+            return null
+        }
+
+        return try {
+            val refreshUrl = response.request.url.newBuilder()
+                .encodedPath("/auth/refresh")
+                .query(null)
+                .build()
+            val body = gson.toJson(
+                RefreshTokenRequestDto(refresh_token = refreshToken)
+            ).toRequestBody("application/json; charset=utf-8".toMediaType())
+            val refreshRequest = Request.Builder()
+                .url(refreshUrl)
+                .post(body)
+                .build()
+
+            val tokenResponse = refreshClient.newCall(refreshRequest).execute().use { refreshResponse ->
+                if (refreshResponse.code == 401) {
+                    notifySessionExpired()
+                    return null
+                }
+                if (!refreshResponse.isSuccessful) {
+                    return null
+                }
+                val responseBody = refreshResponse.body?.string()
+                    ?: return null
+                gson.fromJson(responseBody, TokenResponseDto::class.java)
             }
 
-            // Need to actually perform refresh
-            val refreshToken = tokenProvider.getRefreshToken()
-            if (refreshToken.isNullOrBlank()) {
-                notifySessionExpiredOnce()
+            val newRefreshToken = tokenResponse.refresh_token
+            if (newRefreshToken.isNullOrBlank() || tokenResponse.access_token.isBlank()) {
+                notifySessionExpired()
                 return null
             }
 
-            return try {
-                val authApi = authApiProvider.get()
-                val tokenResponse = runBlocking(Dispatchers.IO) {
-                    authApi.refreshToken(RefreshTokenRequestDto(refresh_token = refreshToken))
-                }
-
-                runBlocking(Dispatchers.IO) {
-                    tokenStorage.saveTokens(tokenResponse.access_token, tokenResponse.refresh_token)
-                }
-                
-                // Clear cached token so it will be fetched from storage or updated
-                // The DataStoreTokenProvider automatically updates its var token when storage changes,
-                // but just to be sure
-                
-                response.request.newBuilder()
-                    .header("Authorization", "Bearer ${tokenResponse.access_token}")
-                    .build()
-            } catch (e: Exception) {
-                notifySessionExpiredOnce()
-                null
+            runBlocking(Dispatchers.IO) {
+                tokenStorage.saveTokens(tokenResponse.access_token, newRefreshToken)
             }
+            // Drop both cached values so the next request reads the newly persisted pair.
+            tokenProvider.clearCachedToken()
+
+            response.request.newBuilder()
+                .header("Authorization", "Bearer ${tokenResponse.access_token}")
+                .build()
+        } catch (e: Exception) {
+            // Network, timeout, parsing and server failures must not erase tokens.
+            null
         }
     }
 
-    private fun notifySessionExpiredOnce() {
-        if (!sessionExpiredNotified.compareAndSet(false, true)) return
+    private fun notifySessionExpired() {
         tokenProvider.clearCachedToken()
         runBlocking(Dispatchers.IO) {
             tokenStorage.clearToken()

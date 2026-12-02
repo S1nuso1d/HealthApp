@@ -6,12 +6,12 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @HiltWorker
 class OfflineSyncWorker @AssistedInject constructor(
@@ -24,7 +24,6 @@ class OfflineSyncWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val actions = offlineActionQueue.getActions()
-        
         if (actions.isEmpty()) {
             return@withContext Result.success()
         }
@@ -34,33 +33,43 @@ class OfflineSyncWorker @AssistedInject constructor(
 
         for (action in actions) {
             val url = "$base/${action.path.removePrefix("/")}"
-            
             val requestBuilder = Request.Builder().url(url)
-            
+
             when (action.method.uppercase()) {
                 "POST" -> requestBuilder.post(action.body.toRequestBody(jsonMediaType))
                 "PUT" -> requestBuilder.put(action.body.toRequestBody(jsonMediaType))
                 "DELETE" -> requestBuilder.delete()
                 "PATCH" -> requestBuilder.patch(action.body.toRequestBody(jsonMediaType))
+                else -> return@withContext Result.failure()
             }
-            
-            val request = requestBuilder.build()
-            
+
             try {
-                val response = okHttpClient.newCall(request).execute()
-                if (response.isSuccessful || response.code in 400..499) {
-                    // Remove if successful or if it's a client error (to avoid getting stuck)
-                    offlineActionQueue.removeAction(action.id)
-                } else if (response.code >= 500) {
-                    // Server error, might be temporary, but let's stop and retry later
-                    return@withContext Result.retry()
+                val statusCode = okHttpClient.newCall(requestBuilder.build()).execute().use { response ->
+                    if (response.isSuccessful) {
+                        offlineActionQueue.removeAction(action.id)
+                    }
+                    response.code
+                }
+
+                when (statusCode) {
+                    in 200..299 -> Unit
+                    401 -> {
+                        // Keep the queued action. WorkManager retries with backoff;
+                        // after the user restores the session the action can be sent.
+                        return@withContext Result.retry()
+                    }
+                    in 500..599 -> return@withContext Result.retry()
+                    else -> {
+                        // Do not silently discard data on 403 or other 4xx responses.
+                        // Keep the item for inspection or a later retry.
+                        return@withContext Result.failure()
+                    }
                 }
             } catch (e: Exception) {
-                // Network error, stop processing and retry later
                 return@withContext Result.retry()
             }
         }
-        
+
         Result.success()
     }
 }
