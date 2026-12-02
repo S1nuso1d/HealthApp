@@ -2104,3 +2104,14 @@ a.news-card-link:hover { text-decoration:underline; text-underline-offset:4px; }
   }
   .video-card .video-device-screen { border-radius: 23px; }
 }
+
+
+/* Video overview: crop the thin top/bottom letterbox strips to match the prototype screens. */
+.video-card .video-device { overflow: hidden; }
+.video-card .video-device-screen { overflow: hidden; }
+.video-card .video-device .project-video {
+  object-fit: cover !important;
+  object-position: center center;
+  transform: scaleY(1.055) !important;
+  transform-origin: center center;
+}
