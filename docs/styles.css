@@ -2689,3 +2689,47 @@ h1,h2,h3,h4,.brand,.section-index { font-family:Manrope, Inter, "Segoe UI", sans
     transition: none;
   }
 }
+
+
+/* Product mark: pure black monochrome and larger presentation */
+.brand-logo {
+  width: 52px;
+  height: 52px;
+}
+
+.ecosystem-center {
+  width: min(86%, 460px);
+  aspect-ratio: 1.1;
+}
+
+#gallery .shot-logo img {
+  width: min(320px, 86%);
+  max-height: 340px;
+}
+
+@media (max-width: 980px) {
+  .brand-logo {
+    width: 48px;
+    height: 48px;
+  }
+
+  .ecosystem-center {
+    width: min(88%, 420px);
+  }
+}
+
+@media (max-width: 640px) {
+  .brand-logo {
+    width: 46px;
+    height: 46px;
+  }
+
+  .ecosystem-center {
+    width: min(92%, 360px);
+  }
+
+  #gallery .shot-logo img {
+    width: min(300px, 88%);
+    max-height: 300px;
+  }
+}
