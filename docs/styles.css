@@ -2273,3 +2273,12 @@ h1,h2,h3,h4,.brand,.section-index { font-family:Manrope, Inter, "Segoe UI", sans
   .project-proof>a { grid-column:2; }
   .text-link { margin-left:0; }
 }
+
+
+/* Integration status labels: distinguish active features from unavailable connections. */
+.integration-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.integration-tag.status-active { color:#087f68; }
+.integration-tag.status-pending { color:#8a7460; }
+.integration-pending .integration-icon { color:#8a7460; background:#f4f0e9; }
+@media(max-width:980px) { .integration-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:640px) { .integration-grid { grid-template-columns:1fr; } }
