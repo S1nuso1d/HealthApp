@@ -34,7 +34,7 @@
     });
   });
 
-  const order = ["home", "sleep", "food", "move", "ai"];
+  const order = ["home", "sleep", "food", "move", "profile", "ai"];
   let index = 0;
   const demoRoot = document.getElementById("demo-phone");
   setInterval(function () {
