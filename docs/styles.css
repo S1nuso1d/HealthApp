@@ -2406,3 +2406,13 @@ h1,h2,h3,h4,.brand,.section-index { font-family:Manrope, Inter, "Segoe UI", sans
   .project-proof p { font-size: 14px; line-height: 1.8; }
   .project-proof .project-proof-link { font-size: 12px; }
 }
+
+
+/* Product logo: preserve the transparent SVG canvas inside the gallery card. */
+#gallery .shot.shot-logo img {
+  background: transparent !important;
+  box-shadow: none;
+}
+#gallery .shot.shot-logo {
+  background: #fff;
+}
