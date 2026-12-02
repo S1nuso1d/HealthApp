@@ -7,7 +7,7 @@
   <meta name="description" content="HealthApp — прототип Android-приложения для учёта сна, питания, воды и активности с ИИ-помощником. Проект ООО «Код Арт» при поддержке Фонда содействия инновациям." />
   <link rel="icon" href="assets/logo-healthapp.png" />
   <link rel="apple-touch-icon" href="assets/logo-healthapp.png" />
-  <link rel="stylesheet" href="styles.css?v=16" />
+  <link rel="stylesheet" href="styles.css?v=17" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
@@ -394,27 +394,49 @@
       </div>
     </section>
 
-    <section class="section" id="news">
+    <section class="section news-section" id="news">
       <div class="wrap">
-        <p class="section-kicker">Новости</p>
-        <h2>Обновления проекта</h2>
+        <div class="news-heading">
+          <div>
+            <p class="section-kicker">Дневник проекта</p>
+            <h2>HealthApp развивается</h2>
+            <p class="news-intro">Рассказываем о важных этапах, обновлениях продукта и новых материалах.</p>
+          </div>
+          <div class="news-heading-note"><span class="news-live-dot"></span> Последние обновления</div>
+        </div>
+        <div class="news-toolbar" role="group" aria-label="Фильтр новостей">
+          <button class="news-filter is-active" type="button" data-news-filter="all" aria-pressed="true">Все события</button>
+          <button class="news-filter" type="button" data-news-filter="product" aria-pressed="false">Продукт</button>
+          <button class="news-filter" type="button" data-news-filter="website" aria-pressed="false">Сайт и материалы</button>
+          <button class="news-filter" type="button" data-news-filter="milestone" aria-pressed="false">Этапы проекта</button>
+        </div>
         <div class="news-grid">
-          <article class="card">
-            <time datetime="2026-09">сентябрь 2026</time>
-            <h3>Опубликован сайт проекта</h3>
-            <p>Открыта публичная страница прототипа HealthApp с описанием, схемами, демонстрацией и контактами предприятия.</p>
+          <article class="card news-card news-card-featured" data-news-category="website">
+            <div class="news-card-top"><span class="news-tag">Сайт и материалы</span><time datetime="2026-12-02">02.12.2026</time></div>
+            <h3>Обновлён сайт HealthApp</h3>
+            <p>Переработали визуальную подачу проекта: обновили главный экран, усилили структуру разделов, добавили плавное появление блоков и адаптацию интерфейса для мобильных устройств.</p>
+            <span class="news-card-link">Новый визуальный стиль <span aria-hidden="true">↗</span></span>
           </article>
-          <article class="card">
-            <time datetime="2026-09-15">сентябрь 2026</time>
+          <article class="card news-card" data-news-category="website">
+            <div class="news-card-top"><span class="news-tag">Демонстрация</span><time datetime="2026-12-02">02.12.2026</time></div>
+            <h3>Видеообзор приложения</h3>
+            <p>На сайте размещён видеообзор HealthApp. Можно посмотреть интерфейс приложения и познакомиться с основными разделами прототипа.</p>
+            <a class="news-card-link" href="#gallery">Смотреть демонстрацию <span aria-hidden="true">↗</span></a>
+          </article>
+          <article class="card news-card" data-news-category="product">
+            <div class="news-card-top"><span class="news-tag">Продукт</span><time datetime="2026-09-15">15.09.2026</time></div>
             <h3>Прототип 1.1.0</h3>
-            <p>Сводка дня, дневники, ИИ-помощник, синхронизация с сервером и подготовка витрины Google Play.</p>
+            <p>В описании текущей версии представлены сводка дня, дневники, ИИ-помощник и синхронизация с сервером. Продолжается развитие пользовательского сценария приложения.</p>
+            <span class="news-card-link">Развитие продукта</span>
           </article>
-          <article class="card">
-            <time datetime="2025-10-31">31 октября 2025</time>
+          <article class="card news-card" data-news-category="milestone">
+            <div class="news-card-top"><span class="news-tag">Этап проекта</span><time datetime="2025-10-31">31.10.2025</time></div>
             <h3>Зарегистрировано предприятие</h3>
-            <p>ООО «Код Арт» создано для разработки программного обеспечения и ведения проекта HealthApp.</p>
+            <p>ООО «Код Арт» создано для разработки программного обеспечения и организационного сопровождения проекта HealthApp.</p>
+            <span class="news-card-link">Организационная основа проекта</span>
           </article>
         </div>
+        <p class="news-empty" hidden>В этой категории пока нет публикаций.</p>
       </div>
     </section>
 
@@ -482,6 +504,6 @@
       </div>
     </div>
   </footer>
-  <script src="app.js?v=5" defer></script>
+  <script src="app.js?v=6" defer></script>
 </body>
 </html>
