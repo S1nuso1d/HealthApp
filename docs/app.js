@@ -91,28 +91,103 @@
   }, { passive: true });
   updateProgress();
 
-  // Filter project updates without reloading the page.
-  const newsSection = document.querySelector("#news");
-  if (newsSection) {
-    const filterButtons = newsSection.querySelectorAll("[data-news-filter]");
-    const newsCards = newsSection.querySelectorAll("[data-news-category]");
-    const emptyState = newsSection.querySelector(".news-empty");
-    filterButtons.forEach(function (button) {
+
+
+  // Version tabs for the real-device showcase (v2 is enabled when its captures are ready).
+  const versionTabs = document.querySelectorAll("[data-version]");
+  const versionPanels = document.querySelectorAll("[data-version-panel]");
+  versionTabs.forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      if (tab.disabled) return;
+      const version = tab.dataset.version;
+      versionTabs.forEach(function (item) {
+        const active = item === tab;
+        item.classList.toggle("is-active", active);
+        item.setAttribute("aria-pressed", active ? "true" : "false");
+      });
+      versionPanels.forEach(function (panel) {
+        panel.hidden = panel.dataset.versionPanel !== version;
+        panel.classList.toggle("is-active", !panel.hidden);
+      });
+      const label = document.getElementById("prototype-version-label");
+      const description = document.getElementById("prototype-version-description");
+      if (label) label.textContent = version === "v1" ? "1.0" : "2.0";
+      if (description) description.textContent = version === "v1"
+        ? "Текущий интерфейс HealthApp на Android. Выберите экран, чтобы рассмотреть его подробнее."
+        : "Новая версия интерфейса HealthApp.";
+    });
+  });
+
+  // Screenshot lightbox.
+  const lightbox = document.getElementById("prototype-lightbox");
+  if (lightbox) {
+    const lightboxImage = lightbox.querySelector("img");
+    const closeLightbox = lightbox.querySelector(".lightbox-close");
+    document.querySelectorAll(".device-shot-open").forEach(function (button) {
       button.addEventListener("click", function () {
-        const category = button.dataset.newsFilter;
-        filterButtons.forEach(function (item) {
-          const active = item === button;
-          item.classList.toggle("is-active", active);
-          item.setAttribute("aria-pressed", active ? "true" : "false");
-        });
-        let visibleCount = 0;
-        newsCards.forEach(function (card) {
-          const visible = category === "all" || card.dataset.newsCategory === category;
-          card.hidden = !visible;
-          if (visible) visibleCount += 1;
-        });
-        if (emptyState) emptyState.hidden = visibleCount > 0;
+        lightboxImage.src = button.dataset.image;
+        lightbox.hidden = false;
+        document.body.classList.add("lightbox-open");
+        if (closeLightbox) closeLightbox.focus();
       });
     });
+    function hideLightbox() {
+      lightbox.hidden = true;
+      lightboxImage.removeAttribute("src");
+      document.body.classList.remove("lightbox-open");
+    }
+    if (closeLightbox) closeLightbox.addEventListener("click", hideLightbox);
+    lightbox.addEventListener("click", function (event) {
+      if (event.target === lightbox) hideLightbox();
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && !lightbox.hidden) hideLightbox();
+    });
   }
+
+  // Custom compact video controls without browser fullscreen, volume or overflow menu.
+  document.querySelectorAll(".video-device").forEach(function (wrapper) {
+    const video = wrapper.querySelector("video");
+    const play = wrapper.querySelector(".video-play");
+    const seek = wrapper.querySelector(".video-seek");
+    const current = wrapper.querySelector(".video-current");
+    const duration = wrapper.querySelector(".video-duration");
+    if (!video || !play || !seek) return;
+    video.removeAttribute("controls");
+    video.disablePictureInPicture = true;
+    video.controlsList = "nofullscreen noremoteplayback nodownload";
+    function timeLabel(value) {
+      if (!Number.isFinite(value)) return "0:00";
+      const mins = Math.floor(value / 60);
+      const secs = Math.floor(value % 60).toString().padStart(2, "0");
+      return mins + ":" + secs;
+    }
+    function syncVideo() {
+      const total = video.duration || 0;
+      seek.value = total ? Math.round((video.currentTime / total) * 1000) : 0;
+      if (current) current.textContent = timeLabel(video.currentTime);
+      if (duration) duration.textContent = timeLabel(total);
+      const playing = !video.paused && !video.ended;
+      play.innerHTML = playing ? '<span class="pause-icon">Ⅱ</span>' : '<span class="play-icon">▶</span>';
+      play.setAttribute("aria-label", playing ? "Пауза" : "Воспроизвести видео");
+    }
+    play.addEventListener("click", function () {
+      if (video.paused) video.play().catch(function () {});
+      else video.pause();
+    });
+    video.addEventListener("click", function () {
+      if (video.paused) video.play().catch(function () {});
+      else video.pause();
+    });
+    video.addEventListener("play", syncVideo);
+    video.addEventListener("pause", syncVideo);
+    video.addEventListener("timeupdate", syncVideo);
+    video.addEventListener("loadedmetadata", syncVideo);
+    video.addEventListener("ended", syncVideo);
+    seek.addEventListener("input", function () {
+      if (video.duration) video.currentTime = (Number(seek.value) / 1000) * video.duration;
+    });
+    syncVideo();
+  });
+
 })();
