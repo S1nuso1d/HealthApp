@@ -98,6 +98,8 @@ class TokenAuthenticator @Inject constructor(
             runBlocking(Dispatchers.IO) {
                 tokenStorage.saveTokens(tokenResponse.access_token, newRefreshToken)
             }
+            // Drop both cached values so the next request reads the newly persisted pair.
+            tokenProvider.clearCachedToken()
 
             response.request.newBuilder()
                 .header("Authorization", "Bearer ${tokenResponse.access_token}")
