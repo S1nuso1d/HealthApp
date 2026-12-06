@@ -1,5 +1,9 @@
 # HealthApp
 
+<p>
+  <a href="https://github.com/S1nuso1d/HealthApp/actions/workflows/ci.yml"><img src="https://github.com/S1nuso1d/HealthApp/actions/workflows/ci.yml/badge.svg" alt="HealthApp CI"></a>
+</p>
+
 Мобильный дневник здоровья: сон, вода, питание, активность и сводка дня в одном Android-приложении. Сервер на FastAPI хранит записи, считает аналитику и отвечает в ИИ-чате только по данным дневника.
 
 Это рабочий прототип, не медицинское изделие. Подсказки не заменяют врача.
@@ -29,6 +33,19 @@
 - 🔄 Офлайн-очередь на телефоне и отправка на сервер, когда появляется сеть
 - 🍽️ Каталог продуктов, Open Food Facts и FatSecret
 - 🧪 Тесты backend, линтер и сборка Android в GitHub Actions
+
+## Архитектура
+
+```mermaid
+flowchart LR
+    A["Android-клиент<br/>Kotlin / Jetpack Compose"] -->|"REST / WebSocket"| B["Backend<br/>FastAPI"]
+    B --> C[("PostgreSQL / SQLite")]
+    B --> D["Аналитика и сводка дня"]
+    B --> E["ИИ-чат"]
+    B --> F["Open Food Facts / FatSecret"]
+```
+
+Клиент хранит локальные данные и ставит изменения в очередь, когда соединение недоступно. После восстановления сети очередь синхронизируется с backend. Сервер отвечает за API, хранение записей, расчёт сводок и интеграции.
 
 ## Стек
 
@@ -86,6 +103,15 @@ copy local.properties.example local.properties
 В `local.properties` укажите свой `sdk.dir`. Адрес API в примере уже смотрит на компьютер с эмулятора: `http://10.0.2.2:8001/`. Сначала запустите сервер, затем откройте папку `HealtApp-front` в Android Studio и нажмите Run.
 
 Телефон по USB видит не `10.0.2.2`, а адрес компьютера в локальной сети, например `http://192.168.0.10:8001/`. Этот адрес нужно вписать в `API_BASE_URL`.
+
+## Автоматические проверки
+
+GitHub Actions запускает проверки при push в `main` и при pull request:
+
+- **Backend:** Ruff и pytest.
+- **Android:** компиляция Kotlin, unit-тесты и release-сборка с R8.
+
+[Открыть workflow CI](https://github.com/S1nuso1d/HealthApp/actions/workflows/ci.yml).
 
 ## Тесты
 
