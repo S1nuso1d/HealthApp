@@ -1,5 +1,6 @@
 package com.example.healtapp.data.preferences
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -38,13 +39,13 @@ class AiChatHistoryStore(
             if (messages.isEmpty()) {
                 prefs.remove(activeKey)
             } else {
-                prefs[activeKey] = gson.toJson(messages)
+                prefs[activeKey] = SecureText.encrypt(gson.toJson(messages))
             }
         }
     }
 
     suspend fun load(): List<StoredChatMessage>? {
-        val json = context.aiChatHistoryStore.data.first()[activeKey] ?: return null
+        val json = context.aiChatHistoryStore.data.first()[activeKey]?.let { SecureText.decrypt(it) } ?: return null
         return runCatching {
             gson.fromJson(json, Array<StoredChatMessage>::class.java)?.toList()
         }.getOrNull()
@@ -67,12 +68,12 @@ class AiChatHistoryStore(
         existing.add(0, session)
         val trimmed = existing.take(MAX_ARCHIVED_SESSIONS)
         context.aiChatHistoryStore.edit { prefs ->
-            prefs[archiveKey] = gson.toJson(trimmed)
+            prefs[archiveKey] = SecureText.encrypt(gson.toJson(trimmed))
         }
     }
 
     suspend fun loadArchivedSessions(): List<StoredChatSession> {
-        val json = context.aiChatHistoryStore.data.first()[archiveKey] ?: return emptyList()
+        val json = context.aiChatHistoryStore.data.first()[archiveKey]?.let { SecureText.decrypt(it) } ?: return emptyList()
         return runCatching {
             gson.fromJson(json, Array<StoredChatSession>::class.java)?.toList().orEmpty()
         }.getOrNull().orEmpty()

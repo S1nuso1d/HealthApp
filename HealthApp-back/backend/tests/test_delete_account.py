@@ -40,3 +40,30 @@ def test_delete_account_then_login_fails(client):
         data={"username": email, "password": password},
     )
     assert login.status_code == 401
+
+
+def test_deleting_an_author_of_catalog_products_works_and_the_product_stays(client):
+    """Раньше PostgreSQL отказывался удалять пользователя, добавившего свой продукт (FK без каскада)."""
+    from tests.test_resource_isolation import make_user
+
+    owner = make_user(client)
+    other = make_user(client)
+    body12 = "460700155104"
+    total = sum(int(c) * (3 if i % 2 else 1) for i, c in enumerate(body12))
+    barcode = body12 + str((10 - total % 10) % 10)
+
+    created = client.post(
+        "/meal/foods/catalog",
+        json={"barcode": barcode, "name": "Продукт автора", "calories_100g": 120.0},
+        headers=owner,
+    )
+    assert created.status_code == 200, created.text
+    item_id = created.json()["id"]
+    client.put("/day-tags/2026-10-10", json={"tag": "ill"}, headers=owner)
+
+    deleted = client.post("/auth/delete-account", json={"password": "testpassword123"}, headers=owner)
+    assert deleted.status_code == 200, deleted.text
+
+    still_there = client.get(f"/meal/foods/catalog/{item_id}", headers=other)
+    assert still_there.status_code == 200
+    assert still_there.json()["name"] == "Продукт автора"

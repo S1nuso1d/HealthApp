@@ -1,4 +1,4 @@
-﻿# Запуск API + Postgres для релиза/локальной проверки.
+# Запуск API + Postgres для релиза/локальной проверки.
 # Требуется запущенный Docker Desktop.
 # Использование: powershell -ExecutionPolicy Bypass -File .\scripts\start-api.ps1
 
@@ -12,9 +12,12 @@ function New-RandomKey([int]$length) {
 if (-not (Test-Path ".env.compose")) {
     $secret = New-RandomKey 48
     $dataKey = New-RandomKey 48
+    $dbPassword = New-RandomKey 32
     @"
 SECRET_KEY=$secret
 DATA_ENCRYPTION_KEY=$dataKey
+POSTGRES_PASSWORD=$dbPassword
+API_BIND=127.0.0.1
 ALLOWED_ORIGINS=https://s1nuso1d.github.io,https://healthapp.app
 LLM_ENABLED=false
 "@ | Set-Content ".env.compose" -Encoding UTF8
@@ -26,8 +29,20 @@ elseif (-not (Select-String -Path ".env.compose" -Pattern '^DATA_ENCRYPTION_KEY=
     Write-Host "Added DATA_ENCRYPTION_KEY to existing .env.compose (сохраните этот файл!)"
 }
 
+if (-not (Select-String -Path ".env.compose" -Pattern '^POSTGRES_PASSWORD=.+' -Quiet)) {
+    # Файл создан старой версией скрипта. Для существующей базы пароль нужно указать вручную.
+    # Скрипт не подставляет известные пароли и останавливается, если обнаруживает старый том.
+    $legacyVolume = docker volume ls --format "{{.Name}}" | Select-String 'healthapp_pg$'
+    if ($legacyVolume) {
+        throw "Найдена существующая база. Укажите её текущий пароль в POSTGRES_PASSWORD в .env.compose и запустите скрипт повторно."
+    } else {
+        Add-Content ".env.compose" ("POSTGRES_PASSWORD=" + (New-RandomKey 32))
+        Write-Host "Added POSTGRES_PASSWORD to .env.compose"
+    }
+}
 $env:SECRET_KEY = (Get-Content ".env.compose" | Where-Object { $_ -match '^SECRET_KEY=' }).Substring(11)
 $env:DATA_ENCRYPTION_KEY = (Get-Content ".env.compose" | Where-Object { $_ -match '^DATA_ENCRYPTION_KEY=' }).Substring(20)
+$env:POSTGRES_PASSWORD = (Get-Content ".env.compose" | Where-Object { $_ -match '^POSTGRES_PASSWORD=' }).Substring(18)
 docker compose --env-file .env.compose up -d --build
 Write-Host "API: http://localhost:8001/healthz"
 Write-Host "Логи: docker compose logs -f api   (там же код подтверждения, если почта не настроена)"

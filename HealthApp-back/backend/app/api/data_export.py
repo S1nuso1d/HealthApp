@@ -17,6 +17,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.core.rate_limit import enforce_key_limit
 from app.db.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.daily_health_summary import DailyHealthSummary
@@ -132,6 +133,8 @@ def export_report(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Выгрузка собирает всю историю здоровья: ограничиваем частоту (украденный токен не должен быстро «выкачать» всё)
+    enforce_key_limit(f"export:{current_user.id}", "10/3600")
     data = _collect(db, current_user.id, days)
     profile = data["profile"]
 
@@ -247,6 +250,8 @@ def export_csv(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    # Выгрузка собирает всю историю здоровья: ограничиваем частоту (украденный токен не должен быстро «выкачать» всё)
+    enforce_key_limit(f"export:{current_user.id}", "10/3600")
     data = _collect(db, current_user.id, days)
 
     buffer = io.StringIO()

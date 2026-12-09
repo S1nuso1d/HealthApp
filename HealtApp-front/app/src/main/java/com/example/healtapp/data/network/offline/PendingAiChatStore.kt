@@ -1,5 +1,6 @@
 package com.example.healtapp.data.network.offline
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
@@ -34,7 +35,7 @@ class PendingAiChatStore @Inject constructor(
     }
 
     fun load(): List<PendingAiQuestion> {
-        val json = prefs.getString("items", null) ?: return emptyList()
+        val json = prefs.getString("items", null)?.let { SecureText.decrypt(it) } ?: return emptyList()
         val type = object : TypeToken<List<PendingAiQuestion>>() {}.type
         return runCatching { gson.fromJson<List<PendingAiQuestion>>(json, type) }.getOrNull().orEmpty()
     }
@@ -44,6 +45,6 @@ class PendingAiChatStore @Inject constructor(
     }
 
     private fun save(items: List<PendingAiQuestion>) {
-        prefs.edit().putString("items", gson.toJson(items)).apply()
+        prefs.edit().putString("items", SecureText.encrypt(gson.toJson(items))).apply()
     }
 }

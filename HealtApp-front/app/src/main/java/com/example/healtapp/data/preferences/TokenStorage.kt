@@ -1,5 +1,6 @@
 package com.example.healtapp.data.preferences
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,9 +23,9 @@ class TokenStorage(
 
     suspend fun saveTokens(accessToken: String, refreshToken: String?) {
         context.dataStore.edit { prefs ->
-            prefs[TOKEN_KEY] = accessToken
+            prefs[TOKEN_KEY] = SecureText.encrypt(accessToken)
             if (refreshToken != null) {
-                prefs[REFRESH_TOKEN_KEY] = refreshToken
+                prefs[REFRESH_TOKEN_KEY] = SecureText.encrypt(refreshToken)
             } else {
                 prefs.remove(REFRESH_TOKEN_KEY)
             }
@@ -36,7 +37,7 @@ class TokenStorage(
 
     suspend fun saveToken(token: String) {
         context.dataStore.edit { prefs ->
-            prefs[TOKEN_KEY] = token
+            prefs[TOKEN_KEY] = SecureText.encrypt(token)
             JwtUserId.fromAccessToken(token)?.let { id ->
                 prefs[USER_ID_KEY] = id.toString()
             }
@@ -44,11 +45,11 @@ class TokenStorage(
     }
 
     fun tokenFlow(): Flow<String?> {
-        return context.dataStore.data.map { prefs -> prefs[TOKEN_KEY] }
+        return context.dataStore.data.map { prefs -> prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) }?.takeIf { it.isNotEmpty() } }
     }
 
     fun refreshTokenFlow(): Flow<String?> {
-        return context.dataStore.data.map { prefs -> prefs[REFRESH_TOKEN_KEY] }
+        return context.dataStore.data.map { prefs -> prefs[REFRESH_TOKEN_KEY]?.let { SecureText.decrypt(it) }?.takeIf { it.isNotEmpty() } }
     }
 
     suspend fun getToken(): String? {

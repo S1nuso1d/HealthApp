@@ -1,5 +1,6 @@
 package com.example.healtapp.data.network.offline
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import android.content.SharedPreferences
 import com.google.gson.Gson
@@ -33,7 +34,7 @@ class OfflineActionQueue @Inject constructor(
     }
 
     fun getActions(): List<OfflineAction> {
-        val json = prefs.getString("actions", null) ?: return emptyList()
+        val json = prefs.getString("actions", null)?.let { SecureText.decrypt(it) } ?: return emptyList()
         val type = object : TypeToken<List<OfflineAction>>() {}.type
         return try {
             gson.fromJson(json, type) ?: emptyList()
@@ -54,6 +55,6 @@ class OfflineActionQueue @Inject constructor(
     }
 
     private fun saveActions(actions: List<OfflineAction>) {
-        prefs.edit().putString("actions", gson.toJson(actions)).apply()
+        prefs.edit().putString("actions", SecureText.encrypt(gson.toJson(actions))).apply()
     }
 }

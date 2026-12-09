@@ -51,9 +51,6 @@ def create_activity(
         source=data.source,
     )
     db.add(activity)
-    # Запись и ключ идемпотентности фиксируются одной транзакцией.
-    db.flush()
-    response = guard.store(activity, ActivityOut)
     db.commit()
     db.refresh(activity)
 
@@ -68,7 +65,7 @@ def create_activity(
         "Обновлены данные активности",
     )
 
-    return response
+    return guard.store(activity, ActivityOut)
 
 
 @router.get("/today", response_model=ActivityOut | None)

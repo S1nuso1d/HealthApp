@@ -1,5 +1,9 @@
 package com.example.healtapp.features.dashboard.ui.components
 
+import com.example.healtapp.core.ui.theme.areaFoodColor
+import com.example.healtapp.core.ui.theme.areaMoveColor
+import com.example.healtapp.core.ui.theme.areaSleepColor
+import com.example.healtapp.core.ui.theme.areaWaterColor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -55,10 +59,6 @@ import java.util.Locale
 
 private val dayDetailTitleFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
 
-private val sleepColor = Color(0xFF7B6FD6)
-private val waterColor = Color(0xFF4BA3E3)
-private val stepsColor = Color(0xFF5EC9A0)
-private val burnedColor = Color(0xFFF5A623)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -390,10 +390,10 @@ private fun GoalMetricsStrip(
 ) {
     val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
     val segments = listOf(
-        GoalMetricSegment(sleep, sleepColor, hasSleep),
-        GoalMetricSegment(water, waterColor, hasWater),
-        GoalMetricSegment(steps, stepsColor, hasSteps),
-        GoalMetricSegment(burned, burnedColor, hasBurned),
+        GoalMetricSegment(sleep, areaSleepColor(), hasSleep),
+        GoalMetricSegment(water, areaWaterColor(), hasWater),
+        GoalMetricSegment(steps, areaMoveColor(), hasSteps),
+        GoalMetricSegment(burned, areaFoodColor(), hasBurned),
     )
     Row(
         modifier = Modifier
@@ -501,7 +501,7 @@ private fun GoalsDayDetailContent(
                 label = "Сон",
                 value = "${"%.1f".format(dto.sleep_hours)} ч",
                 progress = dto.sleep_progress,
-                color = sleepColor,
+                color = areaSleepColor(),
                 valueColor = valueColor,
                 mutedColor = muted,
             )
@@ -509,7 +509,7 @@ private fun GoalsDayDetailContent(
                 label = "Вода",
                 value = "${dto.water_ml} мл",
                 progress = dto.hydration_progress,
-                color = waterColor,
+                color = areaWaterColor(),
                 valueColor = valueColor,
                 mutedColor = muted,
             )
@@ -517,7 +517,7 @@ private fun GoalsDayDetailContent(
                 label = "Шаги",
                 value = "%,d".format(dto.steps).replace(',', ' '),
                 progress = dto.activity_progress,
-                color = stepsColor,
+                color = areaMoveColor(),
                 valueColor = valueColor,
                 mutedColor = muted,
             )
@@ -525,7 +525,7 @@ private fun GoalsDayDetailContent(
                 label = "Сожжено",
                 value = "${burned.toInt()} ккал",
                 progress = dto.nutrition_progress,
-                color = burnedColor,
+                color = areaFoodColor(),
                 valueColor = valueColor,
                 mutedColor = muted,
             )

@@ -1,5 +1,6 @@
 package com.example.healtapp.data.preferences
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -18,12 +19,12 @@ class ProfileCache(
 
     suspend fun save(profile: ProfileDto) {
         context.profileCacheStore.edit { prefs ->
-            prefs[key] = gson.toJson(profile)
+            prefs[key] = SecureText.encrypt(gson.toJson(profile))
         }
     }
 
     suspend fun load(): ProfileDto? {
-        val json = context.profileCacheStore.data.first()[key] ?: return null
+        val json = context.profileCacheStore.data.first()[key]?.let { SecureText.decrypt(it) } ?: return null
         return runCatching { gson.fromJson(json, ProfileDto::class.java) }.getOrNull()
     }
 

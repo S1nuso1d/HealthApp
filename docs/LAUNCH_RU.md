@@ -141,8 +141,10 @@ cd путь\к\HealthApp-back
 powershell -ExecutionPolicy Bypass -File .\scripts\start-api.ps1
 ```
 
-При первом запуске скрипт создаст файл `.env.compose` со случайными ключами `SECRET_KEY` и `DATA_ENCRYPTION_KEY` (образец — файл `.env.compose.example`; вручную его создавать не нужно).
-**Сохраните этот файл:** потеряете `DATA_ENCRYPTION_KEY`, и подключения сторонних сервисов придётся делать заново.
+При первом запуске скрипт создаст файл `.env.compose` со случайными `SECRET_KEY`, `DATA_ENCRYPTION_KEY` и `POSTGRES_PASSWORD` (образец — файл `.env.compose.example`; вручную его создавать не нужно). Пароль базы больше не «healthapp» по умолчанию.
+**Сохраните этот файл:** потеряете `DATA_ENCRYPTION_KEY`, и подключения сторонних сервисов придётся делать заново. Пароль PostgreSQL задаётся при первом создании базы; если у вас уже есть база со старым паролем, скрипт сохранит прежний пароль и напомнит его сменить (команда — в `.env.compose.example`).
+
+По умолчанию API в Docker слушает только этот компьютер (`API_BIND=127.0.0.1`): эмулятор и USB с `adb reverse` работают. Чтобы открыть API телефону по Wi-Fi, задайте в `.env.compose` `API_BIND=0.0.0.0` и перезапустите.
 
 Что вы увидите:
 
@@ -191,7 +193,7 @@ curl http://localhost:8001/healthz
 | Команда | Что делает |
 |---|---|
 | `docker compose down` | останавливает контейнеры, **данные сохраняются** |
-| `docker compose down -v` | останавливает и **удаляет базу и загруженные фото**. Осторожно! |
+| `docker compose down -v` | останавливает и **удаляет базу и загруженные фото**. Осторожно! После этого `.env.compose` с новым паролем создаст пустую базу заново |
 
 ---
 
@@ -329,7 +331,8 @@ pytest -q
 | `pip` долго «Building wheel» или падает на `scikit-learn`, `numpy`, `pandas` | нужен Python **3.12** (3.14 пока может не подходить); обновите pip: `python -m pip install --upgrade pip` |
 | `[Errno 10048]` / «порт 8001 уже занят» | найдите процесс: `netstat -ano \| findstr :8001`, закройте его или запустите на другом порту: `--port 8002` (и поправьте `API_BASE_URL`) |
 | `Cannot connect to the Docker daemon` | запустите Docker Desktop и дождитесь статуса «Running» |
-| `variable is not set: SECRET_KEY` (Docker) | запускайте через `scripts\start-api.ps1`: он создаёт `.env.compose` и передаёт ключ |
+| `variable is not set: SECRET_KEY` или `POSTGRES_PASSWORD` (Docker) | запускайте через `scripts\start-api.ps1`: он создаёт `.env.compose` и передаёт ключи |
+| API в Docker не подключается к базе после обновления (`password authentication failed`) | база была создана со старым паролем, а в `.env.compose` указан другой. Верните прежний (`POSTGRES_PASSWORD=healthapp`) или смените пароль в самой базе командой из `.env.compose.example` |
 | В Docker письмо с кодом не приходит | если почта не настроена, код печатается в логе: `docker compose logs -f api` (строка `[HealthApp mail dev] Код подтверждения ...`). Чтобы коды приходили письмом, задайте `BREVO_API_KEY` или `SMTP_*` в `.env.compose` |
 | Контейнер `api` сразу завершается, в логе `APP_ENV=production, но конфигурация небезопасна` | сервер намеренно не стартует с небезопасными значениями: в списке ниже этой строки указано, что исправить (например, слишком короткий `SECRET_KEY`) |
 | `/docs` отвечает 404 | в production документация скрыта (путь А) |

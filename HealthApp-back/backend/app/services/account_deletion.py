@@ -10,6 +10,10 @@ from app.core.config import settings
 from app.services.avatar_storage import delete_avatar_file
 
 from app.models.action_plan import ActionPlan
+from app.models.day_tag import DayTag
+from app.models.food_catalog import FoodCatalogItem
+from app.models.idempotency_key import IdempotencyKey
+from app.models.password_reset import PasswordResetCode
 from app.models.activity import ActivityRecord
 from app.models.analysis_run import AnalysisRun
 from app.models.daily_health_summary import DailyHealthSummary
@@ -64,6 +68,19 @@ def _delete_media_file(media_url: str | None) -> None:
 def delete_user_and_related_data(db: Session, user_id: int) -> None:
     """Удаляет все строки, ссылающиеся на пользователя, затем самого пользователя."""
     delete_avatar_file(user_id)
+
+    # Общий каталог продуктов принадлежит всем: сами карточки остаются (в них нет личных данных),
+    # но связь с удаляемым аккаунтом снимаем. Без этого PostgreSQL отказывался удалять
+    # пользователя, добавившего хотя бы один свой продукт (внешний ключ без каскада).
+    db.query(FoodCatalogItem).filter(FoodCatalogItem.created_by_user_id == user_id).update(
+        {FoodCatalogItem.created_by_user_id: None}, synchronize_session=False
+    )
+    db.query(DayTag).filter(DayTag.user_id == user_id).delete(synchronize_session=False)
+    db.query(IdempotencyKey).filter(IdempotencyKey.user_id == user_id).delete(synchronize_session=False)
+    # Код сброса пароля привязан к адресу почты, а не к пользователю — удаляем по адресу
+    email = db.query(User.email).filter(User.id == user_id).scalar()
+    if email:
+        db.query(PasswordResetCode).filter(PasswordResetCode.email == email.lower()).delete(synchronize_session=False)
 
     for (url,) in db.query(FeedPost.media_url).filter(FeedPost.user_id == user_id).all():
         _delete_media_file(url)

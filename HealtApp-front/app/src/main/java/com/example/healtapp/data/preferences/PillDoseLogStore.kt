@@ -1,5 +1,6 @@
 package com.example.healtapp.data.preferences
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
@@ -27,7 +28,7 @@ class PillDoseLogStore(
     private val listType = object : TypeToken<List<PillDoseLog>>() {}.type
 
     fun all(): List<PillDoseLog> {
-        val raw = prefs.getString(key, null) ?: return emptyList()
+        val raw = prefs.getString(key, null)?.let { SecureText.decrypt(it) } ?: return emptyList()
         return runCatching { gson.fromJson<List<PillDoseLog>>(raw, listType) }.getOrDefault(emptyList())
     }
 
@@ -37,7 +38,7 @@ class PillDoseLogStore(
             .filterNot { it.pillId == pillId && it.dateKey == today }
             .plus(PillDoseLog(pillId = pillId, dateKey = today, status = status))
             .takeLast(400)
-        prefs.edit().putString(key, gson.toJson(next)).apply()
+        prefs.edit().putString(key, SecureText.encrypt(gson.toJson(next))).apply()
     }
 
     fun todayStatus(pillId: Int): PillDoseStatus? {

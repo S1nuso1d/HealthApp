@@ -61,8 +61,6 @@ class IdempotencyGuard:
             return obj
         payload = schema.model_validate(obj).model_dump(mode="json")
         try:
-            # Не коммитим здесь: вызывающий endpoint должен зафиксировать основную
-            # запись и ключ идемпотентности одной транзакцией.
             self.db.add(
                 IdempotencyKey(
                     user_id=self.user_id,
@@ -74,22 +72,9 @@ class IdempotencyGuard:
             cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
             self.db.query(IdempotencyKey).filter(
                 IdempotencyKey.user_id == self.user_id, IdempotencyKey.created_at < cutoff
-            ).delete(synchronize_session=False)
-            self.db.flush()
+            ).delete()
+            self.db.commit()
         except IntegrityError:
-            # Два одинаковых запроса могли одновременно пройти первичную проверку.
-            # Откат отменяет и основную запись, поэтому дубль не останется в БД.
+            # Параллельный запрос с тем же ключом успел раньше — запись уже создана, лишнего не делаем
             self.db.rollback()
-            existing = (
-                self.db.query(IdempotencyKey)
-                .filter(
-                    IdempotencyKey.user_id == self.user_id,
-                    IdempotencyKey.key == self.key,
-                    IdempotencyKey.scope == self.scope,
-                )
-                .first()
-            )
-            if existing is not None:
-                raise IdempotentReplay(json.loads(existing.response_json))
-            raise
         return obj

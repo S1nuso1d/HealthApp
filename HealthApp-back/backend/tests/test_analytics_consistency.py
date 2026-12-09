@@ -119,3 +119,37 @@ def test_overview_endpoint_matches_service(client, auth_headers, db_session):
     )
     assert summary["nutrition_score"] == expected["nutrition_score"]
     assert summary["health_score"] == expected["health_score"]
+
+
+def test_days_without_records_do_not_drag_period_averages_down(db_session, test_user):
+    """8 ч, пропуск, 8 ч — это 8 ч в среднем, а не 5,3 ч: день без записи не равен нулю."""
+    today = date.today()
+    for offset, sleep in ((0, 8.0), (1, None), (2, 8.0)):
+        db_session.add(
+            DailyHealthSummary(
+                user_id=test_user.id,
+                summary_date=today - timedelta(days=offset),
+                total_sleep_hours=sleep,
+                total_water_ml=2500 if sleep else 0,
+                total_calories=0,
+                total_steps=10000 if sleep else 0,
+                total_state_score=None,
+            )
+        )
+    db_session.commit()
+    full = compute_period_average_scores(
+        db=db_session, user_id=test_user.id, start_date=today - timedelta(days=2), end_date=today
+    )
+
+    only_measured = [s for s in db_session.query(DailyHealthSummary).filter(DailyHealthSummary.user_id == test_user.id) if s.total_sleep_hours]
+    assert len(only_measured) == 2
+    assert full["sleep_score"] == 100  # 8 ч при цели 8 ч
+    assert full["nutrition_score"] == 0  # калории не вносились — категория не участвует в индексе
+    assert full["health_score"] == 100  # индекс по тем категориям, где данные есть
+
+
+def test_period_with_no_data_at_all_gives_zero_not_a_fake_average(db_session, test_user):
+    scores = compute_period_average_scores(
+        db=db_session, user_id=test_user.id, start_date=date.today() - timedelta(days=6), end_date=date.today()
+    )
+    assert scores["health_score"] == 0

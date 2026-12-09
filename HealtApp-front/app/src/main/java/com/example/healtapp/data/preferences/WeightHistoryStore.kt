@@ -2,6 +2,7 @@ package com.example.healtapp.data.preferences
 
 
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 
 import androidx.datastore.preferences.core.edit
@@ -84,7 +85,7 @@ class WeightHistoryStore(
 
         val userId = currentUserId() ?: return emptyList()
 
-        val json = context.weightHistoryStore.data.first()[entriesKey(userId)] ?: return emptyList()
+        val json = context.weightHistoryStore.data.first()[entriesKey(userId)]?.let { SecureText.decrypt(it) } ?: return emptyList()
 
         val type = object : TypeToken<List<WeightEntry>>() {}.type
 
@@ -124,7 +125,7 @@ class WeightHistoryStore(
 
         context.weightHistoryStore.edit { prefs ->
 
-            prefs[entriesKey(userId)] = gson.toJson(entries)
+            prefs[entriesKey(userId)] = SecureText.encrypt(gson.toJson(entries))
 
         }
 

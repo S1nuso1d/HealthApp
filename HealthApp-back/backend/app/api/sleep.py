@@ -69,9 +69,6 @@ def create_sleep_record(
     )
 
     db.add(new_record)
-    # Запись и ключ идемпотентности фиксируются одной транзакцией.
-    db.flush()
-    response = guard.store(new_record, SleepResponse)
     db.commit()
     db.refresh(new_record)
 
@@ -85,7 +82,7 @@ def create_sleep_record(
         "Обновлены данные сна",
     )
 
-    return response
+    return guard.store(new_record, SleepResponse)
 
 
 @router.get(

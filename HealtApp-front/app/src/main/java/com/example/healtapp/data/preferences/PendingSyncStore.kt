@@ -1,5 +1,6 @@
 package com.example.healtapp.data.preferences
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -35,7 +36,7 @@ class PendingSyncStore(
     private val key = stringPreferencesKey("queue_json")
 
     suspend fun load(): PendingSyncQueue {
-        val json = context.pendingSyncStore.data.first()[key] ?: return PendingSyncQueue()
+        val json = context.pendingSyncStore.data.first()[key]?.let { SecureText.decrypt(it) } ?: return PendingSyncQueue()
         return runCatching { gson.fromJson(json, PendingSyncQueue::class.java) }.getOrDefault(PendingSyncQueue())
     }
 
@@ -44,7 +45,7 @@ class PendingSyncStore(
             if (queue.hydration.isEmpty() && queue.meals.isEmpty()) {
                 prefs.remove(key)
             } else {
-                prefs[key] = gson.toJson(queue)
+                prefs[key] = SecureText.encrypt(gson.toJson(queue))
             }
         }
         AppPendingSyncBus.notifyQueueChanged()

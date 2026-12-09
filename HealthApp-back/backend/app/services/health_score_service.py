@@ -189,33 +189,53 @@ def compute_period_average_scores(
 
     targets = _profile_targets(db, user_id)
 
-    if summaries:
-        avg_sleep = sum(s.total_sleep_hours or 0 for s in summaries) / len(summaries)
-        avg_water = sum(s.total_water_ml or 0 for s in summaries) / len(summaries)
-        avg_steps = sum(s.total_steps or 0 for s in summaries) / len(summaries)
-        avg_calories = sum(s.total_calories or 0 for s in summaries) / len(summaries)
-    else:
-        avg_sleep = avg_water = avg_steps = avg_calories = 0.0
+    def measured_mean(values) -> float | None:
+        """Среднее только по дням, когда показатель записан. 0 и None в сводке означают «записей нет»:
+        раньше такие дни считались нулями и занижали результат (8 ч, пропуск, 8 ч давали 5,3 ч)."""
+        measured = [float(v) for v in values if v]
+        return sum(measured) / len(measured) if measured else None
 
-    sleep_score = calculate_sleep_score(avg_sleep, targets["sleep_hours"])
-    hydration_score = calculate_hydration_score(avg_water, float(targets["water_ml"]))
-    activity_score = calculate_activity_score(avg_steps, float(targets["steps"]))
+    avg_sleep = measured_mean(s.total_sleep_hours for s in summaries)
+    avg_water = measured_mean(s.total_water_ml for s in summaries)
+    avg_steps = measured_mean(s.total_steps for s in summaries)
+    avg_calories = measured_mean(s.total_calories for s in summaries)
+
+    # Как и в индексе «за сегодня»: категории без единой записи за период не тянут индекс к нулю
+    component_scores: list[int] = []
+
+    sleep_score = 0
+    if avg_sleep is not None:
+        sleep_score = calculate_sleep_score(avg_sleep, targets["sleep_hours"])
+        component_scores.append(sleep_score)
+
+    hydration_score = 0
+    if avg_water is not None:
+        hydration_score = calculate_hydration_score(avg_water, float(targets["water_ml"]))
+        component_scores.append(hydration_score)
+
+    activity_score = 0
+    if avg_steps is not None:
+        activity_score = calculate_activity_score(avg_steps, float(targets["steps"]))
+        component_scores.append(activity_score)
+
     # Питание считается по калориям относительно цели — так же, как на дашборде.
     # Кофеин остаётся отдельным сигналом в инсайтах и не подменяет балл питания.
-    nutrition_score = calculate_nutrition_score_calories(avg_calories, float(targets["calories"]))
+    nutrition_score = 0
+    if avg_calories is not None:
+        nutrition_score = calculate_nutrition_score_calories(avg_calories, float(targets["calories"]))
+        component_scores.append(nutrition_score)
 
     # Состояние за период — среднее по дневным баллам, уже посчитанным сводками.
     daily_state_scores = [
         float(s.total_state_score) for s in summaries if s.total_state_score is not None
     ]
-    state_score = (
-        clamp_score(sum(daily_state_scores) / len(daily_state_scores))
-        if daily_state_scores
-        else 50
-    )
+    state_score = 0
+    if daily_state_scores:
+        state_score = clamp_score(sum(daily_state_scores) / len(daily_state_scores))
+        component_scores.append(state_score)
 
-    health_score = clamp_score(
-        (sleep_score + hydration_score + activity_score + nutrition_score + state_score) / 5
+    health_score = (
+        clamp_score(sum(component_scores) / len(component_scores)) if component_scores else 0
     )
 
     return {

@@ -1,6 +1,7 @@
 package com.example.healtapp.features.sleep.audio
 
 import android.content.Context
+import com.example.healtapp.core.security.SecureText
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,7 +32,7 @@ class SleepSoundSummaryStorage @Inject constructor(
         if (!indexFile.exists()) return emptyMap()
         return runCatching {
             val type = object : TypeToken<List<SleepSoundDaySummary>>() {}.type
-            val list = gson.fromJson<List<SleepSoundDaySummary>>(indexFile.readText(), type).orEmpty()
+            val list = gson.fromJson<List<SleepSoundDaySummary>>(SecureText.decrypt(indexFile.readText()), type).orEmpty()
             list.associateBy { it.dateKey }
         }.getOrElse { emptyMap() }
     }
@@ -82,7 +83,7 @@ class SleepSoundSummaryStorage @Inject constructor(
             if (indexFile.exists()) indexFile.delete()
             return
         }
-        indexFile.writeText(gson.toJson(summaries.sortedByDescending { it.dateKey }))
+        indexFile.writeText(SecureText.encrypt(gson.toJson(summaries.sortedByDescending { it.dateKey })))
     }
 
     private companion object {

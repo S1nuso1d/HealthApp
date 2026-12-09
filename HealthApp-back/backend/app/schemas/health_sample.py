@@ -15,8 +15,8 @@ class HealthSampleCreate(BaseModel):
     recorded_at: datetime
     period_end: datetime | None = None
     metric: str = Field(..., max_length=64)
-    value1: float | None = None
-    value2: float | None = None
+    value1: float | None = Field(default=None, ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
+    value2: float | None = Field(default=None, ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
     text_value: str | None = None
     source: str = "health_connect"
 

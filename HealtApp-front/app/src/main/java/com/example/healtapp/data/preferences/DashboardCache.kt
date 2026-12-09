@@ -1,5 +1,6 @@
 package com.example.healtapp.data.preferences
 
+import com.example.healtapp.core.security.SecureText
 import android.content.Context
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -18,12 +19,12 @@ class DashboardCache(
 
     suspend fun save(home: DashboardHomeDto) {
         context.dashboardCacheStore.edit { prefs ->
-            prefs[key] = gson.toJson(home)
+            prefs[key] = SecureText.encrypt(gson.toJson(home))
         }
     }
 
     suspend fun load(): DashboardHomeDto? {
-        val json = context.dashboardCacheStore.data.first()[key] ?: return null
+        val json = context.dashboardCacheStore.data.first()[key]?.let { SecureText.decrypt(it) } ?: return null
         return runCatching { gson.fromJson(json, DashboardHomeDto::class.java) }.getOrNull()
     }
 

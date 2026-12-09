@@ -56,9 +56,6 @@ def create_hydration_record(
     )
 
     db.add(new_record)
-    # Запись и ключ идемпотентности фиксируются одной транзакцией.
-    db.flush()
-    response = guard.store(new_record, HydrationResponse)
     db.commit()
     db.refresh(new_record)
 
@@ -74,7 +71,7 @@ def create_hydration_record(
         "Обновлены данные гидратации",
     )
 
-    return response
+    return guard.store(new_record, HydrationResponse)
 
 
 @router.get(
