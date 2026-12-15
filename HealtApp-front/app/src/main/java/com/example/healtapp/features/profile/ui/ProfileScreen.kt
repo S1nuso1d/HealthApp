@@ -122,6 +122,7 @@ fun ProfileScreen(
     onOpenPills: () -> Unit = {},
     onOpenCycle: () -> Unit = {},
     onOpenDataImport: () -> Unit = {},
+    onOpenDemoFeatures: () -> Unit = {},
     onLogout: () -> Unit = {},
 ) {
     val viewModel: ProfileEditViewModel = hiltViewModel()
@@ -347,6 +348,7 @@ fun ProfileScreen(
                 else -> ProfileMoreTab(
                     uiState = uiState,
                     isDemoModeEnabled = demoModeEnabled,
+                    onOpenDemoFeatures = onOpenDemoFeatures,
                     onDemoModeChange = { enabled ->
                         coroutineScope.launch { demoModePreferences.setEnabled(enabled) }
                     },
@@ -613,6 +615,7 @@ private fun ProfileCircleTab(
 private fun ProfileMoreTab(
     uiState: ProfileEditUiState,
     isDemoModeEnabled: Boolean,
+    onOpenDemoFeatures: () -> Unit,
     onDemoModeChange: (Boolean) -> Unit,
     onOpenDataPrivacy: () -> Unit,
     onOpenDataImport: () -> Unit,
@@ -652,6 +655,16 @@ private fun ProfileMoreTab(
                 )
             }
             ProfileCardDivider()
+            if (isDemoModeEnabled) {
+                ProfileNavLink(
+                    icon = Icons.Filled.Tune,
+                    title = "Новые возможности",
+                    subtitle = "Экспериментальные направления HealthApp",
+                    onClick = onOpenDemoFeatures,
+                    showDivider = false,
+                )
+                ProfileCardDivider()
+            }
             ProfileNavLink(
                 icon = Icons.Filled.Description,
                 title = "Конфиденциальность",
