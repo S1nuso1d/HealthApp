@@ -51,6 +51,8 @@ import com.example.healtapp.features.auth.ui.ForgotPasswordScreen
 import com.example.healtapp.features.auth.ui.LoginScreen
 import com.example.healtapp.features.auth.ui.RegisterScreen
 import com.example.healtapp.features.dashboard.ui.DashboardScreen
+import com.example.healtapp.data.preferences.DemoModePreferences
+import com.example.healtapp.features.demo.ui.DemoFeaturesScreen
 import com.example.healtapp.features.health.ui.HealthVitalsScreen
 import com.example.healtapp.features.hydration.ui.HydrationScreen
 import com.example.healtapp.features.onboarding.ui.OnboardingScreen
@@ -92,7 +94,12 @@ fun AppNavGraph() {
     val isSyncFlushing by syncViewModel.isFlushing.collectAsStateWithLifecycle()
     val needsTunnel by syncViewModel.needsTunnel.collectAsStateWithLifecycle()
 
-    val activity = LocalContext.current as ComponentActivity
+    val context = LocalContext.current
+    val activity = context as ComponentActivity
+    val demoModePreferences = remember(context.applicationContext) {
+        DemoModePreferences(context.applicationContext)
+    }
+    val demoModeEnabled by demoModePreferences.enabled.collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(activity.intent) {
         val route = activity.intent.getStringExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE) ?: return@LaunchedEffect
         activity.intent.removeExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE)
