@@ -42,6 +42,46 @@ private val reportMetrics = listOf(
     "medication_intakes" to "Фактический приём лекарств",
 )
 
+private val reportFieldNames = mapOf(
+    "started_at" to "Начало",
+    "ended_at" to "Окончание",
+    "recorded_at" to "Дата и время",
+    "duration_hours" to "Продолжительность, ч",
+    "quality_score" to "Оценка качества",
+    "deep_sleep_minutes" to "Глубокий сон, мин",
+    "rem_sleep_minutes" to "Быстрый сон (REM), мин",
+    "amount_ml" to "Объём, мл",
+    "drink_type" to "Тип напитка",
+    "meal_type" to "Приём пищи",
+    "name" to "Название",
+    "calories" to "Калорийность, ккал",
+    "protein_g" to "Белки, г",
+    "fat_g" to "Жиры, г",
+    "carbs_g" to "Углеводы, г",
+    "activity_type" to "Вид активности",
+    "duration_minutes" to "Продолжительность, мин",
+    "steps" to "Шаги",
+    "distance_km" to "Расстояние, км",
+    "calories_burned" to "Сожжено, ккал",
+    "average_heart_rate" to "Средний пульс, уд/мин",
+    "mood" to "Настроение",
+    "energy" to "Энергия",
+    "stress" to "Стресс",
+    "focus" to "Концентрация",
+    "wellbeing" to "Самочувствие",
+    "notes" to "Заметки",
+    "symptom" to "Симптом",
+    "severity" to "Выраженность, из 10",
+    "medication_name" to "Препарат",
+    "dosage" to "Дозировка",
+    "period_end" to "Окончание периода",
+    "metric" to "Показатель",
+    "value1" to "Значение",
+    "value2" to "Дополнительное значение",
+    "text_value" to "Текстовое значение",
+    "source" to "Источник данных",
+)
+
 @Composable
 fun DoctorReportScreen(
     onBack: () -> Unit,
@@ -123,7 +163,7 @@ fun DoctorReportScreen(
                                     Text("Запись ${index + 1}", style = MaterialTheme.typography.labelLarge)
                                     record.forEach { (field, value) ->
                                         if (value != null) {
-                                            Text("$field: $value", style = MaterialTheme.typography.bodySmall)
+                                            Text("${reportFieldNames[field] ?: field}: $value", style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                 }
@@ -198,7 +238,7 @@ fun DoctorReportScreen(
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        "Категории: ${share.metrics.joinToString()}",
+                        "Категории: ${share.metrics.joinToString { metric -> reportMetrics.firstOrNull { it.first == metric }?.second ?: metric }}",
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text(
