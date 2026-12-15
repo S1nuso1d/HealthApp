@@ -293,3 +293,224 @@ def export_csv(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+DOCTOR_REPORT_METRICS = {
+    "sleep",
+    "hydration",
+    "nutrition",
+    "activity",
+    "state",
+    "measurements",
+}
+
+
+@router.get(
+    "/doctor-report",
+    summary="Данные для медицинского отчёта за произвольный период",
+    description=(
+        "Возвращает только выбранные категории фактически сохранённых записей. "
+        "Отсутствующие измерения не заменяются нулевыми значениями."
+    ),
+)
+def export_doctor_report(
+    start_date: date,
+    end_date: date,
+    metrics: str = Query(
+        default="sleep,hydration,nutrition,activity,state,measurements",
+        description="Категории через запятую: sleep, hydration, nutrition, activity, state, measurements",
+    ),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    from fastapi import HTTPException
+    from app.models.health_sample import HealthSample
+
+    if start_date > end_date:
+        raise HTTPException(status_code=422, detail="Дата начала позже даты окончания")
+
+    today = datetime.now(timezone.utc).date()
+    if end_date > today:
+        raise HTTPException(status_code=422, detail="Дата окончания не может быть в будущем")
+
+    period_days = (end_date - start_date).days + 1
+    if period_days > MAX_PERIOD_DAYS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Максимальный период отчёта — {MAX_PERIOD_DAYS} дней",
+        )
+
+    selected = {item.strip().lower() for item in metrics.split(",") if item.strip()}
+    unknown = selected - DOCTOR_REPORT_METRICS
+    if not selected or unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Передан неизвестный или пустой набор показателей",
+                "allowed_metrics": sorted(DOCTOR_REPORT_METRICS),
+                "unknown_metrics": sorted(unknown),
+            },
+        )
+
+    enforce_key_limit(f"export:{current_user.id}", "10/3600")
+    start_dt = datetime.combine(start_date, time.min).replace(tzinfo=timezone.utc)
+    end_dt = datetime.combine(end_date, time.max).replace(tzinfo=timezone.utc)
+    report_data = {}
+
+    if "sleep" in selected:
+        rows = (
+            db.query(SleepRecord)
+            .filter(
+                SleepRecord.user_id == current_user.id,
+                SleepRecord.sleep_start >= start_dt,
+                SleepRecord.sleep_start <= end_dt,
+            )
+            .order_by(SleepRecord.sleep_start.asc())
+            .all()
+        )
+        report_data["sleep"] = [
+            {
+                "started_at": row.sleep_start,
+                "ended_at": row.sleep_end,
+                "duration_hours": row.duration_hours,
+                "quality_score": row.quality_score,
+                "deep_sleep_minutes": row.deep_sleep_minutes,
+                "rem_sleep_minutes": row.rem_sleep_minutes,
+                "source": row.source,
+            }
+            for row in rows
+        ]
+
+    if "hydration" in selected:
+        rows = (
+            db.query(HydrationRecord)
+            .filter(
+                HydrationRecord.user_id == current_user.id,
+                HydrationRecord.record_time >= start_dt,
+                HydrationRecord.record_time <= end_dt,
+            )
+            .order_by(HydrationRecord.record_time.asc())
+            .all()
+        )
+        report_data["hydration"] = [
+            {
+                "recorded_at": row.record_time,
+                "amount_ml": row.amount_ml,
+                "drink_type": row.drink_type,
+                "source": row.source,
+            }
+            for row in rows
+        ]
+
+    if "nutrition" in selected:
+        rows = (
+            db.query(MealRecord)
+            .filter(
+                MealRecord.user_id == current_user.id,
+                MealRecord.meal_time >= start_dt,
+                MealRecord.meal_time <= end_dt,
+            )
+            .order_by(MealRecord.meal_time.asc())
+            .all()
+        )
+        report_data["nutrition"] = [
+            {
+                "recorded_at": row.meal_time,
+                "meal_type": row.meal_type,
+                "name": row.name,
+                "calories": row.calories,
+                "protein_g": row.protein_g,
+                "fat_g": row.fat_g,
+                "carbs_g": row.carbs_g,
+            }
+            for row in rows
+        ]
+
+    if "activity" in selected:
+        rows = (
+            db.query(ActivityRecord)
+            .filter(
+                ActivityRecord.user_id == current_user.id,
+                ActivityRecord.start_time >= start_dt,
+                ActivityRecord.start_time <= end_dt,
+            )
+            .order_by(ActivityRecord.start_time.asc())
+            .all()
+        )
+        report_data["activity"] = [
+            {
+                "started_at": row.start_time,
+                "ended_at": row.end_time,
+                "activity_type": row.activity_type,
+                "duration_minutes": row.duration_minutes,
+                "steps": row.steps,
+                "distance_km": row.distance_km,
+                "calories_burned": row.calories_burned,
+                "average_heart_rate": row.avg_heart_rate,
+                "source": row.source,
+            }
+            for row in rows
+        ]
+
+    if "state" in selected:
+        rows = (
+            db.query(UserState)
+            .filter(
+                UserState.user_id == current_user.id,
+                UserState.record_time >= start_dt,
+                UserState.record_time <= end_dt,
+            )
+            .order_by(UserState.record_time.asc())
+            .all()
+        )
+        report_data["state"] = [
+            {
+                "recorded_at": row.record_time,
+                "mood": row.mood,
+                "energy": row.energy,
+                "stress": row.stress,
+                "focus": row.focus,
+                "wellbeing": row.wellbeing,
+                "notes": row.notes,
+            }
+            for row in rows
+        ]
+
+    if "measurements" in selected:
+        rows = (
+            db.query(HealthSample)
+            .filter(
+                HealthSample.user_id == current_user.id,
+                HealthSample.recorded_at >= start_dt,
+                HealthSample.recorded_at <= end_dt,
+            )
+            .order_by(HealthSample.recorded_at.asc())
+            .all()
+        )
+        report_data["measurements"] = [
+            {
+                "recorded_at": row.recorded_at,
+                "period_end": row.period_end,
+                "metric": row.metric,
+                "value1": row.value1,
+                "value2": row.value2,
+                "text_value": row.text_value,
+                "source": row.source,
+            }
+            for row in rows
+        ]
+
+    return {
+        "meta": {
+            "generated_at": datetime.now(timezone.utc),
+            "start_date": start_date,
+            "end_date": end_date,
+            "period_days": period_days,
+        },
+        "selected_metrics": sorted(selected),
+        "data": report_data,
+        "disclaimer": (
+            "Отчёт содержит записи, сохранённые в HealthApp, и не является "
+            "медицинским заключением. Отсутствие записи не означает нулевое значение."
+        ),
+    }
