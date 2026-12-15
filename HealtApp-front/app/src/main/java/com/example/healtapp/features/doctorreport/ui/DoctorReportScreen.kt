@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
@@ -157,7 +155,6 @@ fun DoctorReportScreen(
                         Text("Создать защищённую ссылку на 24 часа")
                     }
                 }
-                state.shareError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 state.shareUrl?.let { url ->
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(
