@@ -35,7 +35,7 @@ def upgrade() -> None:
     # Новые таблицы (существующие create_all не трогает)
     Base.metadata.create_all(bind=bind)
     # Недостающие колонки и индексы в старых таблицах (идемпотентно)
-    apply_lightweight_schema_patches()
+    apply_lightweight_schema_patches(bind=bind)
 
     # Шифруем ранее сохранённые открытые токены интеграций
     from app.core.crypto import PREFIX, encrypt_value
