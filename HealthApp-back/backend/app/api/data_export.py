@@ -542,7 +542,7 @@ def export_doctor_report(
     start_date: date,
     end_date: date,
     metrics: str = Query(
-        default="sleep,hydration,nutrition,activity,state,measurements",
+        default="sleep,hydration,nutrition,activity,state,measurements,symptoms,medication_intakes",
         description="Категории через запятую: sleep, hydration, nutrition, activity, state, measurements, symptoms, medication_intakes",
     ),
     current_user: User = Depends(get_current_user),
