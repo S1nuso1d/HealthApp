@@ -54,7 +54,7 @@ def test_deleting_an_author_of_catalog_products_works_and_the_product_stays(clie
 
     created = client.post(
         "/meal/foods/catalog",
-        json={"barcode": barcode, "name": "Продукт автора", "calories_100g": 120.0},
+        data={"barcode": barcode, "name": "Продукт автора", "calories_100g": 120.0},
         headers=owner,
     )
     assert created.status_code == 200, created.text
