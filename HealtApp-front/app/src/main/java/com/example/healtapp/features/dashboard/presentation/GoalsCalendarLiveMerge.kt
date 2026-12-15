@@ -36,10 +36,10 @@ object GoalsCalendarLiveMerge {
 
         val hasSteps = steps > 0
         val hasBurned = burned > 0f
-        val hasSleep = day.sleep_hours > 0f
-        val hasWater = day.water_ml > 0
-        val hasAny = hasSleep || hasWater || hasSteps || hasBurned ||
-            day.calories_consumed > 0f || day.calories > 0f
+        val hasSleep = day.has_sleep_data || day.sleep_hours > 0f
+        val hasWater = day.has_water_data || day.water_ml > 0
+        val hasConsumed = day.has_consumed_data || day.calories_consumed > 0f || day.calories > 0f
+        val hasAny = hasSleep || hasWater || hasSteps || hasBurned || hasConsumed
 
         val stepsProg = if (hasSteps && stepsGoal > 0) {
             min(1f, steps.toFloat() / stepsGoal)
@@ -65,6 +65,9 @@ object GoalsCalendarLiveMerge {
             calories_burned = burned,
             nutrition_progress = burnedProg,
             nutrition_met = nutritionOk,
+            has_any_data = hasAny,
+            has_steps_data = day.has_steps_data || hasSteps,
+            has_burned_data = day.has_burned_data || hasBurned,
             has_any_data = hasAny,
             all_goals_met = allOk,
         )
