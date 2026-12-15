@@ -11,6 +11,7 @@ import uuid
 from contextvars import ContextVar
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -134,7 +135,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     def envelope(status_code: int, detail, request_id: str) -> JSONResponse:
         return JSONResponse(
             status_code=status_code,
-            content={"detail": detail, "request_id": request_id},
+            content=jsonable_encoder({"detail": detail, "request_id": request_id}),
             headers={REQUEST_ID_HEADER: request_id},
         )
 
