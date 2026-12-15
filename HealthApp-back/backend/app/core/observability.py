@@ -118,7 +118,7 @@ def install_middleware(app: FastAPI) -> None:
                 response.status_code,
                 extra={
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": _safe_log_path(request.url.path),
                     "status_code": response.status_code,
                     "duration_ms": duration_ms,
                 },
