@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -106,9 +107,11 @@ fun DoctorReportScreen(
     var showEndDatePicker by remember { mutableStateOf(false) }
     val startDatePickerState = rememberDatePickerState(
         initialSelectedDateMillis = state.startDate.toUtcMillisOrNull(),
+        selectableDates = PastAndPresentDateSelectable,
     )
     val endDatePickerState = rememberDatePickerState(
         initialSelectedDateMillis = state.endDate.toUtcMillisOrNull(),
+        selectableDates = PastAndPresentDateSelectable,
     )
 
     if (showStartDatePicker) {
@@ -333,3 +336,17 @@ private fun String.toDisplayDate(): String =
     runCatching {
         LocalDate.parse(this).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     }.getOrDefault(this)
+
+
+private object PastAndPresentDateSelectable : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+        val todayMillis = LocalDate.now(ZoneOffset.UTC)
+            .atStartOfDay(ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        return utcTimeMillis <= todayMillis
+    }
+
+    override fun isSelectableYear(year: Int): Boolean =
+        year <= LocalDate.now(ZoneOffset.UTC).year
+}
