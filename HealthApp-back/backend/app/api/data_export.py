@@ -23,6 +23,7 @@ from app.models.activity import ActivityRecord
 from app.models.daily_health_summary import DailyHealthSummary
 from app.models.hydration import HydrationRecord
 from app.models.health_sample import HealthSample
+from app.models.health_diary import MedicationIntake, SymptomEntry
 from app.models.meal import MealRecord
 from app.models.profile import UserProfile
 from app.models.sleep import SleepRecord
@@ -303,6 +304,8 @@ DOCTOR_REPORT_METRICS = {
     "activity",
     "state",
     "measurements",
+    "symptoms",
+    "medication_intakes",
 }
 
 
@@ -319,7 +322,7 @@ def export_doctor_report(
     end_date: date,
     metrics: str = Query(
         default="sleep,hydration,nutrition,activity,state,measurements",
-        description="Категории через запятую: sleep, hydration, nutrition, activity, state, measurements",
+        description="Категории через запятую: sleep, hydration, nutrition, activity, state, measurements, symptoms, medication_intakes",
     ),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -469,6 +472,48 @@ def export_doctor_report(
                 "stress": row.stress,
                 "focus": row.focus,
                 "wellbeing": row.wellbeing,
+                "notes": row.notes,
+            }
+            for row in rows
+        ]
+
+    if "symptoms" in selected:
+        rows = (
+            db.query(SymptomEntry)
+            .filter(
+                SymptomEntry.user_id == current_user.id,
+                SymptomEntry.occurred_at >= start_dt,
+                SymptomEntry.occurred_at <= end_dt,
+            )
+            .order_by(SymptomEntry.occurred_at.asc())
+            .all()
+        )
+        report_data["symptoms"] = [
+            {
+                "recorded_at": row.occurred_at,
+                "symptom": row.symptom,
+                "severity": row.severity,
+                "notes": row.notes,
+            }
+            for row in rows
+        ]
+
+    if "medication_intakes" in selected:
+        rows = (
+            db.query(MedicationIntake)
+            .filter(
+                MedicationIntake.user_id == current_user.id,
+                MedicationIntake.taken_at >= start_dt,
+                MedicationIntake.taken_at <= end_dt,
+            )
+            .order_by(MedicationIntake.taken_at.asc())
+            .all()
+        )
+        report_data["medication_intakes"] = [
+            {
+                "recorded_at": row.taken_at,
+                "medication_name": row.medication_name,
+                "dosage": row.dosage,
                 "notes": row.notes,
             }
             for row in rows
