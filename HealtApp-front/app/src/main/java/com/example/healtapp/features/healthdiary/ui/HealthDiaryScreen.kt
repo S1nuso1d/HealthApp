@@ -32,7 +32,9 @@ private val diaryDateFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault())
 
 private fun formatDiaryDate(value: String): String =
-    runCatching { diaryDateFormatter.format(Instant.parse(value)) }.getOrDefault(value)
+    runCatching { diaryDateFormatter.format(Instant.parse(value)) }
+        .recoverCatching { DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").format(java.time.LocalDateTime.parse(value)) }
+        .getOrDefault(value)
 
 @Composable
 fun HealthDiaryScreen(
@@ -57,6 +59,14 @@ fun HealthDiaryScreen(
                     value = state.symptom,
                     onValueChange = viewModel::updateSymptom,
                     label = { Text("Что беспокоит?") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = state.occurredAt,
+                    onValueChange = viewModel::updateOccurredAt,
+                    label = { Text("Дата и время события") },
+                    supportingText = { Text("Формат: ДД.ММ.ГГГГ ЧЧ:ММ") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
@@ -105,7 +115,7 @@ fun HealthDiaryScreen(
         } else {
             state.symptoms.forEach { entry ->
                 FeatureGlassCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(entry.symptom, style = MaterialTheme.typography.titleMedium)
                         Text(
                             "${formatDiaryDate(entry.occurredAt)} · Выраженность: ${entry.severity?.let { "$it/10" } ?: "не указана"}",
@@ -114,9 +124,64 @@ fun HealthDiaryScreen(
                         entry.notes?.takeIf(String::isNotBlank)?.let {
                             Text(it, style = MaterialTheme.typography.bodyMedium)
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            TextButton(onClick = { entry.id?.let(viewModel::deleteSymptom) }) {
-                                Text("Удалить")
+                        if (state.editingSymptomId == entry.id) {
+                            OutlinedTextField(
+                                value = state.editSymptom,
+                                onValueChange = viewModel::updateEditSymptom,
+                                label = { Text("Название симптома") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                            OutlinedTextField(
+                                value = state.editOccurredAt,
+                                onValueChange = viewModel::updateEditOccurredAt,
+                                label = { Text("Дата и время") },
+                                supportingText = { Text("Формат: ДД.ММ.ГГГГ ЧЧ:ММ") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                            )
+                            Text(
+                                "Выраженность: ${state.editSeverity.toInt()} из 10",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Slider(
+                                value = state.editSeverity,
+                                onValueChange = viewModel::updateEditSeverity,
+                                valueRange = 1f..10f,
+                                steps = 8,
+                            )
+                            OutlinedTextField(
+                                value = state.editNotes,
+                                onValueChange = viewModel::updateEditNotes,
+                                label = { Text("Заметки") },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 2,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(onClick = viewModel::cancelEdit) {
+                                    Text("Отмена")
+                                }
+                                TextButton(
+                                    onClick = viewModel::saveSymptomEdits,
+                                    enabled = !state.isUpdating,
+                                ) {
+                                    Text(if (state.isUpdating) "Сохраняем…" else "Сохранить")
+                                }
+                            }
+                        } else {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End,
+                            ) {
+                                TextButton(onClick = { viewModel.beginEdit(entry) }) {
+                                    Text("Изменить")
+                                }
+                                TextButton(onClick = { entry.id?.let(viewModel::deleteSymptom) }) {
+                                    Text("Удалить")
+                                }
                             }
                         }
                     }
