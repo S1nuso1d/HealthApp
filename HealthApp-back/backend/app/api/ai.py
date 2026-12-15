@@ -365,7 +365,7 @@ def get_daily_brief(
 @router.get(
     "/weekly-brief",
     response_model=AIBriefResponse,
-    summary="Получить weekly brief",
+    summary="Получить разбор недели",
     description="Возвращает недельное AI-резюме."
 )
 def get_weekly_brief(

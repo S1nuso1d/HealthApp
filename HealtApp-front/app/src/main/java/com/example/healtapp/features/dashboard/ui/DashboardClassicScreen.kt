@@ -48,7 +48,6 @@ import com.example.healtapp.features.dashboard.ui.components.DashboardDayInsight
 import com.example.healtapp.features.dashboard.ui.components.DashboardGoalsCalendarBlock
 import com.example.healtapp.features.dashboard.ui.components.DashboardHabitExperimentCard
 import com.example.healtapp.features.dashboard.ui.components.TodayHeader
-import com.example.healtapp.features.daytag.TodayDayTagCard
 import com.example.healtapp.features.dashboard.ui.components.TodayMetricGrid
 import com.example.healtapp.features.dashboard.ui.components.DashboardMoodCheckInCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardQuickLinksRow
@@ -192,8 +191,6 @@ fun DashboardClassicScreen(
                         DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
                             DashboardDayInsightCard(insight = insight)
                         }
-
-                        TodayDayTagCard()
 
                         if (!isEvening) {
                             DashboardEveningContext(

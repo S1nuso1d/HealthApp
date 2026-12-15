@@ -103,7 +103,7 @@ class HealthChatService:
         )
 
         return AIBriefResponse(
-            title="Ежедневный health brief",
+            title="Разбор дня",
             summary=summary_text,
             key_points=key_points[:5],
             generated_at=ResponseFormatter.format_chat_response("x").generated_at,
@@ -135,10 +135,10 @@ class HealthChatService:
         ]
 
         return AIBriefResponse(
-            title="Еженедельный health brief",
+            title="Разбор недели",
             summary=(
-                "Это fallback weekly brief. Он показывает общий результат периода и "
-                "наиболее важное направление улучшения."
+                "Краткий разбор недели без ИИ-пояснений: общий результат периода "
+                "и самое важное направление для улучшения."
             ),
             key_points=key_points,
             generated_at=ResponseFormatter.format_chat_response("x").generated_at,
@@ -282,7 +282,7 @@ class HealthChatService:
             )
             return ResponseFormatter.format_brief_response(
                 raw_text=raw,
-                default_title="Ежедневный health brief",
+                default_title="Разбор дня",
                 source="llm",
             )
         except LLMClientError:
@@ -304,7 +304,7 @@ class HealthChatService:
             )
             return ResponseFormatter.format_brief_response(
                 raw_text=raw,
-                default_title="Еженедельный health brief",
+                default_title="Разбор недели",
                 source="llm",
             )
         except LLMClientError:

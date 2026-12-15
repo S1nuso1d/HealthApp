@@ -361,7 +361,7 @@ def generate_smart_triggers_and_reminders(
             description=insight.description,
             severity=insight.severity,
             confidence=float(insight.confidence or 0.0),
-            based_on=f"Insight type: {insight.insight_type}",
+            based_on=f"Закономерность в ваших данных: {insight.title}",
             recommended_action="Открой рекомендации и обрати внимание на этот паттерн.",
             reminder_type=insight.category,
             reminder_title=f"Обрати внимание: {insight.title}",

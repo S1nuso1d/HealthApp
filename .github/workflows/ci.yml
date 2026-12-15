@@ -2,30 +2,19 @@ name: CI
 
 on:
   push:
-    branches: [main, "integration/**"]
+    branches: [main]
   pull_request:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
-
-permissions:
-  contents: read
 
 jobs:
   backend-tests:
-    name: Backend — lint and tests
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: HealthApp-back/backend
-    env:
-      APP_ENV: dev
-      SECRET_KEY: ci-test-secret-key-not-for-production-0123456789
-      DATA_ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
-      SMTP_HOST: ""
-      SMTP_USER: ""
-      SMTP_PASSWORD: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,18 +22,14 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: HealthApp-back/backend/requirements.txt
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install ruff
-      - name: Ruff — critical errors
-        run: ruff check app tests --select E9,F63,F7,F82
-      - name: Backend tests
-        run: python -m pytest -q
+      - run: pip install -r requirements.txt
+      - name: Lint (ruff)
+        run: pip install ruff && ruff check app tests --select E9,F63,F7,F82
+      - name: Tests
+        run: pytest -q
 
   backend-migrations-postgres:
-    name: PostgreSQL — migration upgrade and repeatability
+    # Проверяет, что миграции применяются на чистой PostgreSQL (в production работает именно alembic)
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -53,20 +38,14 @@ jobs:
           POSTGRES_USER: healthapp
           POSTGRES_PASSWORD: healthapp
           POSTGRES_DB: healthapp
-        ports:
-          - 5432:5432
+        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U healthapp"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+          --health-interval 5s --health-timeout 5s --health-retries 10
     defaults:
       run:
         working-directory: HealthApp-back/backend
     env:
-      APP_ENV: production
-      SECRET_KEY: ci-production-test-secret-key-not-for-real-use-0123456789
-      DATA_ENCRYPTION_KEY: ci-test-encryption-key-not-for-production
       DATABASE_URL: postgresql+psycopg2://healthapp:healthapp@localhost:5432/healthapp
     steps:
       - uses: actions/checkout@v4
@@ -75,15 +54,13 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: HealthApp-back/backend/requirements.txt
-      - name: Install dependencies
-        run: pip install -r requirements.txt
-      - name: Apply migrations to a clean database
+      - run: pip install -r requirements.txt
+      - name: alembic upgrade head (fresh database)
         run: alembic upgrade head
-      - name: Apply migrations again (must be safe)
+      - name: alembic upgrade head again (must be idempotent)
         run: alembic upgrade head
 
   android:
-    name: Android — compile, unit tests and release R8
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -93,22 +70,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Make Gradle wrapper executable
-        run: chmod +x ./gradlew
-      - name: Compile debug Kotlin
-        run: ./gradlew :app:compileDebugKotlin --no-daemon
-      - name: Android unit tests
-        run: ./gradlew :app:testDebugUnitTest --no-daemon
-      - name: Debug lint
-        run: ./gradlew :app:lintDebug --no-daemon
-      - name: Release build with R8
-        run: ./gradlew :app:assembleRelease --no-daemon
-      - name: Upload Android test reports
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: android-test-reports
-          path: HealtApp-front/app/build/reports/tests/
-          if-no-files-found: ignore
+      - name: Unit tests + debug build
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug

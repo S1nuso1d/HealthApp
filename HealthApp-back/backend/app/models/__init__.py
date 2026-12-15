@@ -26,3 +26,6 @@ from app.models.habit_experiment import HabitExperiment
 from app.models.password_reset import PasswordResetCode
 from app.models.day_tag import DayTag
 from app.models.idempotency_key import IdempotencyKey
+from app.models.community import (
+    Community, CommunityAuditLog, CommunityComment, CommunityMember, CommunityPost, CommunityReaction, CommunityReport,
+)

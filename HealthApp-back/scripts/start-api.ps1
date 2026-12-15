@@ -1,4 +1,4 @@
-# Запуск API + Postgres для релиза/локальной проверки.
+﻿# Запуск API + Postgres для релиза/локальной проверки.
 # Требуется запущенный Docker Desktop.
 # Использование: powershell -ExecutionPolicy Bypass -File .\scripts\start-api.ps1
 
@@ -30,11 +30,12 @@ elseif (-not (Select-String -Path ".env.compose" -Pattern '^DATA_ENCRYPTION_KEY=
 }
 
 if (-not (Select-String -Path ".env.compose" -Pattern '^POSTGRES_PASSWORD=.+' -Quiet)) {
-    # Файл создан старой версией скрипта. Для существующей базы пароль нужно указать вручную.
-    # Скрипт не подставляет известные пароли и останавливается, если обнаруживает старый том.
+    # Файл создан старой версией скрипта. Если база уже существует, у неё прежний пароль по умолчанию —
+    # сохраняем его, иначе API перестанет подключаться. Рекомендуется сменить (см. .env.compose.example).
     $legacyVolume = docker volume ls --format "{{.Name}}" | Select-String 'healthapp_pg$'
     if ($legacyVolume) {
-        throw "Найдена существующая база. Укажите её текущий пароль в POSTGRES_PASSWORD в .env.compose и запустите скрипт повторно."
+        Add-Content ".env.compose" "POSTGRES_PASSWORD=healthapp"
+        Write-Host "ВНИМАНИЕ: найдена база со старым паролем по умолчанию. Смените его: инструкция в .env.compose.example" -ForegroundColor Yellow
     } else {
         Add-Content ".env.compose" ("POSTGRES_PASSWORD=" + (New-RandomKey 32))
         Write-Host "Added POSTGRES_PASSWORD to .env.compose"
