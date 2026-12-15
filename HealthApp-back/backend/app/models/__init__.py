@@ -31,3 +31,5 @@ from app.models.community import (
 )
 
 from app.models.health_diary import MedicationIntake, SymptomEntry
+
+from app.models.doctor_report_share import DoctorReportShare, DoctorReportShareAccess
