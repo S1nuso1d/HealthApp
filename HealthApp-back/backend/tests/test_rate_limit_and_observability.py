@@ -3,7 +3,7 @@
 import uuid
 
 from app.core.config import settings
-from app.core.observability import REQUEST_ID_HEADER
+from app.core.observability import REQUEST_ID_HEADER, _safe_log_path
 from app.core.rate_limit import _parse_rule, limiter
 
 
@@ -97,3 +97,15 @@ def test_healthz_reports_database(client):
     assert body["status"] == "ok"
     assert body["database"] == "ok"
     assert body["version"]
+
+
+def test_doctor_share_token_is_redacted_from_log_path():
+    token = "very-secret-share-token"
+    path = f"/export/doctor-report/shared/{token}"
+    assert _safe_log_path(path) == "/export/doctor-report/shared/[REDACTED]"
+    assert token not in _safe_log_path(path)
+
+
+def test_other_request_paths_are_not_changed_by_log_redaction():
+    path = "/export/doctor-report?start_date=2026-01-01"
+    assert _safe_log_path(path) == path
