@@ -17,6 +17,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.healtapp.core.export.HealthReportExporter
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -40,6 +47,9 @@ fun DoctorReportScreen(
 ) {
     val viewModel: DoctorReportViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exportError by remember { mutableStateOf<String?>(null) }
 
     FeatureScreenShell(
         title = "Отчёт для врача",
@@ -120,6 +130,19 @@ fun DoctorReportScreen(
                         }
                     }
                 }
+                Button(
+                    onClick = {
+                        scope.launch {
+                            runCatching { HealthReportExporter.shareDoctorReport(context, report) }
+                                .onSuccess { exportError = null }
+                                .onFailure { exportError = "Не удалось создать PDF: ${it.message ?: "ошибка экспорта"}" }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("Экспортировать PDF")
+                }
+                exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 report.disclaimer?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall)
                 }
