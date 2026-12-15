@@ -2,6 +2,7 @@ package com.example.healtapp.features.doctorreport.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -10,11 +11,15 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +31,10 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.FeatureScreenShell
@@ -91,6 +100,55 @@ fun DoctorReportScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var exportError by remember { mutableStateOf<String?>(null) }
+    var showStartDatePicker by remember { mutableStateOf(false) }
+    var showEndDatePicker by remember { mutableStateOf(false) }
+    val startDatePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = state.startDate.toUtcMillisOrNull(),
+    )
+    val endDatePickerState = rememberDatePickerState(
+        initialSelectedDateMillis = state.endDate.toUtcMillisOrNull(),
+    )
+
+    if (showStartDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showStartDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        startDatePickerState.selectedDateMillis?.let { millis ->
+                            viewModel.updateStartDate(millis.toIsoDate())
+                        }
+                        showStartDatePicker = false
+                    },
+                ) { Text("Выбрать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showStartDatePicker = false }) { Text("Отмена") }
+            },
+        ) {
+            DatePicker(state = startDatePickerState)
+        }
+    }
+    if (showEndDatePicker) {
+        DatePickerDialog(
+            onDismissRequest = { showEndDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        endDatePickerState.selectedDateMillis?.let { millis ->
+                            viewModel.updateEndDate(millis.toIsoDate())
+                        }
+                        showEndDatePicker = false
+                    },
+                ) { Text("Выбрать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEndDatePicker = false }) { Text("Отмена") }
+            },
+        ) {
+            DatePicker(state = endDatePickerState)
+        }
+    }
 
     FeatureScreenShell(
         title = "Отчёт для врача",
@@ -100,17 +158,19 @@ fun DoctorReportScreen(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
-                value = state.startDate,
-                onValueChange = viewModel::updateStartDate,
-                label = { Text("Начало периода (ГГГГ-ММ-ДД)") },
-                modifier = Modifier.fillMaxWidth(),
+                value = state.startDate.toDisplayDate(),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Начало периода") },
+                modifier = Modifier.fillMaxWidth().clickable { showStartDatePicker = true },
                 singleLine = true,
             )
             OutlinedTextField(
-                value = state.endDate,
-                onValueChange = viewModel::updateEndDate,
-                label = { Text("Конец периода (ГГГГ-ММ-ДД)") },
-                modifier = Modifier.fillMaxWidth(),
+                value = state.endDate.toDisplayDate(),
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Конец периода") },
+                modifier = Modifier.fillMaxWidth().clickable { showEndDatePicker = true },
                 singleLine = true,
             )
             Text("Показатели", style = MaterialTheme.typography.titleMedium)
@@ -259,3 +319,15 @@ fun DoctorReportScreen(
         state.shareError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
+
+
+private fun String.toUtcMillisOrNull(): Long? =
+    runCatching { LocalDate.parse(this).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull()
+
+private fun Long.toIsoDate(): String =
+    Instant.ofEpochMilli(this).atZone(ZoneOffset.UTC).toLocalDate().toString()
+
+private fun String.toDisplayDate(): String =
+    runCatching {
+        LocalDate.parse(this).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+    }.getOrDefault(this)
