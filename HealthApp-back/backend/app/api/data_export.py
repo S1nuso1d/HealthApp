@@ -12,7 +12,7 @@ import csv
 import io
 from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ from app.db.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.daily_health_summary import DailyHealthSummary
 from app.models.hydration import HydrationRecord
+from app.models.health_sample import HealthSample
 from app.models.meal import MealRecord
 from app.models.profile import UserProfile
 from app.models.sleep import SleepRecord
@@ -323,9 +324,6 @@ def export_doctor_report(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    from fastapi import HTTPException
-    from app.models.health_sample import HealthSample
-
     if start_date > end_date:
         raise HTTPException(status_code=422, detail="Дата начала позже даты окончания")
 
