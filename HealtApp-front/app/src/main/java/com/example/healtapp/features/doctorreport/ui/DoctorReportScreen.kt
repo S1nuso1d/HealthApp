@@ -1,0 +1,129 @@
+package com.example.healtapp.features.doctorreport.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.ui.components.FeatureScreenShell
+import com.example.healtapp.features.doctorreport.presentation.DoctorReportViewModel
+
+private val reportMetrics = listOf(
+    "sleep" to "Сон",
+    "hydration" to "Вода",
+    "nutrition" to "Питание",
+    "activity" to "Активность",
+    "state" to "Самочувствие",
+    "measurements" to "Измерения",
+)
+
+@Composable
+fun DoctorReportScreen(
+    onBack: () -> Unit,
+) {
+    val viewModel: DoctorReportViewModel = hiltViewModel()
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    FeatureScreenShell(
+        title = "Отчёт для врача",
+        subtitle = "Выберите период и данные для выгрузки",
+        icon = Icons.Filled.Description,
+        onBack = onBack,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OutlinedTextField(
+                value = state.startDate,
+                onValueChange = viewModel::updateStartDate,
+                label = { Text("Начало периода (ГГГГ-ММ-ДД)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            OutlinedTextField(
+                value = state.endDate,
+                onValueChange = viewModel::updateEndDate,
+                label = { Text("Конец периода (ГГГГ-ММ-ДД)") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+            )
+            Text("Показатели", style = MaterialTheme.typography.titleMedium)
+            reportMetrics.forEach { (key, title) ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(title, modifier = Modifier.weight(1f).padding(top = 12.dp))
+                    Checkbox(
+                        checked = key in state.selectedMetrics,
+                        onCheckedChange = { viewModel.toggleMetric(key, it) },
+                    )
+                }
+            }
+            Button(
+                onClick = viewModel::loadReport,
+                enabled = !state.isLoading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (state.isLoading) {
+                    CircularProgressIndicator()
+                } else {
+                    Text("Сформировать отчёт")
+                }
+            }
+            state.error?.let {
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+            state.report?.let { report ->
+                Text(
+                    "Период: ${report.meta.startDate.orEmpty()} — ${report.meta.endDate.orEmpty()} " +
+                        "(${report.meta.periodDays ?: "—"} дн.)",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                report.data.forEach { (category, records) ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = reportMetrics.firstOrNull { it.first == category }?.second ?: category,
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            if (records.isEmpty()) {
+                                Text("За выбранный период записей нет")
+                            } else {
+                                records.forEachIndexed { index, record ->
+                                    Text("Запись ${index + 1}", style = MaterialTheme.typography.labelLarge)
+                                    record.forEach { (field, value) ->
+                                        if (value != null) {
+                                            Text("$field: $value", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                report.disclaimer?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
