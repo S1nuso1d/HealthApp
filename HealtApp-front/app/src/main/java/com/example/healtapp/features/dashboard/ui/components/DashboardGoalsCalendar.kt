@@ -497,39 +497,47 @@ private fun GoalsDayDetailContent(
                 color = muted,
             )
         } else {
-            DetailMetricRow(
-                label = "Сон",
-                value = "${"%.1f".format(dto.sleep_hours)} ч",
-                progress = dto.sleep_progress,
-                color = areaSleepColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
-            DetailMetricRow(
-                label = "Вода",
-                value = "${dto.water_ml} мл",
-                progress = dto.hydration_progress,
-                color = areaWaterColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
-            DetailMetricRow(
-                label = "Шаги",
-                value = "%,d".format(dto.steps).replace(',', ' '),
-                progress = dto.activity_progress,
-                color = areaMoveColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
-            DetailMetricRow(
-                label = "Сожжено",
-                value = "${burned.toInt()} ккал",
-                progress = dto.nutrition_progress,
-                color = areaFoodColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
-            if (consumed > 0f) {
+            if (dto.has_sleep_data) {
+                DetailMetricRow(
+                    label = "Сон",
+                    value = "${"%.1f".format(dto.sleep_hours)} ч",
+                    progress = dto.sleep_progress,
+                    color = areaSleepColor(),
+                    valueColor = valueColor,
+                    mutedColor = muted,
+                )
+            }
+            if (dto.has_water_data) {
+                DetailMetricRow(
+                    label = "Вода",
+                    value = "${dto.water_ml} мл",
+                    progress = dto.hydration_progress,
+                    color = areaWaterColor(),
+                    valueColor = valueColor,
+                    mutedColor = muted,
+                )
+            }
+            if (dto.has_steps_data) {
+                DetailMetricRow(
+                    label = "Шаги",
+                    value = "%,d".format(dto.steps).replace(',', ' '),
+                    progress = dto.activity_progress,
+                    color = areaMoveColor(),
+                    valueColor = valueColor,
+                    mutedColor = muted,
+                )
+            }
+            if (dto.has_burned_data) {
+                DetailMetricRow(
+                    label = "Сожжено",
+                    value = "${burned.toInt()} ккал",
+                    progress = dto.nutrition_progress,
+                    color = areaFoodColor(),
+                    valueColor = valueColor,
+                    mutedColor = muted,
+                )
+            }
+            if (dto.has_consumed_data) {
                 Text(
                     text = "Съедено: ${consumed.toInt()} ккал",
                     style = MaterialTheme.typography.bodyMedium,

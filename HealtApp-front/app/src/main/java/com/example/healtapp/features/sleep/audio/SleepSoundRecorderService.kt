@@ -42,6 +42,7 @@ class SleepSoundRecorderService : Service() {
         startForegroundWithNotification(clipsCount = 0, recording = false)
         engine?.stop()
         engine = SleepSoundRecorderEngine(
+            context = this,
             storage = storage,
             onClipSaved = { clip -> tracker.onClipSaved(clip) },
             onTick = { count, recording ->

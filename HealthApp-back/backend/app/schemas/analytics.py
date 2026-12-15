@@ -82,7 +82,11 @@ class AnalyticsTrends(BaseModel):
         description="Изменение шагов (вторая половина минус первая)",
     )
     goals_met_days: int = Field(default=0, description="Дней с выполненными целями")
-    days_with_data: int = Field(default=0, description="Дней с записями в периоде")
+    goal_evaluable_days: int = Field(
+        default=0,
+        description="Дней, когда все четыре метрики и персональные цели доступны для оценки",
+    )
+    days_with_data: int = Field(default=0, description="Дней с реальными записями в периоде")
 
 
 class AnalyticsSummary(BaseModel):

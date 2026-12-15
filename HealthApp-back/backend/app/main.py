@@ -47,6 +47,7 @@ from app.api.health import router as health_router
 from app.api.gamification import router as gamification_router
 from app.api.social import router as social_router
 from app.api.pills import router as pills_router
+from app.api.health_diary import router as health_diary_router
 from app.api.cycle import router as cycle_router
 from app.api.communities import router as communities_router
 from app.api.day_tags import router as day_tags_router
@@ -159,6 +160,7 @@ app.include_router(health_router)
 app.include_router(gamification_router)
 app.include_router(social_router)
 app.include_router(pills_router)
+app.include_router(health_diary_router)
 app.include_router(cycle_router)
 app.include_router(meta_router)
 app.include_router(day_tags_router)

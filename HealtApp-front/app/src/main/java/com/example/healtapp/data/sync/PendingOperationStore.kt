@@ -143,8 +143,10 @@ class PendingOperationStore @Inject constructor(
     private fun readSnapshot(stored: String?): PendingOperationSnapshot {
         if (stored == null) return PendingOperationSnapshot()
         val json = SecureText.decryptStrict(stored)
-        val snapshot = gson.fromJson(json, PendingOperationSnapshot::class.java)
-            ?: throw IllegalStateException("Очередь офлайн-операций пуста или повреждена")
+        val snapshot: PendingOperationSnapshot = gson.fromJson(
+            json,
+            PendingOperationSnapshot::class.java,
+        ) ?: throw IllegalStateException("Очередь офлайн-операций пуста или повреждена")
         require(snapshot.version == 1) { "Неподдерживаемая версия очереди: ${snapshot.version}" }
         return snapshot
     }

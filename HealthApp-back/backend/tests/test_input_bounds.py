@@ -25,7 +25,7 @@ def test_absurd_meal_values_are_rejected():
 
 
 def test_large_but_real_values_are_accepted():
-    assert MealCreate(meal_type="lunch", name="x", calories=6500, protein_g=300).calories == 6500
+    assert MealCreate(meal_type="lunch", name="x", meal_time=datetime(2026, 5, 14, 10, 0), calories=6500, protein_g=300).calories == 6500
     assert _activity(duration_minutes=600, avg_heart_rate=190).avg_heart_rate == 190
 
 

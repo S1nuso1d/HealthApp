@@ -9,7 +9,6 @@ from app.api.deps import get_current_user
 from app.db.database import get_db
 from app.models.action_plan import ActionPlan
 from app.models.activity import ActivityRecord
-from app.models.daily_health_summary import DailyHealthSummary
 from app.models.hydration import HydrationRecord
 from app.models.meal import MealRecord
 from app.models.sleep import SleepRecord
@@ -33,7 +32,7 @@ from app.schemas.dashboard import (
     SmartReminderItem,
     SmartTriggerItem,
 )
-from app.services.health_score_service import compute_period_average_scores, compute_today_scores
+from app.services.health_score_service import compute_today_scores
 from app.services.smart_trigger_service import generate_smart_triggers_and_reminders
 
 
@@ -74,17 +73,6 @@ def build_analytics_context(
     end_date = date.today()
     start_date = end_date - timedelta(days=days - 1)
 
-    summaries = (
-        db.query(DailyHealthSummary)
-        .filter(
-            DailyHealthSummary.user_id == user_id,
-            DailyHealthSummary.summary_date >= start_date,
-            DailyHealthSummary.summary_date <= end_date,
-        )
-        .order_by(DailyHealthSummary.summary_date.asc())
-        .all()
-    )
-
     insights = (
         db.query(Insight)
         .filter(Insight.user_id == user_id)
@@ -93,16 +81,12 @@ def build_analytics_context(
     )
 
     today_scores = compute_today_scores(db=db, user_id=user_id)
-    period_scores = compute_period_average_scores(
-        db=db, user_id=user_id, start_date=start_date, end_date=end_date
-    )
     sleep_score = today_scores["sleep_score"]
     hydration_score = today_scores["hydration_score"]
     activity_score = today_scores["activity_score"]
     nutrition_score = today_scores["nutrition_score"]
     state_score = today_scores["state_score"]
     health_score = today_scores["health_score"]
-    _ = period_scores  # период остаётся для meta/insights
 
     recommendations = build_merged_recommendation_items(db=db, user_id=user_id, days=days)
     trends = compute_user_trends(db=db, user_id=user_id, days=days)
@@ -112,9 +96,9 @@ def build_analytics_context(
             generated_at=datetime.now(timezone.utc),
             start_date=start_date,
             end_date=end_date,
-            data_points=len(summaries),
-            has_enough_data=len(summaries) >= 3,
-            message=None if len(summaries) >= 3 else "Пока данных мало для уверенного анализа.",
+            data_points=trends.days_with_data,
+            has_enough_data=trends.days_with_data >= 3,
+            message=None if trends.days_with_data >= 3 else "Пока данных мало для уверенного анализа.",
         ),
         summary=AnalyticsSummary(
             period_days=days,
@@ -368,7 +352,11 @@ def get_goals_calendar(
     target_sleep = profile.target_sleep_hours if profile and profile.target_sleep_hours else 8.0
     target_water = int(profile.target_water_ml if profile and profile.target_water_ml else 2500)
     target_steps = int(profile.target_steps if profile and profile.target_steps else 10000)
-    target_burned = max(400, int(target_steps * 0.05))
+    target_calories = int(
+        profile.target_daily_calories
+        if profile and profile.target_daily_calories
+        else 2200
+    )
 
     raw_by_day = _aggregate_calendar_metrics(db, current_user.id, start_date, end_date)
 
@@ -390,18 +378,21 @@ def get_goals_calendar(
         has_water = water > 0
         has_steps = steps > 0
         has_burned = calories_burned > 0
-        has_consumed = cals_consumed > 0
+        has_consumed = cals_consumed > 0 or bool(day_meals)
         has_any = has_sleep or has_water or has_steps or has_burned or has_consumed
 
         sleep_prog = _progress(sleep_h, target_sleep) if has_sleep else 0.0
         water_prog = _progress(water, target_water) if has_water else 0.0
         steps_prog = _progress(steps, target_steps) if has_steps else 0.0
-        burned_prog = _progress(calories_burned, target_burned) if has_burned else 0.0
+        # Питание оценивается по потреблённым калориям относительно
+        # персональной цели, а не по расходу энергии во время активности.
+        nutrition_prog = _progress(cals_consumed, target_calories) if has_consumed else 0.0
 
         sleep_ok = sleep_h >= target_sleep * 0.9
         water_ok = water >= target_water
         steps_ok = steps >= target_steps
-        nutrition_ok = calories_burned >= target_burned * 0.7 if target_burned > 0 else False
+        nutrition_ratio = cals_consumed / target_calories if target_calories > 0 else 0.0
+        nutrition_ok = has_consumed and 0.85 <= nutrition_ratio <= 1.15
         all_ok = has_any and sleep_ok and water_ok and steps_ok and nutrition_ok
 
         items.append(
@@ -413,10 +404,15 @@ def get_goals_calendar(
                 nutrition_met=nutrition_ok,
                 all_goals_met=all_ok,
                 has_any_data=has_any,
+                has_sleep_data=has_sleep,
+                has_water_data=has_water,
+                has_steps_data=has_steps,
+                has_burned_data=has_burned,
+                has_consumed_data=has_consumed,
                 sleep_progress=round(sleep_prog, 3),
                 hydration_progress=round(water_prog, 3),
                 activity_progress=round(steps_prog, 3),
-                nutrition_progress=round(burned_prog, 3),
+                nutrition_progress=round(nutrition_prog, 3),
                 sleep_hours=round(sleep_h, 2),
                 water_ml=water,
                 steps=steps,

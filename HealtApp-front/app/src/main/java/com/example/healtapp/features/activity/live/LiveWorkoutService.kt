@@ -86,8 +86,17 @@ class LiveWorkoutService : Service(), SensorEventListener {
     }
 
     private fun seedLastLocation() {
-        if (!hasLocationPermission()) return
-        runCatching {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) return
+
+        try {
             fused.lastLocation.addOnSuccessListener { location ->
                 if (location == null) return@addOnSuccessListener
                 session.addLocation(
@@ -101,15 +110,26 @@ class LiveWorkoutService : Service(), SensorEventListener {
                     allowWeakFix = true,
                 )
             }
+        } catch (_: SecurityException) {
+            session.setStatus("Доступ к геолокации был отозван")
         }
     }
 
     private fun startLocationUpdates() {
-        if (!hasLocationPermission()) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) {
             session.setStatus("Нет доступа к геолокации")
             stopSelf()
             return
         }
+
         val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
             .setMinUpdateIntervalMillis(700L)
             .setMinUpdateDistanceMeters(1.5f)
@@ -130,10 +150,16 @@ class LiveWorkoutService : Service(), SensorEventListener {
             }
         }
         locationCallback = callback
-        runCatching {
+        try {
             fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
-        }.onFailure {
-            session.setStatus("Не удалось включить GPS: ${it.message}")
+        } catch (_: SecurityException) {
+            locationCallback = null
+            session.setStatus("Доступ к геолокации был отозван")
+            stopSelf()
+        } catch (exception: RuntimeException) {
+            locationCallback = null
+            session.setStatus("Не удалось включить GPS: ${exception.message}")
+            stopSelf()
         }
     }
 
@@ -172,12 +198,6 @@ class LiveWorkoutService : Service(), SensorEventListener {
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
-
-    private fun hasLocationPermission(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
 
     private fun startForegroundNotification(title: String) {
         ensureChannel()

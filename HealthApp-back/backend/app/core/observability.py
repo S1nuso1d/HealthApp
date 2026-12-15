@@ -11,6 +11,7 @@ import uuid
 from contextvars import ContextVar
 
 from fastapi import FastAPI, Request, status
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -80,6 +81,14 @@ def configure_logging() -> None:
     logging.getLogger("uvicorn.error").handlers = [handler]
 
 
+def _safe_log_path(path: str) -> str:
+    """Redact bearer-like doctor report share tokens from application logs."""
+    parts = path.split("/")
+    if len(parts) >= 5 and parts[1:4] == ["export", "doctor-report", "shared"]:
+        parts[4] = "[REDACTED]"
+    return "/".join(parts)
+
+
 def install_middleware(app: FastAPI) -> None:
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -95,7 +104,7 @@ def install_middleware(app: FastAPI) -> None:
                 "unhandled error",
                 extra={
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": _safe_log_path(request.url.path),
                     "duration_ms": duration_ms,
                 },
             )
@@ -106,11 +115,11 @@ def install_middleware(app: FastAPI) -> None:
             logger.info(
                 "%s %s -> %s",
                 request.method,
-                request.url.path,
+                _safe_log_path(request.url.path),
                 response.status_code,
                 extra={
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": _safe_log_path(request.url.path),
                     "status_code": response.status_code,
                     "duration_ms": duration_ms,
                 },
@@ -126,7 +135,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     def envelope(status_code: int, detail, request_id: str) -> JSONResponse:
         return JSONResponse(
             status_code=status_code,
-            content={"detail": detail, "request_id": request_id},
+            content=jsonable_encoder({"detail": detail, "request_id": request_id}),
             headers={REQUEST_ID_HEADER: request_id},
         )
 
@@ -148,7 +157,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
         request_id = current_request_id()
-        logger.exception("unhandled exception on %s %s", request.method, request.url.path)
+        logger.exception("unhandled exception on %s %s", request.method, _safe_log_path(request.url.path))
         # Текст исключения наружу не отдаём — в нём бывают пути и параметры запросов
         return envelope(
             status.HTTP_500_INTERNAL_SERVER_ERROR,

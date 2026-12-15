@@ -45,14 +45,17 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -80,6 +83,7 @@ import com.example.healtapp.core.ui.components.FeatureGuideScreen
 import com.example.healtapp.core.ui.components.RoundedSectionTabs
 import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.theme.ThemeMode
+import com.example.healtapp.data.preferences.DemoModePreferences
 import com.example.healtapp.di.ApiServerConfigEntryPoint
 import com.example.healtapp.di.ImageLoaderEntryPoint
 import com.example.healtapp.features.auth.ui.components.ChangePasswordForm
@@ -118,11 +122,15 @@ fun ProfileScreen(
     onOpenPills: () -> Unit = {},
     onOpenCycle: () -> Unit = {},
     onOpenDataImport: () -> Unit = {},
+    onOpenDemoFeatures: () -> Unit = {},
     onLogout: () -> Unit = {},
 ) {
     val viewModel: ProfileEditViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val demoModePreferences = remember(context) { DemoModePreferences(context) }
+    val demoModeEnabled by demoModePreferences.enabled.collectAsStateWithLifecycle(initialValue = false)
+    val coroutineScope = rememberCoroutineScope()
 
     val imageLoader = remember(context) {
         EntryPointAccessors.fromApplication(
@@ -339,6 +347,11 @@ fun ProfileScreen(
                 )
                 else -> ProfileMoreTab(
                     uiState = uiState,
+                    isDemoModeEnabled = demoModeEnabled,
+                    onOpenDemoFeatures = onOpenDemoFeatures,
+                    onDemoModeChange = { enabled ->
+                        coroutineScope.launch { demoModePreferences.setEnabled(enabled) }
+                    },
                     onOpenDataPrivacy = onOpenDataPrivacy,
                     onOpenDataImport = onOpenDataImport,
                     onExportReport = { if (!uiState.isExportingReport) viewModel.exportHealthReport() },
@@ -601,6 +614,9 @@ private fun ProfileCircleTab(
 @Composable
 private fun ProfileMoreTab(
     uiState: ProfileEditUiState,
+    isDemoModeEnabled: Boolean,
+    onOpenDemoFeatures: () -> Unit,
+    onDemoModeChange: (Boolean) -> Unit,
     onOpenDataPrivacy: () -> Unit,
     onOpenDataImport: () -> Unit,
     onExportReport: () -> Unit,
@@ -612,6 +628,43 @@ private fun ProfileMoreTab(
 ) {
     AppCard {
         Column {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Демо-режим",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (isDemoModeEnabled) {
+                            "Новые возможности HealthApp включены"
+                        } else {
+                            "Открывать новые функции до их общего запуска"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = isDemoModeEnabled,
+                    onCheckedChange = onDemoModeChange,
+                )
+            }
+            ProfileCardDivider()
+            if (isDemoModeEnabled) {
+                ProfileNavLink(
+                    icon = Icons.Filled.Tune,
+                    title = "Новые возможности",
+                    subtitle = "Экспериментальные направления HealthApp",
+                    onClick = onOpenDemoFeatures,
+                    showDivider = false,
+                )
+                ProfileCardDivider()
+            }
             ProfileNavLink(
                 icon = Icons.Filled.Description,
                 title = "Конфиденциальность",

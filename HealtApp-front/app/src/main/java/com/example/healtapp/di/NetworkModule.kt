@@ -11,6 +11,7 @@ import com.example.healtapp.data.network.api.AuthApi
 import com.example.healtapp.data.network.api.DashboardApi
 import com.example.healtapp.data.network.api.ExportApi
 import com.example.healtapp.data.network.api.HealthApi
+import com.example.healtapp.data.network.api.HealthDiaryApi
 import com.example.healtapp.data.network.api.HydrationApi
 import com.example.healtapp.data.network.api.ImportApi
 import com.example.healtapp.data.network.api.IntegrationsApi
@@ -225,6 +226,11 @@ object NetworkModule {
     @Singleton
     fun provideHealthApi(retrofit: Retrofit): HealthApi =
         retrofit.create(HealthApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideHealthDiaryApi(retrofit: Retrofit): HealthDiaryApi =
+        retrofit.create(HealthDiaryApi::class.java)
 
     @Provides
     @Singleton

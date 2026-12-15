@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.core.feature.DemoFeatureGate
 import com.example.healtapp.core.ui.animation.AppNavTransitions
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 import kotlinx.coroutines.flow.collectLatest
@@ -51,6 +52,8 @@ import com.example.healtapp.features.auth.ui.ForgotPasswordScreen
 import com.example.healtapp.features.auth.ui.LoginScreen
 import com.example.healtapp.features.auth.ui.RegisterScreen
 import com.example.healtapp.features.dashboard.ui.DashboardScreen
+import com.example.healtapp.data.preferences.DemoModePreferences
+import com.example.healtapp.features.demo.ui.DemoFeaturesScreen
 import com.example.healtapp.features.health.ui.HealthVitalsScreen
 import com.example.healtapp.features.hydration.ui.HydrationScreen
 import com.example.healtapp.features.onboarding.ui.OnboardingScreen
@@ -58,6 +61,8 @@ import com.example.healtapp.features.profile.ui.ProfileScreen
 import com.example.healtapp.features.recommendations.ui.RecommendationsScreen
 import com.example.healtapp.features.settings.ui.DataImportScreen
 import com.example.healtapp.features.settings.ui.DataPrivacyScreen
+import com.example.healtapp.features.doctorreport.ui.DoctorReportScreen
+import com.example.healtapp.features.healthdiary.ui.HealthDiaryScreen
 import com.example.healtapp.features.settings.ui.IntegrationsScreen
 import com.example.healtapp.features.settings.ui.ServerConnectionScreen
 import com.example.healtapp.features.miband.ui.MiBandConnectionScreen
@@ -92,7 +97,12 @@ fun AppNavGraph() {
     val isSyncFlushing by syncViewModel.isFlushing.collectAsStateWithLifecycle()
     val needsTunnel by syncViewModel.needsTunnel.collectAsStateWithLifecycle()
 
-    val activity = LocalContext.current as ComponentActivity
+    val context = LocalContext.current
+    val activity = context as ComponentActivity
+    val demoModePreferences = remember(context.applicationContext) {
+        DemoModePreferences(context.applicationContext)
+    }
+    val demoModeEnabled by demoModePreferences.enabled.collectAsStateWithLifecycle(initialValue = false)
     LaunchedEffect(activity.intent) {
         val route = activity.intent.getStringExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE) ?: return@LaunchedEffect
         activity.intent.removeExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE)
@@ -293,8 +303,27 @@ fun AppNavGraph() {
                     onOpenInfluenceFactors = { navController.navigateFeature(NavRoutes.InfluenceFactors.route) },
                 )
             }
+            composable(NavRoutes.DemoFeatures.route) {
+                if (DemoFeatureGate.availableFeatures(demoModeEnabled).isNotEmpty()) {
+                    DemoFeaturesScreen(
+                        onBack = { navController.popBackStack() },
+                    )
+                } else {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(NavRoutes.Profile.route) {
+                            popUpTo(NavRoutes.DemoFeatures.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            }
             composable(NavRoutes.Profile.route) {
                 ProfileScreen(
+                    onOpenDemoFeatures = {
+                        if (DemoFeatureGate.availableFeatures(demoModeEnabled).isNotEmpty()) {
+                            navController.navigateFeature(NavRoutes.DemoFeatures.route)
+                        }
+                    },
                     onOpenDataPrivacy = { navController.navigateFeature(NavRoutes.DataPrivacy.route) },
                     onOpenIntegrations = { navController.navigateFeature(NavRoutes.Integrations.route) },
                     onOpenMiBandBle = { navController.navigateFeature(NavRoutes.MiBandBle.route) },
@@ -323,7 +352,16 @@ fun AppNavGraph() {
                         }
                     },
                     onOpenDataImport = { navController.navigateFeature(NavRoutes.DataImport.route) },
+                    onOpenDoctorReport = { navController.navigateFeature(NavRoutes.DoctorReport.route) },
+                    onOpenHealthDiary = { navController.navigateFeature(NavRoutes.HealthDiary.route) },
                 )
+            }
+            composable(NavRoutes.DoctorReport.route) {
+                DoctorReportScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(NavRoutes.HealthDiary.route) {
+                HealthDiaryScreen(onBack = { navController.popBackStack() })
             }
             composable(NavRoutes.DataImport.route) {
                 DataImportScreen(onBack = { navController.popBackStack() })

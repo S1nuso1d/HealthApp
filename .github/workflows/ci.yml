@@ -12,6 +12,8 @@ concurrency:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
     defaults:
       run:
         working-directory: HealthApp-back/backend
@@ -31,6 +33,9 @@ jobs:
   backend-migrations-postgres:
     # Проверяет, что миграции применяются на чистой PostgreSQL (в production работает именно alembic)
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
+      DATABASE_URL: postgresql+psycopg2://healthapp:healthapp@localhost:5432/healthapp
     services:
       postgres:
         image: postgres:16
@@ -45,8 +50,6 @@ jobs:
     defaults:
       run:
         working-directory: HealthApp-back/backend
-    env:
-      DATABASE_URL: postgresql+psycopg2://healthapp:healthapp@localhost:5432/healthapp
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -73,4 +76,14 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests + debug build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
+        run: bash ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
+      - name: Upload Android lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: |
+            HealtApp-front/app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            HealtApp-front/app/build/reports/lint-results-debug.html
+          if-no-files-found: ignore
+          retention-days: 7

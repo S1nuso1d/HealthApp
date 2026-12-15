@@ -273,7 +273,7 @@ private fun BoxScope.ClubInviteFab(clubName: String) {
                 type = "text/plain"
                 putExtra(
                     android.content.Intent.EXTRA_TEXT,
-                    "Присоединяйся к клубу «$clubName» в HealthSync!",
+                    "Присоединяйся к клубу «$clubName» в HealthApp!",
                 )
             }
             context.startActivity(android.content.Intent.createChooser(intent, "Пригласить"))

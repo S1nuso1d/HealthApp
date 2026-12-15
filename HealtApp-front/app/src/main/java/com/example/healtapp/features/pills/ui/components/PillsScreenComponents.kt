@@ -274,6 +274,7 @@ private fun PillsFilterChip(
 fun PillReminderBubble(
     pill: PillDto,
     todayStatus: PillDoseStatus? = null,
+    isSaving: Boolean = false,
     onTaken: () -> Unit = {},
     onSkipped: () -> Unit = {},
     onEdit: () -> Unit,
@@ -340,13 +341,13 @@ fun PillReminderBubble(
                 ) {
                     TextButton(
                         onClick = onTaken,
-                        enabled = todayStatus != PillDoseStatus.Taken,
+                        enabled = todayStatus != PillDoseStatus.Taken && !isSaving,
                     ) {
-                        Text(if (todayStatus == PillDoseStatus.Taken) "Принято" else "Принял")
+                        Text(if (isSaving) "Сохраняем…" else if (todayStatus == PillDoseStatus.Taken) "Принято" else "Принял")
                     }
                     TextButton(
                         onClick = onSkipped,
-                        enabled = todayStatus != PillDoseStatus.Skipped,
+                        enabled = todayStatus != PillDoseStatus.Skipped && todayStatus != PillDoseStatus.Taken && !isSaving,
                     ) {
                         Text(if (todayStatus == PillDoseStatus.Skipped) "Пропущено" else "Пропустил")
                     }

@@ -3,20 +3,28 @@
 `Base.metadata.create_all()` не добавляет новые колонки к старым таблицам — только при первом создании.
 """
 
+from contextlib import nullcontext
+
 from sqlalchemy import inspect, text
 
 from app.db.database import engine, Base
 
 
-def apply_lightweight_schema_patches() -> None:
-    insp = inspect(engine)
+def _connection_scope(bind):
+    """Use Alembic's active transaction, or open one for normal app startup."""
+    return nullcontext(bind) if bind is not None else engine.begin()
+
+
+def apply_lightweight_schema_patches(bind=None) -> None:
+    connection = bind if bind is not None else engine
+    insp = inspect(connection)
     tables = set(insp.get_table_names())
 
     if "user_profiles" in tables:
         columns = {c["name"] for c in insp.get_columns("user_profiles")}
         if "has_avatar" not in columns:
-            dialect = engine.dialect.name
-            with engine.begin() as conn:
+            dialect = connection.dialect.name
+            with _connection_scope(bind) as conn:
                 if dialect == "postgresql":
                     conn.execute(
                         text(
@@ -34,8 +42,8 @@ def apply_lightweight_schema_patches() -> None:
 
     if "activity_records" in tables:
         act_cols = {c["name"] for c in insp.get_columns("activity_records")}
-        dialect = engine.dialect.name
-        with engine.begin() as conn:
+        dialect = connection.dialect.name
+        with _connection_scope(bind) as conn:
             if "avg_power_w" not in act_cols:
                 if dialect == "postgresql":
                     conn.execute(text("ALTER TABLE activity_records ADD COLUMN avg_power_w DOUBLE PRECISION"))
@@ -49,8 +57,8 @@ def apply_lightweight_schema_patches() -> None:
 
     if "user_profiles" in tables:
         prof_cols = {c["name"] for c in insp.get_columns("user_profiles")}
-        dialect = engine.dialect.name
-        with engine.begin() as conn:
+        dialect = connection.dialect.name
+        with _connection_scope(bind) as conn:
             if "target_daily_calories" not in prof_cols:
                 if dialect == "postgresql":
                     conn.execute(text("ALTER TABLE user_profiles ADD COLUMN target_daily_calories INTEGER"))
@@ -112,8 +120,8 @@ def apply_lightweight_schema_patches() -> None:
 
     if "user_achievements" in tables:
         ach_cols = {c["name"] for c in insp.get_columns("user_achievements")}
-        dialect = engine.dialect.name
-        with engine.begin() as conn:
+        dialect = connection.dialect.name
+        with _connection_scope(bind) as conn:
             if "achievement_kind" not in ach_cols:
                 conn.execute(
                     text(
@@ -142,30 +150,30 @@ def apply_lightweight_schema_patches() -> None:
                 conn.execute(text("ALTER TABLE user_achievements ADD COLUMN record_label VARCHAR(128)"))
 
     if "challenges" not in tables:
-        Base.metadata.create_all(bind=engine, tables=[Base.metadata.tables["challenges"], Base.metadata.tables["challenge_participants"]])
+        Base.metadata.create_all(bind=connection, tables=[Base.metadata.tables["challenges"], Base.metadata.tables["challenge_participants"]])
 
     if "feed_story_views" not in tables:
-        Base.metadata.create_all(bind=engine, tables=[Base.metadata.tables["feed_story_views"]])
+        Base.metadata.create_all(bind=connection, tables=[Base.metadata.tables["feed_story_views"]])
 
     if "revoked_refresh_tokens" not in tables:
         Base.metadata.create_all(
-            bind=engine, tables=[Base.metadata.tables["revoked_refresh_tokens"]]
+            bind=connection, tables=[Base.metadata.tables["revoked_refresh_tokens"]]
         )
 
     if "habit_experiments" not in tables and "habit_experiments" in Base.metadata.tables:
         Base.metadata.create_all(
-            bind=engine, tables=[Base.metadata.tables["habit_experiments"]]
+            bind=connection, tables=[Base.metadata.tables["habit_experiments"]]
         )
 
     if "users" in tables:
         user_cols = {c["name"] for c in insp.get_columns("users")}
         if "tokens_valid_from" not in user_cols:
-            with engine.begin() as conn:
+            with _connection_scope(bind) as conn:
                 conn.execute(
                     text("ALTER TABLE users ADD COLUMN tokens_valid_from TIMESTAMP")
                 )
 
-    _create_missing_indexes(insp, tables)
+    _create_missing_indexes(insp, tables, bind)
 
 
 # Составные индексы «пользователь + дата»: почти каждый запрос дашборда и аналитики
@@ -192,7 +200,7 @@ _COMPOSITE_INDEXES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 )
 
 
-def _create_missing_indexes(insp, tables: set[str]) -> None:
+def _create_missing_indexes(insp, tables: set[str], bind=None) -> None:
     """`create_all` не добавляет индексы к уже существующим таблицам — делаем вручную."""
     for table, index_name, columns in _COMPOSITE_INDEXES:
         if table not in tables:
@@ -201,7 +209,7 @@ def _create_missing_indexes(insp, tables: set[str]) -> None:
         if index_name in existing:
             continue
         column_list = ", ".join(columns)
-        with engine.begin() as conn:
+        with _connection_scope(bind) as conn:
             conn.execute(
                 text(
                     f"CREATE INDEX IF NOT EXISTS {index_name} "

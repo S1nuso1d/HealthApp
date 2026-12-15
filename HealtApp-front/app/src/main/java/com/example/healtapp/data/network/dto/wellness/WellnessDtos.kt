@@ -132,6 +132,7 @@ data class AnalyticsTrendsDto(
     @SerializedName("water_delta_vs_prev") val waterDeltaVsPrev: Float? = null,
     @SerializedName("steps_delta_vs_prev") val stepsDeltaVsPrev: Float? = null,
     @SerializedName("goals_met_days") val goalsMetDays: Int = 0,
+    @SerializedName("goal_evaluable_days") val goalEvaluableDays: Int = 0,
     @SerializedName("days_with_data") val daysWithData: Int = 0,
 )
 

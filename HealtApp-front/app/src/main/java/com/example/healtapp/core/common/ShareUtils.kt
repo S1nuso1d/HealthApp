@@ -11,6 +11,18 @@ import java.io.FileOutputStream
 
 object ShareUtils {
 
+    fun shareText(context: Context, text: String, title: String = "Поделиться ссылкой") {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(
+            Intent.createChooser(intent, title).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+    }
+
     fun shareBitmap(
         context: Context,
         bitmap: Bitmap,

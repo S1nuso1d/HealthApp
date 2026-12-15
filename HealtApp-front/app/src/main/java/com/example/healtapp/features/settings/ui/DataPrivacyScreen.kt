@@ -42,6 +42,8 @@ fun DataPrivacyScreen(
     onBack: () -> Unit,
     onAccountDeleted: () -> Unit = {},
     onOpenDataImport: () -> Unit = {},
+    onOpenDoctorReport: () -> Unit = {},
+    onOpenHealthDiary: () -> Unit = {},
 ) {
     val viewModel: DataPrivacyViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +97,42 @@ fun DataPrivacyScreen(
                 AppButton(
                     text = "Условия использования",
                     onClick = { LegalLinks.openTermsOfService(context) },
+                    isSecondary = true,
+                )
+            }
+        }
+
+        FeatureSectionTitle(
+            title = "Медицинский дневник",
+            subtitle = "Симптомы и подтверждённый приём лекарств",
+        )
+        FeatureGlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsInfoText(
+                    text = "Фиксируйте симптомы и просматривайте историю фактического приёма. " +
+                        "Нажатие «Принял» в напоминании о лекарстве сохраняет подтверждение на сервере.",
+                )
+                AppButton(
+                    text = "Открыть медицинский дневник",
+                    onClick = onOpenHealthDiary,
+                    isSecondary = true,
+                )
+            }
+        }
+
+        FeatureSectionTitle(
+            title = "Медицинский отчёт",
+            subtitle = "Подготовьте фактические записи HealthApp для врача",
+        )
+        FeatureGlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsInfoText(
+                    text = "Выберите период и категории данных. В отчёт попадут только сохранённые записи; " +
+                        "отсутствующие показатели не будут заменены нулями. Отчёт не является медицинским заключением.",
+                )
+                AppButton(
+                    text = "Создать отчёт для врача",
+                    onClick = onOpenDoctorReport,
                     isSecondary = true,
                 )
             }

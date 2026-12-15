@@ -40,7 +40,7 @@ def test_stranger_cannot_overwrite_existing_values_but_can_fill_gaps(client, two
     code = _valid_ean13("460" + uuid.uuid4().int.__str__()[:9])
     created = client.post(
         "/meal/foods/catalog",
-        json={"barcode": code, "name": "Мой кефир", "calories_100g": 40.0},
+        data={"barcode": code, "name": "Мой кефир", "calories_100g": 40.0},
         headers=owner,
     )
     assert created.status_code == 200, created.text
@@ -63,7 +63,7 @@ def test_stranger_cannot_overwrite_existing_values_but_can_fill_gaps(client, two
 def test_stranger_cannot_replace_an_existing_photo(client, two_users):
     owner, stranger = two_users
     code = _valid_ean13("460" + uuid.uuid4().int.__str__()[:9])
-    item_id = client.post("/meal/foods/catalog", json={"barcode": code, "name": "Хлеб"}, headers=owner).json()["id"]
+    item_id = client.post("/meal/foods/catalog", data={"barcode": code, "name": "Хлеб"}, headers=owner).json()["id"]
     files = {"file": ("a.png", _png(), "image/png")}
     assert client.post(f"/meal/foods/catalog/{item_id}/image", files=files, headers=owner).status_code == 200
     again = {"file": ("b.png", _png(), "image/png")}

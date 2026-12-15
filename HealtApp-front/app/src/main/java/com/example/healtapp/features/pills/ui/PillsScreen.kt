@@ -148,6 +148,7 @@ fun PillsScreen(
                             PillReminderBubble(
                                 pill = pill,
                                 todayStatus = pillId?.let { uiState.todayStatusByPillId[it] },
+                                isSaving = pillId?.let { it in uiState.pendingDoseIds } == true,
                                 onTaken = {
                                     pillId?.let { viewModel.logDose(it, PillDoseStatus.Taken) }
                                 },

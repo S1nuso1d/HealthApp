@@ -59,6 +59,37 @@ object SecureText {
         }
     }
 
+    /**
+     * Строгое шифрование для хранилищ, где запись в открытом виде недопустима.
+     * В отличие от encrypt(), ошибка Keystore не приводит к сохранению plaintext.
+     */
+    fun encryptStrict(plain: String): String {
+        if (plain.isEmpty()) return plain
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return PREFIX + Base64.encodeToString(cipher.iv + body, Base64.NO_WRAP)
+    }
+
+    /**
+     * Строгое чтение: старые plaintext-значения поддерживаются для миграции,
+     * но повреждённый ciphertext или недоступный ключ приводят к ошибке.
+     */
+    fun decryptStrict(stored: String): String {
+        if (!stored.startsWith(PREFIX)) return stored
+        try {
+            val raw = Base64.decode(stored.removePrefix(PREFIX), Base64.NO_WRAP)
+            require(raw.size > IV_BYTES) { "Зашифрованная запись повреждена" }
+            val iv = raw.copyOfRange(0, IV_BYTES)
+            val body = raw.copyOfRange(IV_BYTES, raw.size)
+            val cipher = Cipher.getInstance(TRANSFORMATION).apply {
+                init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
+            }
+            return String(cipher.doFinal(body), Charsets.UTF_8)
+        } catch (error: Exception) {
+            throw IllegalStateException("Не удалось безопасно расшифровать локальные данные", error)
+        }
+    }
+
     /** Расшифровывает строку. Старые (нешифрованные) значения возвращает без изменений. */
     fun decrypt(stored: String): String {
         if (!stored.startsWith(PREFIX)) return stored
