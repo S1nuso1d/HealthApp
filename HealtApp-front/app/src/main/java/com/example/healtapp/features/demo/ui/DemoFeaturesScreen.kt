@@ -73,4 +73,3 @@ private val DemoFeature.title: String
         DemoFeature.HEALTH_COMMUNITIES_V2 -> "Сообщества HealthApp"
         DemoFeature.CHALLENGES -> "Соревнования и челленджи"
     }
-}
