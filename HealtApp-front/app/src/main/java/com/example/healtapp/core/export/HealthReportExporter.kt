@@ -7,6 +7,7 @@ import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import com.example.healtapp.BuildConfig
 import com.example.healtapp.core.common.LocaleRu
+import com.example.healtapp.data.network.dto.export.DoctorReportDto
 import com.example.healtapp.data.network.dto.export.ExportReportDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,6 +66,66 @@ object HealthReportExporter {
             }
             appendLine()
             appendLine("Сформировано в HealthApp")
+        }
+    }
+
+    fun buildDoctorReportText(report: DoctorReportDto): String {
+        val categoryNames = mapOf(
+            "sleep" to "Сон",
+            "hydration" to "Вода",
+            "nutrition" to "Питание",
+            "activity" to "Активность",
+            "state" to "Самочувствие",
+            "measurements" to "Измерения",
+        )
+        return buildString {
+            appendLine("HealthApp — медицинский отчёт")
+            appendLine("Период: ${report.meta.startDate.orEmpty()} — ${report.meta.endDate.orEmpty()}")
+            report.meta.periodDays?.let { appendLine("Продолжительность: $it дн.") }
+            appendLine()
+            report.data.forEach { (category, records) ->
+                appendLine(categoryNames[category] ?: category)
+                if (records.isEmpty()) {
+                    appendLine("Записей за выбранный период нет")
+                } else {
+                    records.forEachIndexed { index, record ->
+                        appendLine("Запись ${index + 1}")
+                        record.forEach { (field, value) ->
+                            if (value != null) appendLine("• $field: $value")
+                        }
+                    }
+                }
+                appendLine()
+            }
+            report.disclaimer?.let {
+                appendLine(it)
+                appendLine()
+            }
+            appendLine("Сформировано в HealthApp")
+        }
+    }
+
+    suspend fun shareDoctorReport(
+        context: Context,
+        report: DoctorReportDto,
+    ) = withContext(Dispatchers.IO) {
+        val dir = File(context.cacheDir, "reports").apply { mkdirs() }
+        val pdfFile = File(dir, "doctor_report_${System.currentTimeMillis()}.pdf")
+        writePdf(pdfFile, buildDoctorReportText(report))
+        val uri = fileUri(context, pdfFile)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "HealthApp — отчёт для врача")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        withContext(Dispatchers.Main) {
+            context.startActivity(
+                Intent.createChooser(intent, "Поделиться медицинским отчётом").apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
         }
     }
 
