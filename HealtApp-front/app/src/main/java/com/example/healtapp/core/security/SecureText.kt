@@ -10,16 +10,11 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Шифрование строк, которые приложение хранит на устройстве (токены входа, кэш профиля,
- * история ИИ-чата, очередь отправки, веса и т. д.).
+ * Шифрование строк, которые приложение хранит на устройстве.
  *
- * AES-256-GCM; ключ создаётся в Android Keystore и не покидает защищённое хранилище: даже
- * если скопировать файлы приложения (рут, резервная копия, потерянный телефон), без этого
- * ключа прочитать их нельзя.
- *
- * Формат: `enc1:` + Base64(IV(12 байт) + шифртекст). Строки без префикса считаются старыми
- * (до включения шифрования) и читаются как есть, а при следующей записи сохраняются уже
- * зашифрованными: данные при обновлении не теряются.
+ * AES-256-GCM; ключ создаётся в Android Keystore и не покидает защищённое хранилище.
+ * Формат: enc1: + Base64(IV(12 байт) + шифртекст).
+ * Строки без префикса считаются legacy-значениями и читаются как есть.
  */
 object SecureText {
     private const val ANDROID_KEYSTORE = "AndroidKeyStore"
@@ -46,33 +41,43 @@ object SecureText {
         return generator.generateKey()
     }
 
-    fun encrypt(plain: String): String {
+    /**
+     * Строгое шифрование для хранилищ, потеря которых недопустима.
+     * При недоступности Keystore выбрасывает исключение вместо записи открытого текста.
+     */
+    fun encryptStrict(plain: String): String {
         if (plain.isEmpty()) return plain
-        return try {
-            val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
-            val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
-            PREFIX + Base64.encodeToString(cipher.iv + body, Base64.NO_WRAP)
-        } catch (_: Exception) {
-            // Keystore бывает недоступен на отдельных прошивках. Лучше сохранить данные как есть,
-            // чем потерять токен входа или очередь записей: при следующей удачной записи они зашифруются.
-            plain
-        }
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        val body = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+        return PREFIX + Base64.encodeToString(cipher.iv + body, Base64.NO_WRAP)
     }
 
-    /** Расшифровывает строку. Старые (нешифрованные) значения возвращает без изменений. */
-    fun decrypt(stored: String): String {
-        if (!stored.startsWith(PREFIX)) return stored
-        return try {
-            val raw = Base64.decode(stored.removePrefix(PREFIX), Base64.NO_WRAP)
-            val iv = raw.copyOfRange(0, IV_BYTES)
-            val body = raw.copyOfRange(IV_BYTES, raw.size)
-            val cipher = Cipher.getInstance(TRANSFORMATION).apply {
-                init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
-            }
-            String(cipher.doFinal(body), Charsets.UTF_8)
-        } catch (_: Exception) {
-            // Ключ потерян (сброс телефона, переустановка) или данные повреждены: считаем, что данных нет.
-            ""
-        }
+    /**
+     * Совместимость со старыми хранилищами: сохраняет прежнее поведение fallback.
+     * Новые критичные хранилища должны использовать encryptStrict().
+     */
+    fun encrypt(plain: String): String {
+        if (plain.isEmpty()) return plain
+        return runCatching { encryptStrict(plain) }.getOrElse { plain }
     }
+
+    /**
+     * Строгое чтение: legacy plaintext возвращается без изменений,
+     * но повреждённый ciphertext или недоступный ключ приводят к исключению.
+     */
+    fun decryptStrict(stored: String): String {
+        if (!stored.startsWith(PREFIX)) return stored
+        val raw = Base64.decode(stored.removePrefix(PREFIX), Base64.NO_WRAP)
+        require(raw.size > IV_BYTES) { "Повреждённые зашифрованные данные" }
+        val iv = raw.copyOfRange(0, IV_BYTES)
+        val body = raw.copyOfRange(IV_BYTES, raw.size)
+        val cipher = Cipher.getInstance(TRANSFORMATION).apply {
+            init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, iv))
+        }
+        return String(cipher.doFinal(body), Charsets.UTF_8)
+    }
+
+    /** Совместимость со старыми потребителями, ожидающими пустую строку при ошибке. */
+    fun decrypt(stored: String): String =
+        runCatching { decryptStrict(stored) }.getOrDefault("")
 }
