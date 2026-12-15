@@ -62,6 +62,7 @@ import com.example.healtapp.features.recommendations.ui.RecommendationsScreen
 import com.example.healtapp.features.settings.ui.DataImportScreen
 import com.example.healtapp.features.settings.ui.DataPrivacyScreen
 import com.example.healtapp.features.doctorreport.ui.DoctorReportScreen
+import com.example.healtapp.features.healthdiary.ui.HealthDiaryScreen
 import com.example.healtapp.features.settings.ui.IntegrationsScreen
 import com.example.healtapp.features.settings.ui.ServerConnectionScreen
 import com.example.healtapp.features.miband.ui.MiBandConnectionScreen
@@ -356,6 +357,10 @@ fun AppNavGraph() {
             }
             composable(NavRoutes.DoctorReport.route) {
                 DoctorReportScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(NavRoutes.HealthDiary.route) {
+                HealthDiaryScreen(onBack = { navController.popBackStack() })
             }
             composable(NavRoutes.DataImport.route) {
                 DataImportScreen(onBack = { navController.popBackStack() })
