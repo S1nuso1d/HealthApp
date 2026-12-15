@@ -9,6 +9,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.PATCH
 import retrofit2.http.Query
 
 interface HealthDiaryApi {
@@ -20,6 +21,12 @@ interface HealthDiaryApi {
         @Query("limit") limit: Int = 100,
         @Query("offset") offset: Int = 0,
     ): List<SymptomEntryDto>
+
+    @PATCH("health-diary/symptoms/{entryId}")
+    suspend fun updateSymptom(
+        @Path("entryId") entryId: Int,
+        @Body request: SymptomEntryUpdateDto,
+    ): SymptomEntryDto
 
     @DELETE("health-diary/symptoms/{entryId}")
     suspend fun deleteSymptom(@Path("entryId") entryId: Int)
