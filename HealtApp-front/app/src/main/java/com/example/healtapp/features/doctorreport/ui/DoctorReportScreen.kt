@@ -39,6 +39,8 @@ private val reportMetrics = listOf(
     "activity" to "Активность",
     "state" to "Самочувствие",
     "measurements" to "Измерения",
+    "symptoms" to "Симптомы",
+    "medication_intakes" to "Фактический приём лекарств",
 )
 
 @Composable
