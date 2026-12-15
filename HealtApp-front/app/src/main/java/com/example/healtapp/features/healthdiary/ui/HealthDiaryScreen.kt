@@ -1,0 +1,157 @@
+package com.example.healtapp.features.healthdiary.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.ui.components.AppButton
+import com.example.healtapp.core.ui.components.FeatureGlassCard
+import com.example.healtapp.core.ui.components.FeatureScreenShell
+import com.example.healtapp.core.ui.components.FeatureSectionTitle
+import com.example.healtapp.features.healthdiary.presentation.HealthDiaryViewModel
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val diaryDateFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault())
+
+private fun formatDiaryDate(value: String): String =
+    runCatching { diaryDateFormatter.format(Instant.parse(value)) }.getOrDefault(value)
+
+@Composable
+fun HealthDiaryScreen(
+    onBack: () -> Unit,
+    viewModel: HealthDiaryViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    FeatureScreenShell(
+        title = "Медицинский дневник",
+        subtitle = "Симптомы и фактический приём лекарств",
+        icon = Icons.Filled.MonitorHeart,
+        onBack = onBack,
+    ) {
+        FeatureSectionTitle(
+            title = "Добавить симптом",
+            subtitle = "Запись отражает ваши наблюдения и не является диагнозом",
+        )
+        FeatureGlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = state.symptom,
+                    onValueChange = viewModel::updateSymptom,
+                    label = { Text("Что беспокоит?") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Text(
+                    text = "Выраженность: ${state.severity.toInt()} из 10",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Slider(
+                    value = state.severity,
+                    onValueChange = viewModel::updateSeverity,
+                    valueRange = 1f..10f,
+                    steps = 8,
+                )
+                OutlinedTextField(
+                    value = state.notes,
+                    onValueChange = viewModel::updateNotes,
+                    label = { Text("Дополнительные заметки") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2,
+                )
+                AppButton(
+                    text = if (state.isSaving) "Сохраняем…" else "Сохранить симптом",
+                    onClick = viewModel::saveSymptom,
+                    enabled = !state.isSaving,
+                )
+            }
+        }
+
+        state.error?.let { error ->
+            Text(error, color = MaterialTheme.colorScheme.error)
+        }
+        state.message?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.primary)
+        }
+
+        FeatureSectionTitle(
+            title = "История симптомов",
+            subtitle = "Последние сохранённые наблюдения",
+        )
+        if (state.isLoading && state.symptoms.isEmpty() && state.medicationIntakes.isEmpty()) {
+            CircularProgressIndicator()
+        } else if (state.symptoms.isEmpty()) {
+            FeatureGlassCard {
+                Text("Записей пока нет. Добавьте первый симптом выше.")
+            }
+        } else {
+            state.symptoms.forEach { entry ->
+                FeatureGlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(entry.symptom, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "${formatDiaryDate(entry.occurredAt)} · Выраженность: ${entry.severity?.let { "$it/10" } ?: "не указана"}",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        entry.notes?.takeIf(String::isNotBlank)?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { entry.id?.let(viewModel::deleteSymptom) }) {
+                                Text("Удалить")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        FeatureSectionTitle(
+            title = "Фактический приём лекарств",
+            subtitle = "Сюда попадают только дозы, которые вы подтвердили кнопкой «Принял» в напоминаниях",
+        )
+        if (state.medicationIntakes.isEmpty()) {
+            FeatureGlassCard {
+                Text("Подтверждённых приёмов пока нет. Напоминания сами по себе не создают запись о приёме.")
+            }
+        } else {
+            state.medicationIntakes.forEach { intake ->
+                FeatureGlassCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(intake.medicationName, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            listOfNotNull(intake.dosage, formatDiaryDate(intake.takenAt)).joinToString(" · "),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        intake.notes?.takeIf(String::isNotBlank)?.let {
+                            Text(it, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = { intake.id?.let(viewModel::deleteMedicationIntake) }) {
+                                Text("Удалить запись")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
