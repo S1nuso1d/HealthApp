@@ -28,3 +28,4 @@ class DoctorReportShareOut(BaseModel):
     expires_at: datetime
     revoked_at: datetime | None
     is_active: bool
+    is_active: bool
