@@ -80,6 +80,14 @@ def configure_logging() -> None:
     logging.getLogger("uvicorn.error").handlers = [handler]
 
 
+def _safe_log_path(path: str) -> str:
+    """Redact bearer-like doctor report share tokens from application logs."""
+    parts = path.split("/")
+    if len(parts) >= 5 and parts[1:4] == ["export", "doctor-report", "shared"]:
+        parts[4] = "[REDACTED]"
+    return "/".join(parts)
+
+
 def install_middleware(app: FastAPI) -> None:
     @app.middleware("http")
     async def request_context(request: Request, call_next):
@@ -95,7 +103,7 @@ def install_middleware(app: FastAPI) -> None:
                 "unhandled error",
                 extra={
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": _safe_log_path(request.url.path),
                     "duration_ms": duration_ms,
                 },
             )
@@ -106,7 +114,7 @@ def install_middleware(app: FastAPI) -> None:
             logger.info(
                 "%s %s -> %s",
                 request.method,
-                request.url.path,
+                _safe_log_path(request.url.path),
                 response.status_code,
                 extra={
                     "method": request.method,
@@ -148,7 +156,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unhandled_exception_handler(request: Request, exc: Exception):
         request_id = current_request_id()
-        logger.exception("unhandled exception on %s %s", request.method, request.url.path)
+        logger.exception("unhandled exception on %s %s", request.method, _safe_log_path(request.url.path))
         # Текст исключения наружу не отдаём — в нём бывают пути и параметры запросов
         return envelope(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
