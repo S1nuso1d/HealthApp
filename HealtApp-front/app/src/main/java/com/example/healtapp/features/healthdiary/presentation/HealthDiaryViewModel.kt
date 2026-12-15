@@ -9,6 +9,7 @@ import com.example.healtapp.data.network.dto.health.SymptomEntryDto
 import com.example.healtapp.data.network.dto.health.SymptomEntryUpdateDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -21,6 +22,8 @@ import javax.inject.Inject
 
 private val diaryInputFormatter: DateTimeFormatter =
     DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+private val diaryFilterFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 private fun toDiaryInput(value: String): String =
     runCatching {
@@ -51,6 +54,10 @@ data class HealthDiaryUiState(
     val editSeverity: Float = 5f,
     val editNotes: String = "",
     val editOccurredAt: String = "",
+    val filterStartDate: String = "",
+    val filterEndDate: String = "",
+    val appliedStartAt: String? = null,
+    val appliedEndAt: String? = null,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isUpdating: Boolean = false,
@@ -101,6 +108,49 @@ class HealthDiaryViewModel @Inject constructor(
         it.copy(editOccurredAt = value.take(16), error = null)
     }
 
+    fun updateFilterStartDate(value: String) = _uiState.update {
+        it.copy(filterStartDate = value.take(10), error = null)
+    }
+
+    fun updateFilterEndDate(value: String) = _uiState.update {
+        it.copy(filterEndDate = value.take(10), error = null)
+    }
+
+    private fun filterDateBoundary(value: String, endOfDay: Boolean): String? {
+        if (value.isBlank()) return null
+        val date = runCatching { LocalDate.parse(value.trim(), diaryFilterFormatter) }.getOrNull()
+            ?: return null
+        val boundary = if (endOfDay) date.plusDays(1).atStartOfDay().minusNanos(1) else date.atStartOfDay()
+        return boundary.atZone(ZoneId.systemDefault()).toOffsetDateTime().toString()
+    }
+
+    fun applyDateFilter() {
+        val state = _uiState.value
+        val startAt = filterDateBoundary(state.filterStartDate, endOfDay = false)
+        val endAt = filterDateBoundary(state.filterEndDate, endOfDay = true)
+        if (state.filterStartDate.isNotBlank() && startAt == null) {
+            _uiState.update { it.copy(error = "Проверьте дату начала. Формат: ДД.ММ.ГГГГ") }
+            return
+        }
+        if (state.filterEndDate.isNotBlank() && endAt == null) {
+            _uiState.update { it.copy(error = "Проверьте дату окончания. Формат: ДД.ММ.ГГГГ") }
+            return
+        }
+        if (startAt != null && endAt != null && startAt > endAt) {
+            _uiState.update { it.copy(error = "Начало периода не может быть позже окончания") }
+            return
+        }
+        _uiState.update { it.copy(appliedStartAt = startAt, appliedEndAt = endAt, error = null) }
+        loadHistory(startAt, endAt)
+    }
+
+    fun clearDateFilter() {
+        _uiState.update {
+            it.copy(filterStartDate = "", filterEndDate = "", appliedStartAt = null, appliedEndAt = null, error = null)
+        }
+        loadHistory(null, null)
+    }
+
     fun beginEdit(entry: SymptomEntryDto) {
         _uiState.update {
             it.copy(
@@ -122,11 +172,16 @@ class HealthDiaryViewModel @Inject constructor(
     }
 
     fun refresh() {
+        val state = _uiState.value
+        loadHistory(state.appliedStartAt, state.appliedEndAt)
+    }
+
+    private fun loadHistory(startAt: String?, endAt: String?) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             runCatching {
-                val symptoms = api.getSymptoms()
-                val intakes = api.getMedicationIntakes()
+                val symptoms = api.getSymptoms(startAt = startAt, endAt = endAt)
+                val intakes = api.getMedicationIntakes(startAt = startAt, endAt = endAt)
                 symptoms to intakes
             }.onSuccess { (symptoms, intakes) ->
                 _uiState.update {
