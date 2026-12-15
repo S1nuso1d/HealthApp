@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.healtapp.data.network.api.ExportApi
 import com.example.healtapp.data.network.dto.export.DoctorReportDto
 import com.example.healtapp.data.network.dto.export.DoctorReportShareCreateDto
+import com.example.healtapp.data.network.dto.export.DoctorReportShareCreatedDto
+import com.example.healtapp.data.network.dto.export.DoctorReportShareDto
+import com.example.healtapp.data.network.dto.export.DoctorReportShareCreateDto
 import com.example.healtapp.data.network.dto.export.DoctorReportShareDto
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
@@ -24,6 +27,10 @@ data class DoctorReportUiState(
     ),
     val report: DoctorReportDto? = null,
     val isLoading: Boolean = false,
+    val isSharing: Boolean = false,
+    val shareLink: DoctorReportShareCreatedDto? = null,
+    val shares: List<DoctorReportShareDto> = emptyList(),
+    val shareError: String? = null,
     val error: String? = null,
     val shares: List<DoctorReportShareDto> = emptyList(),
     val isLoadingShares: Boolean = false,
@@ -45,17 +52,17 @@ class DoctorReportViewModel @Inject constructor(
     }
 
     fun updateStartDate(value: String) {
-        _uiState.update { it.copy(startDate = value, error = null, report = null) }
+        _uiState.update { it.copy(startDate = value, error = null, report = null, shareLink = null) }
     }
 
     fun updateEndDate(value: String) {
-        _uiState.update { it.copy(endDate = value, error = null, report = null) }
+        _uiState.update { it.copy(endDate = value, error = null, report = null, shareLink = null) }
     }
 
     fun toggleMetric(metric: String, enabled: Boolean) {
         _uiState.update {
             val selected = if (enabled) it.selectedMetrics + metric else it.selectedMetrics - metric
-            it.copy(selectedMetrics = selected, error = null, report = null)
+            it.copy(selectedMetrics = selected, error = null, report = null, shareLink = null)
         }
     }
 
@@ -197,3 +204,65 @@ class DoctorReportViewModel @Inject constructor(
         }
     }
 }
+
+    fun createShareLink() {
+        val state = _uiState.value
+        if (state.report == null) {
+            _uiState.update { it.copy(shareError = "Сначала сформируйте отчёт") }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSharing = true, shareError = null, shareLink = null) }
+            runCatching {
+                exportApi.createDoctorReportShare(
+                    DoctorReportShareCreateDto(
+                        startDate = state.startDate,
+                        endDate = state.endDate,
+                        metrics = state.selectedMetrics.sorted(),
+                        expiresInHours = 24,
+                    ),
+                )
+            }.onSuccess { link ->
+                _uiState.update { it.copy(isSharing = false, shareLink = link) }
+                loadShares()
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(
+                        isSharing = false,
+                        shareError = error.message?.takeIf(String::isNotBlank)
+                            ?: "Не удалось создать ссылку",
+                    )
+                }
+            }
+        }
+    }
+
+    fun loadShares() {
+        viewModelScope.launch {
+            runCatching { exportApi.getDoctorReportShares() }
+                .onSuccess { shares -> _uiState.update { it.copy(shares = shares) } }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(shareError = error.message?.takeIf(String::isNotBlank) ?: "Не удалось загрузить ссылки")
+                    }
+                }
+        }
+    }
+
+    fun revokeShare(shareId: Int) {
+        viewModelScope.launch {
+            runCatching { exportApi.revokeDoctorReportShare(shareId) }
+                .onSuccess {
+                    _uiState.update { state ->
+                        state.copy(shares = state.shares.map {
+                            if (it.id == shareId) it.copy(isActive = false, revokedAt = "revoked") else it
+                        })
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(shareError = error.message?.takeIf(String::isNotBlank) ?: "Не удалось отозвать ссылку")
+                    }
+                }
+        }
+    }
