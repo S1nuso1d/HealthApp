@@ -664,3 +664,37 @@ def test_medication_intake_snapshots_linked_reminder_details(client, auth_header
     assert response.status_code == 201, response.text
     assert response.json()["medication_name"] == "Витамин D"
     assert response.json()["dosage"] == "1000 МЕ"
+
+
+
+def test_goals_calendar_marks_only_recorded_metrics_as_available(client, auth_headers, db_session):
+    from app.models.hydration import HydrationRecord
+
+    user = _current_user(db_session)
+    today = date.today()
+    db_session.add(
+        HydrationRecord(
+            user_id=user.id,
+            amount_ml=350,
+            drink_type="water",
+            hydration_factor=1.0,
+            record_time=datetime.now(timezone.utc),
+            source="manual",
+        )
+    )
+    db_session.commit()
+
+    response = client.get(
+        f"/dashboard/goals-calendar?year={today.year}&month={today.month}",
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+    day = next(item for item in response.json()["days"] if item["date"] == today.isoformat())
+
+    assert day["has_any_data"] is True
+    assert day["has_water_data"] is True
+    assert day["water_ml"] == 350
+    assert day["has_sleep_data"] is False
+    assert day["has_steps_data"] is False
+    assert day["has_burned_data"] is False
+    assert day["has_consumed_data"] is False
