@@ -300,8 +300,27 @@ fun AppNavGraph() {
                     onOpenInfluenceFactors = { navController.navigateFeature(NavRoutes.InfluenceFactors.route) },
                 )
             }
+            composable(NavRoutes.DemoFeatures.route) {
+                if (demoModeEnabled) {
+                    DemoFeaturesScreen(
+                        onBack = { navController.popBackStack() },
+                    )
+                } else {
+                    LaunchedEffect(Unit) {
+                        navController.navigate(NavRoutes.Profile.route) {
+                            popUpTo(NavRoutes.DemoFeatures.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+            }
             composable(NavRoutes.Profile.route) {
                 ProfileScreen(
+                    onOpenDemoFeatures = {
+                        if (demoModeEnabled) {
+                            navController.navigateFeature(NavRoutes.DemoFeatures.route)
+                        }
+                    },
                     onOpenDataPrivacy = { navController.navigateFeature(NavRoutes.DataPrivacy.route) },
                     onOpenIntegrations = { navController.navigateFeature(NavRoutes.Integrations.route) },
                     onOpenMiBandBle = { navController.navigateFeature(NavRoutes.MiBandBle.route) },
