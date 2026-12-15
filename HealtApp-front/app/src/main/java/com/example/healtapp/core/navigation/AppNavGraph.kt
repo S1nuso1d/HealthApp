@@ -354,6 +354,9 @@ fun AppNavGraph() {
                     onOpenDataImport = { navController.navigateFeature(NavRoutes.DataImport.route) },
                 )
             }
+            composable(NavRoutes.DoctorReport.route) {
+                DoctorReportScreen(onBack = { navController.popBackStack() })
+            }
             composable(NavRoutes.DataImport.route) {
                 DataImportScreen(onBack = { navController.popBackStack() })
             }
