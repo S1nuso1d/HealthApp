@@ -20,7 +20,7 @@ fun DemoFeaturesScreen(
     AppScreen(
         title = "Новые возможности",
         subtitle = "Экспериментальные направления HealthApp",
-        onBack = onBack,
+        onNavigateBack = onBack,
         scrollable = true,
     ) {
         Text(
