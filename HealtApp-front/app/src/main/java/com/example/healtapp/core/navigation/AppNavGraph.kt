@@ -61,6 +61,7 @@ import com.example.healtapp.features.profile.ui.ProfileScreen
 import com.example.healtapp.features.recommendations.ui.RecommendationsScreen
 import com.example.healtapp.features.settings.ui.DataImportScreen
 import com.example.healtapp.features.settings.ui.DataPrivacyScreen
+import com.example.healtapp.features.doctorreport.ui.DoctorReportScreen
 import com.example.healtapp.features.settings.ui.IntegrationsScreen
 import com.example.healtapp.features.settings.ui.ServerConnectionScreen
 import com.example.healtapp.features.miband.ui.MiBandConnectionScreen
