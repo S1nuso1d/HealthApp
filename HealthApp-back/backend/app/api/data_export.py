@@ -325,6 +325,7 @@ def _build_doctor_report(
     current_user: User,
     db: Session,
 ) -> dict:
+    period_days = (end_date - start_date).days + 1
     start_dt = datetime.combine(start_date, time.min).replace(tzinfo=timezone.utc)
     end_dt = datetime.combine(end_date, time.max).replace(tzinfo=timezone.utc)
     report_data = {}
