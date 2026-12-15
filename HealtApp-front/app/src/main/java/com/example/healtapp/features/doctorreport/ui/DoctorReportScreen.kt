@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
@@ -105,14 +106,22 @@ fun DoctorReportScreen(
     var exportError by remember { mutableStateOf<String?>(null) }
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
-    val startDatePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = state.startDate.toUtcMillisOrNull(),
-        selectableDates = PastAndPresentDateSelectable,
-    )
-    val endDatePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = state.endDate.toUtcMillisOrNull(),
-        selectableDates = PastAndPresentDateSelectable,
-    )
+    val startDatePickerState = key(state.startDate, state.endDate) {
+        rememberDatePickerState(
+            initialSelectedDateMillis = state.startDate.toUtcMillisOrNull(),
+            selectableDates = DateRangeSelectable(
+                maxDateMillis = state.endDate.toUtcMillisOrNull(),
+            ),
+        )
+    }
+    val endDatePickerState = key(state.startDate, state.endDate) {
+        rememberDatePickerState(
+            initialSelectedDateMillis = state.endDate.toUtcMillisOrNull(),
+            selectableDates = DateRangeSelectable(
+                minDateMillis = state.startDate.toUtcMillisOrNull(),
+            ),
+        )
+    }
 
     if (showStartDatePicker) {
         DatePickerDialog(
@@ -338,15 +347,28 @@ private fun String.toDisplayDate(): String =
     }.getOrDefault(this)
 
 
-private object PastAndPresentDateSelectable : SelectableDates {
-    override fun isSelectableDate(utcTimeMillis: Long): Boolean {
-        val todayMillis = LocalDate.now(ZoneOffset.UTC)
-            .atStartOfDay(ZoneOffset.UTC)
-            .toInstant()
-            .toEpochMilli()
-        return utcTimeMillis <= todayMillis
-    }
+private class DateRangeSelectable(
+    private val minDateMillis: Long? = null,
+    private val maxDateMillis: Long? = null,
+) : SelectableDates {
+    private val todayMillis = LocalDate.now(ZoneOffset.UTC)
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
 
-    override fun isSelectableYear(year: Int): Boolean =
-        year <= LocalDate.now(ZoneOffset.UTC).year
+    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+        (minDateMillis == null || utcTimeMillis >= minDateMillis) &&
+            utcTimeMillis <= minOf(maxDateMillis ?: todayMillis, todayMillis)
+
+    override fun isSelectableYear(year: Int): Boolean {
+        val minYear = minDateMillis?.let {
+            Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).year
+        }
+        val maxYear = minOf(
+            maxDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).year }
+                ?: LocalDate.now(ZoneOffset.UTC).year,
+            LocalDate.now(ZoneOffset.UTC).year,
+        )
+        return (minYear == null || year >= minYear) && year <= maxYear
+    }
 }
