@@ -18,6 +18,7 @@ data class DoctorReportUiState(
     val endDate: String = LocalDate.now().toString(),
     val selectedMetrics: Set<String> = setOf(
         "sleep", "hydration", "nutrition", "activity", "state", "measurements",
+        "symptoms", "medication_intakes",
     ),
     val report: DoctorReportDto? = null,
     val isLoading: Boolean = false,
@@ -66,7 +67,7 @@ class DoctorReportViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Выберите хотя бы одну категорию") }
             return
         }
-        if (state.selectedMetrics.size > 6) {
+        if (state.selectedMetrics.size > 8) {
             _uiState.update { it.copy(error = "Слишком много категорий") }
             return
         }
