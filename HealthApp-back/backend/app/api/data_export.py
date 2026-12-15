@@ -603,6 +603,7 @@ def create_doctor_report_share(
 ):
     if payload.start_date > payload.end_date:
         raise HTTPException(status_code=422, detail="Дата начала позже даты окончания")
+    enforce_key_limit(f"doctor-report-share-create:{current_user.id}", "10/3600")
     today = datetime.now(timezone.utc).date()
     if payload.end_date > today:
         raise HTTPException(status_code=422, detail="Дата окончания не может быть в будущем")
