@@ -27,7 +27,7 @@ def upgrade() -> None:
             sa.ForeignKey("users.id", ondelete="CASCADE"),
             nullable=False,
         ),
-        sa.Column("token_hash", sa.String(length=64), nullable=False, unique=True),
+        sa.Column("token_hash", sa.String(length=64), nullable=False),
         sa.Column("start_date", sa.Date(), nullable=False),
         sa.Column("end_date", sa.Date(), nullable=False),
         sa.Column("metrics", sa.Text(), nullable=False),
