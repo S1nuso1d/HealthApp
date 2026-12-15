@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PYTHONPATH: .
+      DATABASE_URL: postgresql+psycopg2://healthapp:healthapp@localhost:5432/healthapp
     services:
       postgres:
         image: postgres:16
@@ -49,8 +50,6 @@ jobs:
     defaults:
       run:
         working-directory: HealthApp-back/backend
-    env:
-      DATABASE_URL: postgresql+psycopg2://healthapp:healthapp@localhost:5432/healthapp
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
