@@ -3,6 +3,7 @@ package com.example.healtapp.core.export
 import android.content.Context
 import android.content.Intent
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import androidx.core.content.FileProvider
 import com.example.healtapp.BuildConfig
@@ -154,7 +155,7 @@ object HealthReportExporter {
     ) = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
         val pdfFile = File(dir, "doctor_report_${System.currentTimeMillis()}.pdf")
-        writePdf(pdfFile, buildDoctorReportText(report))
+        writeDoctorReportPdf(pdfFile, buildDoctorReportText(report), report)
         val uri = fileUri(context, pdfFile)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
@@ -211,6 +212,140 @@ object HealthReportExporter {
         "${BuildConfig.APPLICATION_ID}.fileprovider",
         file,
     )
+
+    internal data class DoctorReportChart(
+        val title: String,
+        val unit: String,
+        val values: List<Pair<LocalDate, Double>>,
+    )
+
+    internal fun buildDoctorReportCharts(report: DoctorReportDto): List<DoctorReportChart> {
+        data class MetricDefinition(
+            val category: String,
+            val field: String,
+            val title: String,
+            val unit: String,
+            val aggregation: (List<Double>) -> Double,
+        )
+
+        val definitions = listOf(
+            MetricDefinition("sleep", "duration_hours", "Продолжительность сна", "ч") { it.sum() },
+            MetricDefinition("hydration", "amount_ml", "Потребление воды", "мл") { it.sum() },
+            MetricDefinition("nutrition", "calories", "Полученная энергия", "ккал") { it.sum() },
+            MetricDefinition("activity", "steps", "Количество шагов", "шагов") { it.sum() },
+            MetricDefinition("symptoms", "severity", "Максимальная выраженность симптомов", "из 10") { it.maxOrNull() ?: 0.0 },
+        )
+
+        return definitions.mapNotNull { definition ->
+            val records = report.data[definition.category].orEmpty()
+            val daily = records.mapNotNull { record ->
+                val rawDate = record["recorded_at"] ?: record["started_at"]
+                val dateText = rawDate?.toString()?.take(10) ?: return@mapNotNull null
+                val date = runCatching { LocalDate.parse(dateText) }.getOrNull()
+                    ?: return@mapNotNull null
+                val value = (record[definition.field] as? Number)?.toDouble()
+                    ?: record[definition.field]?.toString()?.toDoubleOrNull()
+                    ?: return@mapNotNull null
+                if (!value.isFinite() || value < 0.0) return@mapNotNull null
+                date to value
+            }.groupBy({ it.first }, { it.second })
+                .toSortedMap()
+                .map { (date, values) -> date to definition.aggregation(values) }
+            daily.takeIf { it.isNotEmpty() }?.let {
+                DoctorReportChart(definition.title, definition.unit, it)
+            }
+        }
+    }
+
+    private fun writeDoctorReportPdf(file: File, text: String, report: DoctorReportDto) {
+        val document = PdfDocument()
+        try {
+            val paint = Paint().apply {
+                textSize = 11f
+                isAntiAlias = true
+            }
+            val pageWidth = 595
+            val pageHeight = 842
+            val margin = 40f
+            val lineHeight = 16f
+            val linesPerPage = ((pageHeight - margin * 2) / lineHeight).toInt()
+            val maxTextWidth = pageWidth - margin * 2
+            val wrappedLines = text.lines().flatMap { line -> wrapPdfLine(line, paint, maxTextWidth) }
+            val textPages = wrappedLines.chunked(linesPerPage.coerceAtLeast(1))
+            textPages.forEachIndexed { index, pageLines ->
+                val page = document.startPage(
+                    PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create(),
+                )
+                var y = margin + 12f
+                pageLines.forEach { line ->
+                    page.canvas.drawText(line, margin, y, paint)
+                    y += lineHeight
+                }
+                document.finishPage(page)
+            }
+            buildDoctorReportCharts(report).forEachIndexed { index, chart ->
+                val page = document.startPage(
+                    PdfDocument.PageInfo.Builder(pageWidth, pageHeight, textPages.size + index + 1).create(),
+                )
+                drawDoctorReportChart(page.canvas, chart, pageWidth, pageHeight)
+                document.finishPage(page)
+            }
+            file.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+    }
+
+    private fun drawDoctorReportChart(
+        canvas: android.graphics.Canvas,
+        chart: DoctorReportChart,
+        pageWidth: Int,
+        pageHeight: Int,
+    ) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            textSize = 16f
+        }
+        canvas.drawText(chart.title, 40f, 64f, paint)
+        paint.textSize = 10f
+        canvas.drawText("Только дни с фактическими записями · \${chart.unit}", 40f, 86f, paint)
+
+        val left = 58f
+        val top = 130f
+        val right = pageWidth - 40f
+        val bottom = pageHeight - 100f
+        val chartWidth = right - left
+        val chartHeight = bottom - top
+        val maxValue = chart.values.maxOf { it.second }.let { if (it <= 0.0) 1.0 else it * 1.15 }
+        paint.strokeWidth = 1f
+        canvas.drawLine(left, top, left, bottom, paint)
+        canvas.drawLine(left, bottom, right, bottom, paint)
+
+        val slotWidth = chartWidth / chart.values.size
+        val barWidth = (slotWidth * 0.58f).coerceAtMost(22f)
+        chart.values.forEachIndexed { index, (date, value) ->
+            val barHeight = (value / maxValue * chartHeight).toFloat()
+            val centerX = left + slotWidth * (index + 0.5f)
+            val bar = RectF(
+                centerX - barWidth / 2f,
+                bottom - barHeight,
+                centerX + barWidth / 2f,
+                bottom,
+            )
+            paint.style = Paint.Style.FILL
+            canvas.drawRect(bar, paint)
+            paint.textSize = 8f
+            paint.textAlign = Paint.Align.CENTER
+            val label = date.format(DateTimeFormatter.ofPattern("dd.MM"))
+            canvas.drawText(label, centerX, bottom + 18f, paint)
+            val valueLabel = if (value % 1.0 == 0.0) value.toLong().toString()
+                else String.format(java.util.Locale.ROOT, "%.1f", value)
+            canvas.drawText(valueLabel, centerX, (bottom - barHeight - 7f).coerceAtLeast(top + 10f), paint)
+        }
+        paint.textAlign = Paint.Align.LEFT
+        paint.textSize = 9f
+        canvas.drawText("Значения агрегированы по календарным дням; отсутствующие дни не заменены нулями.", 40f, pageHeight - 48f, paint)
+    }
 
     private fun writePdf(file: File, text: String) {
         val document = PdfDocument()
