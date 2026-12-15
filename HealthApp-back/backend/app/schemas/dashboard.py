@@ -48,6 +48,11 @@ class GoalsCalendarDay(BaseModel):
     nutrition_met: bool = False
     all_goals_met: bool = False
     has_any_data: bool = False
+    has_sleep_data: bool = False
+    has_water_data: bool = False
+    has_steps_data: bool = False
+    has_burned_data: bool = False
+    has_consumed_data: bool = False
     sleep_progress: float = 0.0
     hydration_progress: float = 0.0
     activity_progress: float = 0.0
