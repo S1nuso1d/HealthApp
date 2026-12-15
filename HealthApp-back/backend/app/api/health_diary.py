@@ -13,6 +13,7 @@ from app.schemas.health_diary import (
     MedicationIntakeOut,
     SymptomEntryCreate,
     SymptomEntryOut,
+    SymptomEntryUpdate,
 )
 
 router = APIRouter(prefix="/health-diary", tags=["Health diary"])
@@ -53,6 +54,39 @@ def list_symptoms(
     if end_at:
         query = query.filter(SymptomEntry.occurred_at <= end_at)
     return query.order_by(SymptomEntry.occurred_at.desc()).offset(offset).limit(limit).all()
+
+
+@router.patch(
+    "/symptoms/{entry_id}",
+    response_model=SymptomEntryOut,
+    summary="Изменить запись о симптоме",
+)
+def update_symptom(
+    entry_id: int,
+    payload: SymptomEntryUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    entry = db.query(SymptomEntry).filter(
+        SymptomEntry.id == entry_id,
+        SymptomEntry.user_id == current_user.id,
+    ).first()
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Запись симптома не найдена")
+
+    changes = payload.model_dump(exclude_unset=True)
+    if not changes:
+        raise HTTPException(status_code=422, detail="Не переданы поля для изменения")
+    if "symptom" in changes and changes["symptom"] is None:
+        raise HTTPException(status_code=422, detail="Название симптома не может быть пустым")
+    if "occurred_at" in changes and changes["occurred_at"] is None:
+        raise HTTPException(status_code=422, detail="Укажите дату и время симптома")
+
+    for field, value in changes.items():
+        setattr(entry, field, value)
+    db.commit()
+    db.refresh(entry)
+    return entry
 
 
 @router.delete("/symptoms/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
