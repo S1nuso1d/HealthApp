@@ -19,6 +19,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class PillsUiState(
     val isLoading: Boolean = false,
@@ -50,11 +52,15 @@ class PillsViewModel @Inject constructor(
             healthRepository.getPillReminders()
                 .onSuccess { pills ->
                     rescheduleAll(pills)
+                    val confirmedIntakes = runCatching {
+                        healthDiaryApi.getMedicationIntakes(limit = 200)
+                    }.getOrDefault(emptyList())
+                    val todayStatuses = buildTodayMap(pills, confirmedIntakes)
                     _uiState.update {
                         it.copy(
                             isLoading = false,
                             pills = pills,
-                            todayStatusByPillId = buildTodayMap(pills),
+                            todayStatusByPillId = todayStatuses,
                             adherencePercent = doseLogStore.adherencePercent(7),
                         )
                     }
@@ -213,9 +219,26 @@ class PillsViewModel @Inject constructor(
         }
     }
 
-    private fun buildTodayMap(pills: List<PillDto>): Map<Int, PillDoseStatus> =
-        pills.mapNotNull { pill ->
+    private fun buildTodayMap(
+        pills: List<PillDto>,
+        confirmedIntakes: List<com.example.healtapp.data.network.dto.health.MedicationIntakeDto>,
+    ): Map<Int, PillDoseStatus> {
+        val today = LocalDate.now(ZoneId.systemDefault())
+        val confirmedIds = confirmedIntakes.mapNotNull { intake ->
+            val reminderId = intake.reminderId ?: return@mapNotNull null
+            val takenToday = runCatching {
+                Instant.parse(intake.takenAt).atZone(ZoneId.systemDefault()).toLocalDate() == today
+            }.getOrDefault(false)
+            reminderId.takeIf { takenToday }
+        }.toSet()
+
+        return pills.mapNotNull { pill ->
             val id = pill.id ?: return@mapNotNull null
-            doseLogStore.todayStatus(id)?.let { id to it }
+            when {
+                id in confirmedIds -> id to PillDoseStatus.Taken
+                doseLogStore.todayStatus(id) != null -> id to doseLogStore.todayStatus(id)!!
+                else -> null
+            }
         }.toMap()
+    }
 }
