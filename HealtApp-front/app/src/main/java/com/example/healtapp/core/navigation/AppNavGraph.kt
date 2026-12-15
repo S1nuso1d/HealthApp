@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.core.feature.DemoFeatureGate
 import com.example.healtapp.core.ui.animation.AppNavTransitions
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 import kotlinx.coroutines.flow.collectLatest
@@ -301,7 +302,7 @@ fun AppNavGraph() {
                 )
             }
             composable(NavRoutes.DemoFeatures.route) {
-                if (demoModeEnabled) {
+                if (DemoFeatureGate.availableFeatures(demoModeEnabled).isNotEmpty()) {
                     DemoFeaturesScreen(
                         onBack = { navController.popBackStack() },
                     )
@@ -317,7 +318,7 @@ fun AppNavGraph() {
             composable(NavRoutes.Profile.route) {
                 ProfileScreen(
                     onOpenDemoFeatures = {
-                        if (demoModeEnabled) {
+                        if (DemoFeatureGate.availableFeatures(demoModeEnabled).isNotEmpty()) {
                             navController.navigateFeature(NavRoutes.DemoFeatures.route)
                         }
                     },
