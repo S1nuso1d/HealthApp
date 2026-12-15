@@ -353,6 +353,7 @@ fun AppNavGraph() {
                     },
                     onOpenDataImport = { navController.navigateFeature(NavRoutes.DataImport.route) },
                     onOpenDoctorReport = { navController.navigateFeature(NavRoutes.DoctorReport.route) },
+                    onOpenHealthDiary = { navController.navigateFeature(NavRoutes.HealthDiary.route) },
                 )
             }
             composable(NavRoutes.DoctorReport.route) {
