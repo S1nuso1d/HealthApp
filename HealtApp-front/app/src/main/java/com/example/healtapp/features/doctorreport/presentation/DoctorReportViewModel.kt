@@ -255,7 +255,7 @@ class DoctorReportViewModel @Inject constructor(
                 .onSuccess {
                     _uiState.update { state ->
                         state.copy(shares = state.shares.map {
-                            if (it.id == shareId) it.copy(isActive = false, revokedAt = "revoked") else it
+                            if (it.id == shareId) it.copy(isActive = false, revokedAt = java.time.Instant.now().toString()) else it
                         })
                     }
                 }
