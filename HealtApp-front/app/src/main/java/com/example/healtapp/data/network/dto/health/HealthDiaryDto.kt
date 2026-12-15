@@ -37,3 +37,11 @@ data class MedicationIntakeCreateDto(
     @SerializedName("reminder_id") val reminderId: Int? = null,
     @SerializedName("notes") val notes: String? = null,
 )
+
+
+data class SymptomEntryUpdateDto(
+    @SerializedName("symptom") val symptom: String? = null,
+    @SerializedName("severity") val severity: Int? = null,
+    @SerializedName("occurred_at") val occurredAt: String? = null,
+    @SerializedName("notes") val notes: String? = null,
+)
