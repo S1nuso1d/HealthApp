@@ -456,3 +456,164 @@ def test_doctor_report_includes_symptoms_and_confirmed_intakes(client, auth_head
     data = report.json()["data"]
     assert data["symptoms"][0]["symptom"] == "Кашель"
     assert data["medication_intakes"][0]["medication_name"] == "Препарат Б"
+
+
+
+# --------------------------------------------------------------------------
+# Защищённые временные ссылки на медицинский отчёт
+# --------------------------------------------------------------------------
+
+
+def test_doctor_report_share_returns_report_and_stores_only_token_hash(client, auth_headers, db_session):
+    import hashlib
+    from urllib.parse import urlparse
+
+    from app.models.doctor_report_share import DoctorReportShare, DoctorReportShareAccess
+
+    today = date.today()
+    created = client.post(
+        "/export/doctor-report/shares",
+        headers=auth_headers,
+        json={
+            "start_date": today.isoformat(),
+            "end_date": today.isoformat(),
+            "metrics": ["state", "symptoms"],
+            "expires_in_hours": 24,
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    token = urlparse(body["share_url"]).path.rsplit("/", 1)[-1]
+    assert token
+    assert body["metrics"] == ["state", "symptoms"]
+
+    stored = db_session.query(DoctorReportShare).filter_by(id=body["id"]).one()
+    assert stored.token_hash == hashlib.sha256(token.encode("utf-8")).hexdigest()
+    assert token not in stored.token_hash
+
+    opened = client.get(urlparse(body["share_url"]).path)
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["selected_metrics"] == ["state", "symptoms"]
+    assert set(opened.json()["data"]) == {"state", "symptoms"}
+
+    access = db_session.query(DoctorReportShareAccess).filter_by(share_id=stored.id).one()
+    assert access.outcome == "allowed"
+
+
+def test_doctor_report_share_can_be_revoked_and_access_is_audited(client, auth_headers, db_session):
+    from urllib.parse import urlparse
+
+    from app.models.doctor_report_share import DoctorReportShareAccess
+
+    today = date.today()
+    created = client.post(
+        "/export/doctor-report/shares",
+        headers=auth_headers,
+        json={
+            "start_date": today.isoformat(),
+            "end_date": today.isoformat(),
+            "metrics": ["state"],
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    path = urlparse(body["share_url"]).path
+
+    revoked = client.delete(f"/export/doctor-report/shares/{body['id']}", headers=auth_headers)
+    assert revoked.status_code == 204
+
+    opened = client.get(path)
+    assert opened.status_code == 404
+    audit = db_session.query(DoctorReportShareAccess).filter_by(share_id=body["id"]).one()
+    assert audit.outcome == "revoked"
+
+
+def test_doctor_report_share_expires_and_is_audited(client, auth_headers, db_session):
+    from urllib.parse import urlparse
+
+    from app.models.doctor_report_share import DoctorReportShare, DoctorReportShareAccess
+
+    today = date.today()
+    created = client.post(
+        "/export/doctor-report/shares",
+        headers=auth_headers,
+        json={
+            "start_date": today.isoformat(),
+            "end_date": today.isoformat(),
+            "metrics": ["state"],
+            "expires_in_hours": 1,
+        },
+    )
+    assert created.status_code == 201, created.text
+    path = urlparse(created.json()["share_url"]).path
+
+    share = db_session.query(DoctorReportShare).filter_by(id=created.json()["id"]).one()
+    share.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
+    db_session.commit()
+
+    opened = client.get(path)
+    assert opened.status_code == 404
+    audit = db_session.query(DoctorReportShareAccess).filter_by(share_id=share.id).one()
+    assert audit.outcome == "expired"
+
+
+def test_doctor_report_share_management_is_owner_scoped(client, auth_headers, db_session):
+    from app.models.user import User
+
+    today = date.today()
+    created = client.post(
+        "/export/doctor-report/shares",
+        headers=auth_headers,
+        json={
+            "start_date": today.isoformat(),
+            "end_date": today.isoformat(),
+            "metrics": ["state"],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    other_user = User(
+        email=f"share_other_{datetime.now(timezone.utc).timestamp()}@example.com",
+        hashed_password="not-a-real-hash",
+    )
+    db_session.add(other_user)
+    db_session.commit()
+    db_session.refresh(other_user)
+    from app.core.security import create_access_token
+
+    token = create_access_token({"sub": str(other_user.id)})
+    other_headers = {"Authorization": f"Bearer {token}"}
+
+    listing = client.get("/export/doctor-report/shares", headers=other_headers)
+    assert listing.status_code == 200
+    assert listing.json() == []
+    revoke = client.delete(
+        f"/export/doctor-report/shares/{created.json()['id']}",
+        headers=other_headers,
+    )
+    assert revoke.status_code == 404
+
+
+def test_doctor_report_share_rejects_invalid_period_and_metrics(client, auth_headers):
+    today = date.today()
+    invalid_period = client.post(
+        "/export/doctor-report/shares",
+        headers=auth_headers,
+        json={
+            "start_date": today.isoformat(),
+            "end_date": (today - timedelta(days=1)).isoformat(),
+            "metrics": ["state"],
+        },
+    )
+    assert invalid_period.status_code == 422
+
+    invalid_metrics = client.post(
+        "/export/doctor-report/shares",
+        headers=auth_headers,
+        json={
+            "start_date": today.isoformat(),
+            "end_date": today.isoformat(),
+            "metrics": ["not_a_metric"],
+        },
+    )
+    assert invalid_metrics.status_code == 422
