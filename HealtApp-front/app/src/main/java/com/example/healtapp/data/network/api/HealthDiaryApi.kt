@@ -18,6 +18,8 @@ interface HealthDiaryApi {
 
     @GET("health-diary/symptoms")
     suspend fun getSymptoms(
+        @Query("start_at") startAt: String? = null,
+        @Query("end_at") endAt: String? = null,
         @Query("limit") limit: Int = 100,
         @Query("offset") offset: Int = 0,
     ): List<SymptomEntryDto>
@@ -38,6 +40,8 @@ interface HealthDiaryApi {
 
     @GET("health-diary/medication-intakes")
     suspend fun getMedicationIntakes(
+        @Query("start_at") startAt: String? = null,
+        @Query("end_at") endAt: String? = null,
         @Query("limit") limit: Int = 100,
         @Query("offset") offset: Int = 0,
     ): List<MedicationIntakeDto>
