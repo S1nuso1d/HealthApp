@@ -1,9 +1,17 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class SymptomEntryCreate(BaseModel):
+    @field_validator("symptom")
+    @classmethod
+    def validate_symptom(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Название симптома не может быть пустым")
+        return value
+
     symptom: str = Field(min_length=1, max_length=120)
     severity: int | None = Field(default=None, ge=1, le=10)
     occurred_at: datetime
@@ -19,6 +27,14 @@ class SymptomEntryOut(SymptomEntryCreate):
 
 
 class MedicationIntakeCreate(BaseModel):
+    @field_validator("medication_name")
+    @classmethod
+    def validate_medication_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Название лекарства не может быть пустым")
+        return value
+
     medication_name: str = Field(min_length=1, max_length=120)
     dosage: str | None = Field(default=None, max_length=80)
     taken_at: datetime
