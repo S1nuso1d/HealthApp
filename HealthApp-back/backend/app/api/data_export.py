@@ -318,51 +318,13 @@ DOCTOR_REPORT_METRICS = {
 }
 
 
-@router.get(
-    "/doctor-report",
-    summary="Данные для медицинского отчёта за произвольный период",
-    description=(
-        "Возвращает только выбранные категории фактически сохранённых записей. "
-        "Отсутствующие измерения не заменяются нулевыми значениями."
-    ),
-)
-def export_doctor_report(
+def _build_doctor_report(
     start_date: date,
     end_date: date,
-    metrics: str = Query(
-        default="sleep,hydration,nutrition,activity,state,measurements",
-        description="Категории через запятую: sleep, hydration, nutrition, activity, state, measurements, symptoms, medication_intakes",
-    ),
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
-):
-    if start_date > end_date:
-        raise HTTPException(status_code=422, detail="Дата начала позже даты окончания")
-
-    today = datetime.now(timezone.utc).date()
-    if end_date > today:
-        raise HTTPException(status_code=422, detail="Дата окончания не может быть в будущем")
-
-    period_days = (end_date - start_date).days + 1
-    if period_days > MAX_PERIOD_DAYS:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Максимальный период отчёта — {MAX_PERIOD_DAYS} дней",
-        )
-
-    selected = {item.strip().lower() for item in metrics.split(",") if item.strip()}
-    unknown = selected - DOCTOR_REPORT_METRICS
-    if not selected or unknown:
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "message": "Передан неизвестный или пустой набор показателей",
-                "allowed_metrics": sorted(DOCTOR_REPORT_METRICS),
-                "unknown_metrics": sorted(unknown),
-            },
-        )
-
-    enforce_key_limit(f"export:{current_user.id}", "10/3600")
+    selected: set[str],
+    current_user: User,
+    db: Session,
+) -> dict:
     start_dt = datetime.combine(start_date, time.min).replace(tzinfo=timezone.utc)
     end_dt = datetime.combine(end_date, time.max).replace(tzinfo=timezone.utc)
     report_data = {}
@@ -567,6 +529,53 @@ def export_doctor_report(
         ),
     }
 
+@router.get(
+    "/doctor-report",
+    summary="Данные для медицинского отчёта за произвольный период",
+    description=(
+        "Возвращает только выбранные категории фактически сохранённых записей. "
+        "Отсутствующие измерения не заменяются нулевыми значениями."
+    ),
+)
+def export_doctor_report(
+    start_date: date,
+    end_date: date,
+    metrics: str = Query(
+        default="sleep,hydration,nutrition,activity,state,measurements",
+        description="Категории через запятую: sleep, hydration, nutrition, activity, state, measurements, symptoms, medication_intakes",
+    ),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if start_date > end_date:
+        raise HTTPException(status_code=422, detail="Дата начала позже даты окончания")
+
+    today = datetime.now(timezone.utc).date()
+    if end_date > today:
+        raise HTTPException(status_code=422, detail="Дата окончания не может быть в будущем")
+
+    period_days = (end_date - start_date).days + 1
+    if period_days > MAX_PERIOD_DAYS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Максимальный период отчёта — {MAX_PERIOD_DAYS} дней",
+        )
+
+    selected = {item.strip().lower() for item in metrics.split(",") if item.strip()}
+    unknown = selected - DOCTOR_REPORT_METRICS
+    if not selected or unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Передан неизвестный или пустой набор показателей",
+                "allowed_metrics": sorted(DOCTOR_REPORT_METRICS),
+                "unknown_metrics": sorted(unknown),
+            },
+        )
+
+    enforce_key_limit(f"export:{current_user.id}", "10/3600")
+    return _build_doctor_report(start_date, end_date, selected, current_user, db)
+
 
 def _utc_datetime(value: datetime) -> datetime:
     """SQLite may return naive datetimes for timezone-aware columns."""
@@ -712,6 +721,7 @@ def get_shared_doctor_report(
         # Do not reveal whether an unknown token ever existed.
         raise HTTPException(status_code=404, detail="Ссылка недействительна или срок её действия истёк")
 
+    enforce_key_limit(f"doctor-report-share:{share.id}", "30/3600")
     now = datetime.now(timezone.utc)
     if share.revoked_at is not None:
         outcome = "revoked"
@@ -733,16 +743,9 @@ def get_shared_doctor_report(
     if outcome != "allowed":
         raise HTTPException(status_code=404, detail="Ссылка недействительна или срок её действия истёк")
 
-    enforce_key_limit(f"doctor-report-share:{share.id}", "30/3600")
     owner = db.query(User).filter(User.id == share.user_id).first()
     if owner is None:
         raise HTTPException(status_code=404, detail="Ссылка недействительна или срок её действия истёк")
 
     selected = json.loads(share.metrics)
-    return export_doctor_report(
-        start_date=share.start_date,
-        end_date=share.end_date,
-        metrics=",".join(selected),
-        current_user=owner,
-        db=db,
-    )
+    return _build_doctor_report(share.start_date, share.end_date, set(selected), owner, db)
