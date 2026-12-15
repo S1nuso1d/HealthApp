@@ -494,6 +494,8 @@ def test_doctor_report_share_returns_report_and_stores_only_token_hash(client, a
     opened = client.get(urlparse(body["share_url"]).path)
     assert opened.status_code == 200, opened.text
     assert opened.json()["selected_metrics"] == ["state", "symptoms"]
+    assert opened.headers["cache-control"] == "no-store, private"
+    assert opened.headers["referrer-policy"] == "no-referrer"
     assert set(opened.json()["data"]) == {"state", "symptoms"}
 
     access = db_session.query(DoctorReportShareAccess).filter_by(share_id=stored.id).one()
