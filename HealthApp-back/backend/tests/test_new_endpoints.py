@@ -617,3 +617,19 @@ def test_doctor_report_share_rejects_invalid_period_and_metrics(client, auth_hea
         },
     )
     assert invalid_metrics.status_code == 422
+
+
+def test_health_diary_rejects_blank_labels(client, auth_headers):
+    now = datetime.now(timezone.utc).isoformat()
+    symptom = client.post(
+        "/health-diary/symptoms",
+        headers=auth_headers,
+        json={"symptom": "   ", "occurred_at": now},
+    )
+    medication = client.post(
+        "/health-diary/medication-intakes",
+        headers=auth_headers,
+        json={"medication_name": "   ", "taken_at": now},
+    )
+    assert symptom.status_code == 422
+    assert medication.status_code == 422
