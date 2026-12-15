@@ -11,6 +11,13 @@ interface ExportApi {
     @GET("export/report")
     suspend fun getReport(@Query("days") days: Int = 30): ExportReportDto
 
+    @GET("export/doctor-report")
+    suspend fun getDoctorReport(
+        @Query("start_date") startDate: String,
+        @Query("end_date") endDate: String,
+        @Query("metrics") metrics: String,
+    ): DoctorReportDto
+
     @Streaming
     @GET("export/csv")
     suspend fun getCsv(@Query("days") days: Int = 90): ResponseBody
