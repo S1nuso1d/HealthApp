@@ -81,7 +81,12 @@ object HealthNotificationHelper {
                 if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT,
             )
             .build()
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        try {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Разрешение могло быть отозвано между проверкой и отправкой.
+            return
+        }
     }
 
     fun hydrationReminder(context: Context) {
