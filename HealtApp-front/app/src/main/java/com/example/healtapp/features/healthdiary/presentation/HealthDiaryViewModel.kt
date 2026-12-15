@@ -27,6 +27,8 @@ private fun toDiaryInput(value: String): String =
         diaryInputFormatter.format(
             Instant.parse(value).atZone(ZoneId.systemDefault()).toLocalDateTime(),
         )
+    }.recoverCatching {
+        diaryInputFormatter.format(LocalDateTime.parse(value))
     }.getOrDefault("")
 
 private fun toApiDateTime(value: String): String? =
