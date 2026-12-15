@@ -308,7 +308,7 @@ object HealthReportExporter {
         }
         canvas.drawText(chart.title, 40f, 64f, paint)
         paint.textSize = 10f
-        canvas.drawText("Только дни с фактическими записями · \${chart.unit}", 40f, 86f, paint)
+        canvas.drawText("Только дни с фактическими записями · ${chart.unit}", 40f, 86f, paint)
 
         val left = 58f
         val top = 130f
