@@ -80,6 +80,45 @@ object HealthReportExporter {
             "symptoms" to "Симптомы",
             "medication_intakes" to "Фактический приём лекарств",
         )
+        val fieldNames = mapOf(
+            "started_at" to "Начало",
+            "ended_at" to "Окончание",
+            "recorded_at" to "Дата и время",
+            "duration_hours" to "Продолжительность, ч",
+            "quality_score" to "Оценка качества",
+            "deep_sleep_minutes" to "Глубокий сон, мин",
+            "rem_sleep_minutes" to "Быстрый сон (REM), мин",
+            "amount_ml" to "Объём, мл",
+            "drink_type" to "Тип напитка",
+            "meal_type" to "Приём пищи",
+            "name" to "Название",
+            "calories" to "Калорийность, ккал",
+            "protein_g" to "Белки, г",
+            "fat_g" to "Жиры, г",
+            "carbs_g" to "Углеводы, г",
+            "activity_type" to "Вид активности",
+            "duration_minutes" to "Продолжительность, мин",
+            "steps" to "Шаги",
+            "distance_km" to "Расстояние, км",
+            "calories_burned" to "Сожжено, ккал",
+            "average_heart_rate" to "Средний пульс, уд/мин",
+            "mood" to "Настроение",
+            "energy" to "Энергия",
+            "stress" to "Стресс",
+            "focus" to "Концентрация",
+            "wellbeing" to "Самочувствие",
+            "notes" to "Заметки",
+            "symptom" to "Симптом",
+            "severity" to "Выраженность, из 10",
+            "medication_name" to "Препарат",
+            "dosage" to "Дозировка",
+            "period_end" to "Окончание периода",
+            "metric" to "Показатель",
+            "value1" to "Значение",
+            "value2" to "Дополнительное значение",
+            "text_value" to "Текстовое значение",
+            "source" to "Источник данных",
+        )
         return buildString {
             appendLine("HealthApp — медицинский отчёт")
             appendLine("Период: ${report.meta.startDate.orEmpty()} — ${report.meta.endDate.orEmpty()}")
@@ -93,7 +132,9 @@ object HealthReportExporter {
                     records.forEachIndexed { index, record ->
                         appendLine("Запись ${index + 1}")
                         record.forEach { (field, value) ->
-                            if (value != null) appendLine("• $field: $value")
+                            if (value != null) {
+                                appendLine("• ${fieldNames[field] ?: field}: $value")
+                            }
                         }
                     }
                 }
@@ -183,18 +224,50 @@ object HealthReportExporter {
         val margin = 40f
         val lineHeight = 16f
         val linesPerPage = ((pageHeight - margin * 2) / lineHeight).toInt()
-        lines.chunked(linesPerPage.coerceAtLeast(1)).forEachIndexed { index, pageLines ->
+        val maxTextWidth = pageWidth - margin * 2
+        val wrappedLines = lines.flatMap { line -> wrapPdfLine(line, paint, maxTextWidth) }
+        wrappedLines.chunked(linesPerPage.coerceAtLeast(1)).forEachIndexed { index, pageLines ->
             val page = document.startPage(
                 PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create(),
             )
             var y = margin + 12f
             pageLines.forEach { line ->
-                page.canvas.drawText(line.take(90), margin, y, paint)
+                page.canvas.drawText(line, margin, y, paint)
                 y += lineHeight
             }
             document.finishPage(page)
         }
-        file.outputStream().use { document.writeTo(it) }
-        document.close()
+        try {
+            file.outputStream().use { document.writeTo(it) }
+        } finally {
+            document.close()
+        }
+    }
+
+    private fun wrapPdfLine(line: String, paint: Paint, maxWidth: Float): List<String> {
+        if (line.isEmpty()) return listOf("")
+        val result = mutableListOf<String>()
+        var current = StringBuilder()
+        line.split(Regex("\\s+")).forEach { word ->
+            val candidate = if (current.isEmpty()) word else "$current $word"
+            if (paint.measureText(candidate) <= maxWidth) {
+                current = StringBuilder(candidate)
+            } else {
+                if (current.isNotEmpty()) result += current.toString()
+                current = StringBuilder()
+                var remaining = word
+                while (remaining.isNotEmpty() && paint.measureText(remaining) > maxWidth) {
+                    var splitAt = remaining.length
+                    while (splitAt > 1 && paint.measureText(remaining.substring(0, splitAt)) > maxWidth) {
+                        splitAt--
+                    }
+                    result += remaining.substring(0, splitAt)
+                    remaining = remaining.substring(splitAt)
+                }
+                current.append(remaining)
+            }
+        }
+        if (current.isNotEmpty()) result += current.toString()
+        return result.ifEmpty { listOf("") }
     }
 }
