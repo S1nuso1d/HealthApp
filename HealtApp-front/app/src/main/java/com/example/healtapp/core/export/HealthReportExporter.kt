@@ -77,6 +77,8 @@ object HealthReportExporter {
             "activity" to "Активность",
             "state" to "Самочувствие",
             "measurements" to "Измерения",
+            "symptoms" to "Симптомы",
+            "medication_intakes" to "Фактический приём лекарств",
         )
         return buildString {
             appendLine("HealthApp — медицинский отчёт")
