@@ -1,5 +1,8 @@
 package com.example.healtapp.features.sleep.audio
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -8,12 +11,14 @@ import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.ArrayDeque
+import androidx.core.content.ContextCompat
 import kotlin.math.sqrt
 
 /**
  * Monitors ambient audio and saves short WAV clips when activity is detected.
  */
 class SleepSoundRecorderEngine(
+    private val context: Context,
     private val storage: SleepSoundStorage,
     private val onClipSaved: (SleepSoundClip) -> Unit,
     private val onTick: (clipsCount: Int, isRecordingClip: Boolean) -> Unit,
@@ -42,17 +47,27 @@ class SleepSoundRecorderEngine(
         val sampleRate = SAMPLE_RATE
         val channelConfig = AudioFormat.CHANNEL_IN_MONO
         val audioFormat = AudioFormat.ENCODING_PCM_16BIT
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            onTick(clipsThisSession, false)
+            return
+        }
+
         val minBuffer = AudioRecord.getMinBufferSize(sampleRate, channelConfig, audioFormat)
         if (minBuffer <= 0) return
 
         val bufferSize = minBuffer * 2
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            sampleRate,
-            channelConfig,
-            audioFormat,
-            bufferSize,
-        )
+        val recorder = try {
+            AudioRecord(
+                MediaRecorder.AudioSource.MIC,
+                sampleRate,
+                channelConfig,
+                audioFormat,
+                bufferSize,
+            )
+        } catch (_: SecurityException) {
+            onTick(clipsThisSession, false)
+            return
+        }
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
             recorder.release()
             return
@@ -69,7 +84,18 @@ class SleepSoundRecorderEngine(
         var clipPeakRms = 0.0
         var clipStartedAt = 0L
 
-        recorder.startRecording()
+        try {
+            recorder.startRecording()
+        } catch (_: SecurityException) {
+            recorder.release()
+            onTick(clipsThisSession, false)
+            return
+        } catch (_: IllegalStateException) {
+            recorder.release()
+            onTick(clipsThisSession, false)
+            return
+        }
+
         try {
             while (running) {
                 val read = recorder.read(readBuffer, 0, readBuffer.size)
