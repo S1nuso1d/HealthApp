@@ -335,6 +335,7 @@ fun AppNavGraph() {
                     onOpenCycle = { navController.navigateFeature(NavRoutes.Cycle.route) },
                     onOpenServerConnection = { navController.navigateFeature(NavRoutes.ServerConnection.route) },
                     onOpenDataImport = { navController.navigateFeature(NavRoutes.DataImport.route) },
+                    onOpenDoctorReport = { navController.navigateFeature(NavRoutes.DoctorReport.route) },
                     onLogout = { AppRefreshBus.notifyLogout() },
                 )
             }
