@@ -239,3 +239,88 @@ def test_cycle_insights_returns_phase_stats(client, auth_headers, db_session):
     assert body["current_phase"] in {"menstrual", "follicular", "ovulation", "luteal"}
     assert "recovery_tip" in body
     assert "activity_minutes" in body["phase_stats"][0]
+
+
+
+# --------------------------------------------------------------------------
+# Конструктор медицинского отчёта
+# --------------------------------------------------------------------------
+
+
+def test_doctor_report_uses_selected_metrics_and_exact_date_range(
+    client, auth_headers, db_session
+):
+    from app.models.health_sample import HealthSample
+
+    user = _current_user(db_session)
+    now = datetime.now(timezone.utc)
+    db_session.add(
+        HealthSample(
+            user_id=user.id,
+            recorded_at=now,
+            metric="heart_rate_bpm",
+            value1=72,
+            source="health_connect",
+        )
+    )
+    db_session.add(
+        HealthSample(
+            user_id=user.id,
+            recorded_at=now - timedelta(days=3),
+            metric="heart_rate_bpm",
+            value1=80,
+            source="health_connect",
+        )
+    )
+    db_session.commit()
+
+    today = date.today().isoformat()
+    response = client.get(
+        f"/export/doctor-report?start_date={today}&end_date={today}"
+        "&metrics=measurements",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["meta"]["period_days"] == 1
+    assert body["selected_metrics"] == ["measurements"]
+    assert set(body["data"]) == {"measurements"}
+    assert len(body["data"]["measurements"]) == 1
+    assert body["data"]["measurements"][0]["value1"] == 72
+    assert body["data"]["measurements"][0]["metric"] == "heart_rate_bpm"
+
+
+def test_doctor_report_rejects_invalid_period_and_unknown_metric(client, auth_headers):
+    today = date.today()
+    reversed_period = client.get(
+        f"/export/doctor-report?start_date={today}&end_date={today - timedelta(days=1)}",
+        headers=auth_headers,
+    )
+    assert reversed_period.status_code == 422
+
+    unknown_metric = client.get(
+        f"/export/doctor-report?start_date={today}&end_date={today}&metrics=unknown",
+        headers=auth_headers,
+    )
+    assert unknown_metric.status_code == 422
+
+
+def test_doctor_report_rejects_period_over_one_year(client, auth_headers):
+    end = date.today()
+    start = end - timedelta(days=366)
+    response = client.get(
+        f"/export/doctor-report?start_date={start}&end_date={end}&metrics=state",
+        headers=auth_headers,
+    )
+    assert response.status_code == 422
+
+
+def test_doctor_report_does_not_return_unselected_categories(client, auth_headers):
+    today = date.today().isoformat()
+    response = client.get(
+        f"/export/doctor-report?start_date={today}&end_date={today}&metrics=state",
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["data"] == {"state": []}
