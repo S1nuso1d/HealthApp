@@ -70,35 +70,30 @@ class DoctorReportViewModel @Inject constructor(
         }
     }
 
-    private fun validatedPeriod(state: DoctorReportUiState): Pair<LocalDate, LocalDate>? {
+    fun loadReport() {
+        val state = _uiState.value
         val start = runCatching { LocalDate.parse(state.startDate) }.getOrNull()
         val end = runCatching { LocalDate.parse(state.endDate) }.getOrNull()
         if (start == null || end == null) {
             _uiState.update { it.copy(error = "Введите даты в формате ГГГГ-ММ-ДД") }
-            return null
+            return
         }
         if (start.isAfter(end)) {
             _uiState.update { it.copy(error = "Дата начала не может быть позже даты окончания") }
-            return null
+            return
         }
         if (end.isAfter(LocalDate.now())) {
             _uiState.update { it.copy(error = "Дата окончания не может быть в будущем") }
-            return null
+            return
         }
         if (ChronoUnit.DAYS.between(start, end) + 1 > 366) {
-            _uiState.update { it.copy(error = "Период не может превышать 366 дней") }
-            return null
+            _uiState.update { it.copy(error = "Период отчёта не может превышать 366 дней") }
+            return
         }
         if (state.selectedMetrics.isEmpty()) {
             _uiState.update { it.copy(error = "Выберите хотя бы одну категорию") }
-            return null
+            return
         }
-        return start to end
-    }
-
-    fun loadReport() {
-        val state = _uiState.value
-        if (validatedPeriod(state) == null) return
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, report = null) }
             runCatching {
@@ -142,10 +137,6 @@ class DoctorReportViewModel @Inject constructor(
 
     fun createShare() {
         val state = _uiState.value
-        if (validatedPeriod(state) == null) {
-            _uiState.update { it.copy(shareError = it.error ?: "Проверьте параметры отчёта") }
-            return
-        }
         if (state.report == null) {
             _uiState.update { it.copy(shareError = "Сначала сформируйте отчёт") }
             return
@@ -187,7 +178,16 @@ class DoctorReportViewModel @Inject constructor(
     fun revokeShare(shareId: Int) {
         viewModelScope.launch {
             runCatching { exportApi.revokeDoctorReportShare(shareId) }
-                .onSuccess { loadShares() }
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            shares = it.shares.map { share ->
+                                if (share.id == shareId) share.copy(isActive = false) else share
+                            },
+                        )
+                    }
+                    loadShares()
+                }
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(
