@@ -22,7 +22,7 @@ object HealthReportExporter {
             appendLine("HealthApp — отчёт о здоровье")
             appendLine(
                 "Период: ${report.meta?.startDate.orEmpty()} — ${report.meta?.endDate.orEmpty()} " +
-                    "(${report.meta?.periodDays ?: 30} дн.)",
+                    "(${report.meta?.periodDays?.let { "$it дн." } ?: "длительность не указана"})",
             )
             appendLine("Сформирован: ${LocalDate.now().format(dateFmt)}")
             appendLine()
@@ -48,10 +48,19 @@ object HealthReportExporter {
             if (report.daily.isNotEmpty()) {
                 appendLine("Дни")
                 report.daily.takeLast(31).forEach { day ->
-                    appendLine(
-                        "• ${day.date}: сон ${day.sleepHours ?: 0} ч, вода ${day.waterMl?.toInt() ?: 0} мл, " +
-                            "шаги ${day.steps ?: 0}, ккал ${day.calories?.toInt() ?: 0}",
-                    )
+                    val values = buildList {
+                        day.sleepHours?.let { add("сон ${"%.1f".format(it)} ч") }
+                        day.waterMl?.let { add("вода ${it.toInt()} мл") }
+                        day.steps?.let { add("шаги $it") }
+                        day.calories?.let { add("энергия ${it.toInt()} ккал") }
+                        day.caffeineMg?.let { add("кофеин ${it.toInt()} мг") }
+                        day.activeMinutes?.let { add("активность $it мин") }
+                        day.workouts?.let { add("тренировки $it") }
+                        day.stateScore?.let { add("состояние ${"%.1f".format(it)}") }
+                    }
+                    val details = values.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                        ?: "нет записанных показателей"
+                    appendLine("• ${day.date ?: "дата не указана"}: $details")
                 }
             }
             appendLine()
