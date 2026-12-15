@@ -106,6 +106,38 @@ fun HealthDiaryScreen(
             title = "История симптомов",
             subtitle = "Последние сохранённые наблюдения",
         )
+        FeatureGlassCard {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Период истории", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(
+                    value = state.filterStartDate,
+                    onValueChange = viewModel::updateFilterStartDate,
+                    label = { Text("С даты") },
+                    supportingText = { Text("ДД.ММ.ГГГГ · необязательно") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = state.filterEndDate,
+                    onValueChange = viewModel::updateFilterEndDate,
+                    label = { Text("По дату") },
+                    supportingText = { Text("ДД.ММ.ГГГГ · необязательно") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = viewModel::clearDateFilter) {
+                        Text("Сбросить")
+                    }
+                    TextButton(onClick = viewModel::applyDateFilter) {
+                        Text("Применить")
+                    }
+                }
+            }
+        }
         if (state.isLoading && state.symptoms.isEmpty() && state.medicationIntakes.isEmpty()) {
             CircularProgressIndicator()
         } else if (state.symptoms.isEmpty()) {
