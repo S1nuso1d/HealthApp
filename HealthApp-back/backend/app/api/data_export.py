@@ -15,7 +15,7 @@ import json
 import secrets
 from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
@@ -713,8 +713,13 @@ def revoke_doctor_report_share(
 def get_shared_doctor_report(
     token: str,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "no-store, private"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     share = db.query(DoctorReportShare).filter(
         DoctorReportShare.token_hash == token_hash,
