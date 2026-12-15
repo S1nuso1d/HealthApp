@@ -702,6 +702,40 @@ def test_medication_intake_snapshots_linked_reminder_details(client, auth_header
 
 
 
+
+def test_health_diary_history_supports_date_range_filters(client, auth_headers):
+    now = datetime.now(timezone.utc)
+    old = now - timedelta(days=5)
+    start = now - timedelta(days=1)
+    end = now + timedelta(minutes=1)
+
+    for symptom, occurred_at in (("Старый симптом", old), ("Актуальный симптом", now)):
+        response = client.post(
+            "/health-diary/symptoms",
+            headers=auth_headers,
+            json={"symptom": symptom, "occurred_at": occurred_at.isoformat()},
+        )
+        assert response.status_code == 201, response.text
+
+    for medication, taken_at in (("Старый препарат", old), ("Актуальный препарат", now)):
+        response = client.post(
+            "/health-diary/medication-intakes",
+            headers=auth_headers,
+            json={"medication_name": medication, "taken_at": taken_at.isoformat()},
+        )
+        assert response.status_code == 201, response.text
+
+    params = {"start_at": start.isoformat(), "end_at": end.isoformat()}
+    symptoms = client.get("/health-diary/symptoms", headers=auth_headers, params=params)
+    intakes = client.get("/health-diary/medication-intakes", headers=auth_headers, params=params)
+
+    assert symptoms.status_code == 200, symptoms.text
+    assert [item["symptom"] for item in symptoms.json()] == ["Актуальный симптом"]
+    assert intakes.status_code == 200, intakes.text
+    assert [item["medication_name"] for item in intakes.json()] == ["Актуальный препарат"]
+
+
+
 def test_goals_calendar_marks_only_recorded_metrics_as_available(client, auth_headers, db_session):
     from app.models.hydration import HydrationRecord
 
