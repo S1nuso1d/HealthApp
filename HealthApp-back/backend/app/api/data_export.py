@@ -10,26 +10,35 @@ from __future__ import annotations
 
 import csv
 import io
+import hashlib
+import json
+import secrets
 from datetime import date, datetime, time, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from app.core.rate_limit import enforce_key_limit
+from app.core.rate_limit import enforce_key_limit, rate_limit
 from app.db.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.daily_health_summary import DailyHealthSummary
 from app.models.hydration import HydrationRecord
 from app.models.health_sample import HealthSample
 from app.models.health_diary import MedicationIntake, SymptomEntry
+from app.models.doctor_report_share import DoctorReportShare, DoctorReportShareAccess
 from app.models.meal import MealRecord
 from app.models.profile import UserProfile
 from app.models.sleep import SleepRecord
 from app.models.user import User
 from app.models.user_state import UserState
 from app.services.health_score_service import compute_period_average_scores
+from app.schemas.doctor_report_share import (
+    DoctorReportShareCreate,
+    DoctorReportShareCreated,
+    DoctorReportShareOut,
+)
 
 router = APIRouter(prefix="/export", tags=["Export"])
 
@@ -557,3 +566,183 @@ def export_doctor_report(
             "медицинским заключением. Отсутствие записи не означает нулевое значение."
         ),
     }
+
+
+def _utc_datetime(value: datetime) -> datetime:
+    """SQLite may return naive datetimes for timezone-aware columns."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc)
+
+
+def _share_is_active(share: DoctorReportShare, now: datetime) -> bool:
+    return share.revoked_at is None and _utc_datetime(share.expires_at) > now
+
+
+@router.post(
+    "/doctor-report/shares",
+    response_model=DoctorReportShareCreated,
+    status_code=status.HTTP_201_CREATED,
+    summary="Создать временную ссылку на медицинский отчёт",
+)
+def create_doctor_report_share(
+    payload: DoctorReportShareCreate,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if payload.start_date > payload.end_date:
+        raise HTTPException(status_code=422, detail="Дата начала позже даты окончания")
+    today = datetime.now(timezone.utc).date()
+    if payload.end_date > today:
+        raise HTTPException(status_code=422, detail="Дата окончания не может быть в будущем")
+    period_days = (payload.end_date - payload.start_date).days + 1
+    if period_days > MAX_PERIOD_DAYS:
+        raise HTTPException(status_code=422, detail=f"Максимальный период отчёта — {MAX_PERIOD_DAYS} дней")
+
+    selected = {item.strip().lower() for item in payload.metrics if item.strip()}
+    unknown = selected - DOCTOR_REPORT_METRICS
+    if not selected or unknown:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": "Передан неизвестный или пустой набор показателей",
+                "allowed_metrics": sorted(DOCTOR_REPORT_METRICS),
+                "unknown_metrics": sorted(unknown),
+            },
+        )
+
+    raw_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(hours=payload.expires_in_hours)
+    share = DoctorReportShare(
+        user_id=current_user.id,
+        token_hash=token_hash,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        metrics=json.dumps(sorted(selected)),
+        expires_at=expires_at,
+    )
+    db.add(share)
+    db.commit()
+    db.refresh(share)
+
+    share_url = str(request.url_for("get_shared_doctor_report", token=raw_token))
+    return DoctorReportShareCreated(
+        id=share.id,
+        share_url=share_url,
+        start_date=share.start_date,
+        end_date=share.end_date,
+        metrics=sorted(selected),
+        expires_at=expires_at,
+    )
+
+
+@router.get(
+    "/doctor-report/shares",
+    response_model=list[DoctorReportShareOut],
+    summary="Список созданных ссылок на медицинские отчёты",
+)
+def list_doctor_report_shares(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    now = datetime.now(timezone.utc)
+    shares = (
+        db.query(DoctorReportShare)
+        .filter(DoctorReportShare.user_id == current_user.id)
+        .order_by(DoctorReportShare.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    return [
+        DoctorReportShareOut(
+            id=share.id,
+            start_date=share.start_date,
+            end_date=share.end_date,
+            metrics=json.loads(share.metrics),
+            created_at=share.created_at,
+            expires_at=share.expires_at,
+            revoked_at=share.revoked_at,
+            is_active=_share_is_active(share, now),
+        )
+        for share in shares
+    ]
+
+
+@router.delete(
+    "/doctor-report/shares/{share_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Отозвать ссылку на медицинский отчёт",
+)
+def revoke_doctor_report_share(
+    share_id: int,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    share = db.query(DoctorReportShare).filter(
+        DoctorReportShare.id == share_id,
+        DoctorReportShare.user_id == current_user.id,
+    ).first()
+    if share is None:
+        raise HTTPException(status_code=404, detail="Ссылка не найдена")
+    if share.revoked_at is None:
+        share.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+    return None
+
+
+@router.get(
+    "/doctor-report/shared/{token}",
+    name="get_shared_doctor_report",
+    summary="Открыть медицинский отчёт по временной ссылке",
+    dependencies=[Depends(rate_limit("doctor_report_share", "20/60"))],
+)
+def get_shared_doctor_report(
+    token: str,
+    request: Request,
+    db: Session = Depends(get_db),
+):
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    share = db.query(DoctorReportShare).filter(
+        DoctorReportShare.token_hash == token_hash,
+    ).first()
+    if share is None:
+        # Do not reveal whether an unknown token ever existed.
+        raise HTTPException(status_code=404, detail="Ссылка недействительна или срок её действия истёк")
+
+    now = datetime.now(timezone.utc)
+    if share.revoked_at is not None:
+        outcome = "revoked"
+    elif _utc_datetime(share.expires_at) <= now:
+        outcome = "expired"
+    else:
+        outcome = "allowed"
+
+    db.add(
+        DoctorReportShareAccess(
+            share_id=share.id,
+            outcome=outcome,
+            client_ip=request.client.host if request.client else None,
+            user_agent=request.headers.get("user-agent", "")[:255] or None,
+        )
+    )
+    db.commit()
+
+    if outcome != "allowed":
+        raise HTTPException(status_code=404, detail="Ссылка недействительна или срок её действия истёк")
+
+    enforce_key_limit(f"doctor-report-share:{share.id}", "30/3600")
+    owner = db.query(User).filter(User.id == share.user_id).first()
+    if owner is None:
+        raise HTTPException(status_code=404, detail="Ссылка недействительна или срок её действия истёк")
+
+    selected = json.loads(share.metrics)
+    return export_doctor_report(
+        start_date=share.start_date,
+        end_date=share.end_date,
+        metrics=",".join(selected),
+        current_user=owner,
+        db=db,
+    )
