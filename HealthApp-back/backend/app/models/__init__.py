@@ -29,3 +29,4 @@ from app.models.idempotency_key import IdempotencyKey
 from app.models.community import (
     Community, CommunityAuditLog, CommunityComment, CommunityMember, CommunityPost, CommunityReaction, CommunityReport,
 )
+\nfrom app.models.health_diary import MedicationIntake, SymptomEntry\n
