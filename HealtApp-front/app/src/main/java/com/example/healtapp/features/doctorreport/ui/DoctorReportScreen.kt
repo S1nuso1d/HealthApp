@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.example.healtapp.core.export.HealthReportExporter
+import com.example.healtapp.core.common.ShareUtils
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -144,11 +145,80 @@ fun DoctorReportScreen(
                 ) {
                     Text("Экспортировать PDF")
                 }
+
+                Button(
+                    onClick = viewModel::createShare,
+                    enabled = !state.isCreatingShare,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (state.isCreatingShare) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text("Создать защищённую ссылку на 24 часа")
+                    }
+                }
+                state.shareError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                state.shareUrl?.let { url ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("Ссылка создана", style = MaterialTheme.typography.titleMedium)
+                            Text(url, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                "Действует до: ${state.shareExpiresAt.orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Button(
+                                onClick = { ShareUtils.shareText(context, url, "Отчёт HealthApp для врача") },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Поделиться ссылкой")
+                            }
+                        }
+                    }
+                }
                 exportError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 report.disclaimer?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
+
+        Text("Мои ссылки для врача", style = MaterialTheme.typography.titleMedium)
+        if (state.isLoadingShares && state.shares.isEmpty()) {
+            CircularProgressIndicator()
+        }
+        state.shares.forEach { share ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        "${share.startDate} — ${share.endDate}",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        "Категории: ${share.metrics.joinToString()}",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Text(
+                        if (share.isActive) "Активна до ${share.expiresAt}" else "Неактивна или отозвана",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (share.isActive) {
+                        Button(
+                            onClick = { viewModel.revokeShare(share.id) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Отозвать ссылку")
+                        }
+                    }
+                }
+            }
+        }
+        state.shareError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     }
 }
