@@ -324,3 +324,135 @@ def test_doctor_report_does_not_return_unselected_categories(client, auth_header
     )
     assert response.status_code == 200, response.text
     assert response.json()["data"] == {"state": []}
+
+
+
+# --------------------------------------------------------------------------
+# Симптомы и фактический приём лекарств
+# --------------------------------------------------------------------------
+
+
+def test_symptom_diary_create_and_list_is_user_scoped(client, auth_headers):
+    occurred_at = datetime.now(timezone.utc).isoformat()
+    created = client.post(
+        "/health-diary/symptoms",
+        headers=auth_headers,
+        json={
+            "symptom": "Головная боль",
+            "severity": 6,
+            "occurred_at": occurred_at,
+            "notes": "После обеда",
+        },
+    )
+    assert created.status_code == 201, created.text
+    assert created.json()["symptom"] == "Головная боль"
+    assert created.json()["severity"] == 6
+
+    listing = client.get("/health-diary/symptoms", headers=auth_headers)
+    assert listing.status_code == 200
+    assert len(listing.json()) == 1
+    assert listing.json()[0]["id"] == created.json()["id"]
+
+
+def test_symptom_diary_validates_severity(client, auth_headers):
+    response = client.post(
+        "/health-diary/symptoms",
+        headers=auth_headers,
+        json={
+            "symptom": "Головокружение",
+            "severity": 11,
+            "occurred_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_medication_intake_is_a_separate_confirmed_record(client, auth_headers):
+    response = client.post(
+        "/health-diary/medication-intakes",
+        headers=auth_headers,
+        json={
+            "medication_name": "Препарат А",
+            "dosage": "1 таблетка",
+            "taken_at": datetime.now(timezone.utc).isoformat(),
+            "notes": "Принято после еды",
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["medication_name"] == "Препарат А"
+    assert body["dosage"] == "1 таблетка"
+
+    listing = client.get("/health-diary/medication-intakes", headers=auth_headers)
+    assert listing.status_code == 200
+    assert len(listing.json()) == 1
+    assert listing.json()[0]["id"] == body["id"]
+
+
+def test_medication_intake_rejects_another_users_reminder(client, auth_headers, db_session):
+    from app.models.health import PillReminder
+    from app.models.user import User
+
+    other_user = User(
+        email=f"other_{datetime.now(timezone.utc).timestamp()}@example.com",
+        hashed_password="not-a-real-hash",
+    )
+    db_session.add(other_user)
+    db_session.commit()
+    db_session.refresh(other_user)
+    reminder = PillReminder(
+        user_id=other_user.id,
+        name="Чужое лекарство",
+        dosage="1 таблетка",
+        time_of_day=datetime.now(timezone.utc).time(),
+        is_active=True,
+    )
+    db_session.add(reminder)
+    db_session.commit()
+    db_session.refresh(reminder)
+
+    response = client.post(
+        "/health-diary/medication-intakes",
+        headers=auth_headers,
+        json={
+            "medication_name": "Препарат",
+            "taken_at": datetime.now(timezone.utc).isoformat(),
+            "reminder_id": reminder.id,
+        },
+    )
+    assert response.status_code == 404
+
+
+def test_doctor_report_includes_symptoms_and_confirmed_intakes(client, auth_headers):
+    now = datetime.now(timezone.utc)
+    today = now.date().isoformat()
+    symptom = client.post(
+        "/health-diary/symptoms",
+        headers=auth_headers,
+        json={
+            "symptom": "Кашель",
+            "severity": 3,
+            "occurred_at": now.isoformat(),
+        },
+    )
+    intake = client.post(
+        "/health-diary/medication-intakes",
+        headers=auth_headers,
+        json={
+            "medication_name": "Препарат Б",
+            "dosage": "5 мг",
+            "taken_at": now.isoformat(),
+        },
+    )
+    assert symptom.status_code == 201, symptom.text
+    assert intake.status_code == 201, intake.text
+
+    report = client.get(
+        f"/export/doctor-report?start_date={today}&end_date={today}"
+        "&metrics=symptoms,medication_intakes",
+        headers=auth_headers,
+    )
+    assert report.status_code == 200, report.text
+    data = report.json()["data"]
+    assert data["symptoms"][0]["symptom"] == "Кашель"
+    assert data["medication_intakes"][0]["medication_name"] == "Препарат Б"
