@@ -13,6 +13,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -91,6 +92,7 @@ private val reportFieldNames = mapOf(
     "source" to "Источник данных",
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DoctorReportScreen(
     onBack: () -> Unit,
