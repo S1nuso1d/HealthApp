@@ -12,6 +12,8 @@ concurrency:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
     defaults:
       run:
         working-directory: HealthApp-back/backend
@@ -31,6 +33,8 @@ jobs:
   backend-migrations-postgres:
     # Проверяет, что миграции применяются на чистой PostgreSQL (в production работает именно alembic)
     runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
     services:
       postgres:
         image: postgres:16
@@ -73,4 +77,4 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit tests + debug build
-        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
+        run: bash ./gradlew --no-daemon testDebugUnitTest assembleDebug lintDebug
