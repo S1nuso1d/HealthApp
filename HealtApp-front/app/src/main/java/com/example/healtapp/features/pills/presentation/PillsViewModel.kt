@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.data.network.dto.health.PillDto
+import com.example.healtapp.data.network.api.HealthDiaryApi
+import com.example.healtapp.data.network.dto.health.MedicationIntakeCreateDto
 import com.example.healtapp.data.preferences.PillDoseLogStore
 import com.example.healtapp.data.preferences.PillDoseStatus
 import com.example.healtapp.domain.repository.HealthRepository
@@ -16,12 +18,14 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.time.Instant
 
 data class PillsUiState(
     val isLoading: Boolean = false,
     val pills: List<PillDto> = emptyList(),
     val todayStatusByPillId: Map<Int, PillDoseStatus> = emptyMap(),
     val adherencePercent: Int? = null,
+    val pendingDoseIds: Set<Int> = emptySet(),
     val error: String? = null,
 )
 
@@ -30,6 +34,7 @@ class PillsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val healthRepository: HealthRepository,
     private val doseLogStore: PillDoseLogStore,
+    private val healthDiaryApi: HealthDiaryApi,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(PillsUiState())
@@ -61,12 +66,59 @@ class PillsViewModel @Inject constructor(
     }
 
     fun logDose(pillId: Int, status: PillDoseStatus) {
-        doseLogStore.logToday(pillId, status)
-        _uiState.update {
-            it.copy(
-                todayStatusByPillId = it.todayStatusByPillId + (pillId to status),
-                adherencePercent = doseLogStore.adherencePercent(7),
-            )
+        val current = _uiState.value
+        if (pillId in current.pendingDoseIds) return
+        if (current.todayStatusByPillId[pillId] == PillDoseStatus.Taken && status == PillDoseStatus.Skipped) {
+            _uiState.update {
+                it.copy(error = "Фактический приём уже сохранён. Удалить запись можно в истории приёма.")
+            }
+            return
+        }
+
+        if (status == PillDoseStatus.Skipped) {
+            doseLogStore.logToday(pillId, status)
+            _uiState.update {
+                it.copy(
+                    todayStatusByPillId = it.todayStatusByPillId + (pillId to status),
+                    adherencePercent = doseLogStore.adherencePercent(7),
+                    error = null,
+                )
+            }
+            return
+        }
+
+        val pill = current.pills.firstOrNull { it.id == pillId } ?: return
+        if (current.todayStatusByPillId[pillId] == PillDoseStatus.Taken) return
+        _uiState.update { it.copy(pendingDoseIds = it.pendingDoseIds + pillId, error = null) }
+        viewModelScope.launch {
+            runCatching {
+                healthDiaryApi.createMedicationIntake(
+                    MedicationIntakeCreateDto(
+                        medicationName = pill.name,
+                        dosage = pill.dosage,
+                        takenAt = Instant.now().toString(),
+                        reminderId = pillId,
+                    ),
+                )
+            }.onSuccess {
+                doseLogStore.logToday(pillId, PillDoseStatus.Taken)
+                _uiState.update { state ->
+                    state.copy(
+                        pendingDoseIds = state.pendingDoseIds - pillId,
+                        todayStatusByPillId = state.todayStatusByPillId + (pillId to PillDoseStatus.Taken),
+                        adherencePercent = doseLogStore.adherencePercent(7),
+                        error = null,
+                    )
+                }
+            }.onFailure { error ->
+                _uiState.update { state ->
+                    state.copy(
+                        pendingDoseIds = state.pendingDoseIds - pillId,
+                        error = error.message?.takeIf(String::isNotBlank)
+                            ?: "Не удалось сохранить подтверждение приёма. Проверьте подключение и повторите.",
+                    )
+                }
+            }
         }
     }
 
