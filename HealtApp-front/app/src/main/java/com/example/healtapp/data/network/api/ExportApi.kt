@@ -1,5 +1,6 @@
 package com.example.healtapp.data.network.api
 
+import com.example.healtapp.data.network.dto.export.DoctorReportDto
 import com.example.healtapp.data.network.dto.export.ExportReportDto
 import okhttp3.ResponseBody
 import retrofit2.http.GET
