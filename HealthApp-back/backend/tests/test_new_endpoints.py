@@ -354,6 +354,40 @@ def test_symptom_diary_create_and_list_is_user_scoped(client, auth_headers):
     assert listing.json()[0]["id"] == created.json()["id"]
 
 
+
+def test_symptom_diary_can_update_record_and_rejects_empty_patch(client, auth_headers):
+    created = client.post(
+        "/health-diary/symptoms",
+        headers=auth_headers,
+        json={
+            "symptom": "Головная боль",
+            "severity": 4,
+            "occurred_at": datetime.now(timezone.utc).isoformat(),
+            "notes": "До изменения",
+        },
+    )
+    assert created.status_code == 201, created.text
+    entry_id = created.json()["id"]
+
+    updated = client.patch(
+        f"/health-diary/symptoms/{entry_id}",
+        headers=auth_headers,
+        json={"symptom": "Мигрень", "severity": 7, "notes": None},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["symptom"] == "Мигрень"
+    assert updated.json()["severity"] == 7
+    assert updated.json()["notes"] is None
+
+    empty_patch = client.patch(
+        f"/health-diary/symptoms/{entry_id}",
+        headers=auth_headers,
+        json={},
+    )
+    assert empty_patch.status_code == 422
+
+
+
 def test_symptom_diary_validates_severity(client, auth_headers):
     response = client.post(
         "/health-diary/symptoms",
