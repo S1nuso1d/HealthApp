@@ -4,6 +4,7 @@ import com.example.healtapp.data.network.dto.health.MedicationIntakeCreateDto
 import com.example.healtapp.data.network.dto.health.MedicationIntakeDto
 import com.example.healtapp.data.network.dto.health.SymptomEntryCreateDto
 import com.example.healtapp.data.network.dto.health.SymptomEntryDto
+import com.example.healtapp.data.network.dto.health.SymptomEntryUpdateDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
