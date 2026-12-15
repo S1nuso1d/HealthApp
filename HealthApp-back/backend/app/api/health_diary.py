@@ -93,8 +93,9 @@ def create_medication_intake(
         ).first()
         if reminder is None:
             raise HTTPException(status_code=404, detail="Напоминание о лекарстве не найдено")
-        # Save a snapshot; later edits to the reminder must not rewrite history.
-        values["medication_name"] = values["medication_name"].strip()
+        # Snapshot the linked reminder name; later edits must not rewrite history.
+        # The dose may be overridden to reflect what was actually taken.
+        values["medication_name"] = reminder.name
         values["dosage"] = values["dosage"] or reminder.dosage
     entry = MedicationIntake(user_id=current_user.id, **values)
     db.add(entry)
