@@ -635,3 +635,32 @@ def test_health_diary_rejects_blank_labels(client, auth_headers):
     )
     assert symptom.status_code == 422
     assert medication.status_code == 422
+
+
+def test_medication_intake_snapshots_linked_reminder_details(client, auth_headers, db_session):
+    from app.models.health import PillReminder
+
+    user = _current_user(db_session)
+    reminder = PillReminder(
+        user_id=user.id,
+        name="Витамин D",
+        dosage="1000 МЕ",
+        time_of_day=datetime.now(timezone.utc).time(),
+        is_active=True,
+    )
+    db_session.add(reminder)
+    db_session.commit()
+    db_session.refresh(reminder)
+
+    response = client.post(
+        "/health-diary/medication-intakes",
+        headers=auth_headers,
+        json={
+            "medication_name": "Подменённое название",
+            "taken_at": datetime.now(timezone.utc).isoformat(),
+            "reminder_id": reminder.id,
+        },
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["medication_name"] == "Витамин D"
+    assert response.json()["dosage"] == "1000 МЕ"
