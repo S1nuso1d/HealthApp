@@ -68,7 +68,6 @@ object GoalsCalendarLiveMerge {
             has_any_data = hasAny,
             has_steps_data = day.has_steps_data || hasSteps,
             has_burned_data = day.has_burned_data || hasBurned,
-            has_any_data = hasAny,
             all_goals_met = allOk,
         )
     }
