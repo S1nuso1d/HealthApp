@@ -736,6 +736,43 @@ def test_health_diary_history_supports_date_range_filters(client, auth_headers):
 
 
 
+def test_goals_calendar_nutrition_uses_consumed_calories_and_personal_target(
+    client, auth_headers, db_session
+):
+    from app.models.meal import MealRecord
+
+    user = _current_user(db_session)
+    today = date.today()
+    _profile(db_session, user.id, target_daily_calories=2000)
+
+    db_session.add(
+        MealRecord(
+            user_id=user.id,
+            meal_type="lunch",
+            name="Обед",
+            calories=2000,
+            protein_g=80,
+            fat_g=60,
+            carbs_g=240,
+            meal_time=datetime.now(timezone.utc),
+            source="manual",
+        )
+    )
+    db_session.commit()
+
+    response = client.get(
+        f"/dashboard/goals-calendar?year={today.year}&month={today.month}",
+        headers=auth_headers,
+    )
+    assert response.status_code == 200, response.text
+    day = next(item for item in response.json()["days"] if item["date"] == today.isoformat())
+
+    assert day["has_consumed_data"] is True
+    assert day["calories_consumed"] == 2000
+    assert day["nutrition_progress"] == 1.0
+    assert day["nutrition_met"] is True
+
+
 def test_goals_calendar_marks_only_recorded_metrics_as_available(client, auth_headers, db_session):
     from app.models.hydration import HydrationRecord
 
