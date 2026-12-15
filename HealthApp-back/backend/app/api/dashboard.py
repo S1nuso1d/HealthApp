@@ -391,7 +391,7 @@ def get_goals_calendar(
         has_steps = steps > 0
         has_burned = calories_burned > 0
         has_consumed = cals_consumed > 0
-        has_any = has_sleep or has_water or has_steps or has_burned or has_consumed
+        has_any = has_sleep or has_water or has_steps or has_burned or has_consumed or bool(day_meals)
 
         sleep_prog = _progress(sleep_h, target_sleep) if has_sleep else 0.0
         water_prog = _progress(water, target_water) if has_water else 0.0
@@ -413,6 +413,11 @@ def get_goals_calendar(
                 nutrition_met=nutrition_ok,
                 all_goals_met=all_ok,
                 has_any_data=has_any,
+                has_sleep_data=has_sleep,
+                has_water_data=has_water,
+                has_steps_data=has_steps,
+                has_burned_data=has_burned,
+                has_consumed_data=has_consumed or bool(day_meals),
                 sleep_progress=round(sleep_prog, 3),
                 hydration_progress=round(water_prog, 3),
                 activity_progress=round(steps_prog, 3),
