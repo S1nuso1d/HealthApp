@@ -8,6 +8,7 @@ sealed class NavRoute(val route: String) {
     data object RegisterSetup : NavRoute("register_setup")
     data object Onboarding : NavRoute("onboarding")
     data object DemoFeatures : NavRoute("demo_features")
+    data object DoctorReport : NavRoute("doctor_report")
     data object Dashboard : NavRoute("dashboard")
     data object Profile : NavRoute("profile")
     data object Sleep : NavRoute("sleep")
@@ -53,6 +54,7 @@ object NavRoutes {
     val RegisterSetup = NavRoute.RegisterSetup
     val Onboarding = NavRoute.Onboarding
     val DemoFeatures = NavRoute.DemoFeatures
+    val DoctorReport = NavRoute.DoctorReport
     val Dashboard = NavRoute.Dashboard
     val Profile = NavRoute.Profile
     val Sleep = NavRoute.Sleep
