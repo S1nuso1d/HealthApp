@@ -48,3 +48,21 @@ class MedicationIntakeOut(MedicationIntakeCreate):
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
+
+
+
+class SymptomEntryUpdate(BaseModel):
+    symptom: str | None = Field(default=None, min_length=1, max_length=120)
+    severity: int | None = Field(default=None, ge=1, le=10)
+    occurred_at: datetime | None = None
+    notes: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("symptom")
+    @classmethod
+    def validate_symptom(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        if not value:
+            raise ValueError("Название симптома не может быть пустым")
+        return value
