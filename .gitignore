@@ -55,3 +55,10 @@ build/
 # Local-only tools and courses
 python-course/
 tools/
+
+# Local development artifacts
+/.c05-ui/
+/.h04-e2e/
+*.backup
+*.bak
+/HealthApp-back/backend/scripts/purge_users_keep_test.py
