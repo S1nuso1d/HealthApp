@@ -50,9 +50,7 @@ def create_activity(
         notes=data.notes,
         source=data.source,
     )
-    db.add(activity)
-    db.commit()
-    db.refresh(activity)
+    result = guard.save(activity, ActivityOut)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -65,7 +63,7 @@ def create_activity(
         "Обновлены данные активности",
     )
 
-    return guard.store(activity, ActivityOut)
+    return result
 
 
 @router.get("/today", response_model=ActivityOut | None)
@@ -130,6 +128,7 @@ def update_activity(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    guard: IdempotencyGuard = Depends(),
 ):
     activity = (
         db.query(ActivityRecord)
@@ -142,6 +141,7 @@ def update_activity(
     if not activity:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Запись активности не найдена")
 
+    guard.check_revision(activity)
     ensure_datetime_not_future(data.start_time)
     if data.end_time is not None:
         ensure_datetime_not_future(data.end_time)
@@ -164,9 +164,7 @@ def update_activity(
     activity.notes = data.notes
     activity.source = data.source
 
-    db.add(activity)
-    db.commit()
-    db.refresh(activity)
+    result = guard.save(activity, ActivityOut)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -179,7 +177,7 @@ def update_activity(
         "Обновлены данные активности",
     )
 
-    return activity
+    return result
 
 
 @router.delete("/{activity_id}")
@@ -188,6 +186,7 @@ def delete_activity(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    guard: IdempotencyGuard = Depends(),
 ):
     activity = (
         db.query(ActivityRecord)
@@ -200,8 +199,7 @@ def delete_activity(
     if not activity:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Запись активности не найдена")
 
-    db.delete(activity)
-    db.commit()
+    result = guard.delete(activity, "Запись активности удалена")
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -214,4 +212,4 @@ def delete_activity(
         "Удалена запись активности",
     )
 
-    return {"message": "Запись активности удалена"}
+    return result

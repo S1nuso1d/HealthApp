@@ -55,6 +55,18 @@ class WellnessRepositoryImpl @Inject constructor(
         )
     }
 
+    override suspend fun updateUserState(
+        id: Int,
+        request: UserStateCreateDto,
+    ) = runCatching {
+        statesApi.updateState(id, request)
+    }
+
+    override suspend fun deleteUserState(id: Int) = runCatching {
+        statesApi.deleteState(id)
+        Unit
+    }
+
     override suspend fun listUserStates() = runCatching { statesApi.listStates() }
 
     override suspend fun listActionPlan() = runCatching { actionPlanApi.list() }

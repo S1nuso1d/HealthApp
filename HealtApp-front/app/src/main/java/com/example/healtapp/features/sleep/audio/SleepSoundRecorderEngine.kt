@@ -1,5 +1,6 @@
 package com.example.healtapp.features.sleep.audio
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -17,6 +18,7 @@ class SleepSoundRecorderEngine(
     private val storage: SleepSoundStorage,
     private val onClipSaved: (SleepSoundClip) -> Unit,
     private val onTick: (clipsCount: Int, isRecordingClip: Boolean) -> Unit,
+    private val hasRecordAudioPermission: () -> Boolean,
 ) {
     @Volatile
     private var running = false
@@ -37,8 +39,13 @@ class SleepSoundRecorderEngine(
         workerThread = null
     }
 
+    @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     private fun monitorLoop() {
+        if (!hasRecordAudioPermission()) {
+            running = false
+            return
+        }
         val sampleRate = SAMPLE_RATE
         val channelConfig = AudioFormat.CHANNEL_IN_MONO
         val audioFormat = AudioFormat.ENCODING_PCM_16BIT

@@ -16,7 +16,7 @@ from datetime import datetime
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, verify_expected_owner
 from app.db.database import get_db
 from app.models.activity import ActivityRecord
 from app.models.health_sample import HealthSample
@@ -26,10 +26,13 @@ from app.models.sleep import SleepRecord
 from app.models.user import User
 from app.schemas.activity import ActivityCreate
 from app.schemas.hydration import HydrationCreate
-from app.schemas.import_schema import CsvImportBody, ImportBatchRequest, ImportBatchResponse
+from app.schemas.import_schema import (
+    CsvImportBody, ImportBatchRequest, ImportBatchResponse, ImportBatchResult,
+)
 from app.schemas.meal import MealCreate
 from app.schemas.sleep import SleepCreate
 from app.services.analytics_sync import rebuild_user_analytics
+from app.services.health_connect_import import apply_changes, sleep_values
 from app.services.realtime_manager import realtime_manager
 from app.services.smart_trigger_service import generate_smart_triggers_and_reminders
 
@@ -39,41 +42,19 @@ router = APIRouter(prefix="/import", tags=["Import"])
 
 
 def _sleep_record_for_user(user_id: int, sleep_data: SleepCreate) -> SleepRecord:
-    duration_hours = round(
-        (sleep_data.sleep_end - sleep_data.sleep_start).total_seconds() / 3600,
-        2,
-    )
-    if duration_hours <= 0:
-        raise ValueError("sleep_end must be after sleep_start")
-
-    sleep_efficiency = None
-    if sleep_data.time_in_bed_minutes and sleep_data.awake_time_minutes is not None:
-        asleep_minutes = sleep_data.time_in_bed_minutes - sleep_data.awake_time_minutes
-        if sleep_data.time_in_bed_minutes > 0:
-            sleep_efficiency = round((asleep_minutes / sleep_data.time_in_bed_minutes) * 100, 2)
-
-    return SleepRecord(
-        user_id=user_id,
-        sleep_start=sleep_data.sleep_start,
-        sleep_end=sleep_data.sleep_end,
-        duration_hours=duration_hours,
-        quality_score=sleep_data.quality_score,
-        deep_sleep_minutes=sleep_data.deep_sleep_minutes,
-        rem_sleep_minutes=sleep_data.rem_sleep_minutes,
-        awakenings_count=sleep_data.awakenings_count,
-        sleep_latency_minutes=sleep_data.sleep_latency_minutes,
-        awake_time_minutes=sleep_data.awake_time_minutes,
-        time_in_bed_minutes=sleep_data.time_in_bed_minutes,
-        sleep_efficiency=sleep_efficiency,
-        day_type=sleep_data.day_type,
-        notes=sleep_data.notes,
-        source=sleep_data.source or "import",
-    )
+    return SleepRecord(user_id=user_id, **sleep_values(sleep_data))
 
 
 def _apply_batch(db: Session, user: User, batch: ImportBatchResponse, request: ImportBatchRequest) -> None:
     for h in request.hydration:
         rt = h.record_time or datetime.now()
+        if h.source == "health_connect" and db.query(HydrationRecord.id).filter(
+            HydrationRecord.user_id == user.id,
+            HydrationRecord.record_time == rt,
+            HydrationRecord.amount_ml == float(h.amount_ml),
+            HydrationRecord.source == "health_connect",
+        ).first() is not None:
+            continue
         db.add(
             HydrationRecord(
                 user_id=user.id,
@@ -85,6 +66,13 @@ def _apply_batch(db: Session, user: User, batch: ImportBatchResponse, request: I
         batch.hydration_created += 1
 
     for m in request.meals:
+        if m.source == "health_connect" and db.query(MealRecord.id).filter(
+            MealRecord.user_id == user.id,
+            MealRecord.meal_time == m.meal_time,
+            MealRecord.name == m.name,
+            MealRecord.source == "health_connect",
+        ).first() is not None:
+            continue
         db.add(
             MealRecord(
                 user_id=user.id,
@@ -111,6 +99,13 @@ def _apply_batch(db: Session, user: User, batch: ImportBatchResponse, request: I
         batch.meals_created += 1
 
     for s in request.sleeps:
+        if s.source == "health_connect" and db.query(SleepRecord.id).filter(
+            SleepRecord.user_id == user.id,
+            SleepRecord.sleep_start == s.sleep_start,
+            SleepRecord.sleep_end == s.sleep_end,
+            SleepRecord.source == "health_connect",
+        ).first() is not None:
+            continue
         db.add(_sleep_record_for_user(user.id, s))
         batch.sleeps_created += 1
 
@@ -151,6 +146,16 @@ def _apply_batch(db: Session, user: User, batch: ImportBatchResponse, request: I
         batch.activities_created += 1
 
     for hs in request.health_samples:
+        if hs.source == "health_connect" and db.query(HealthSample.id).filter(
+            HealthSample.user_id == user.id,
+            HealthSample.recorded_at == hs.recorded_at,
+            HealthSample.period_end == hs.period_end,
+            HealthSample.metric == hs.metric,
+            HealthSample.value1 == hs.value1,
+            HealthSample.value2 == hs.value2,
+            HealthSample.source == "health_connect",
+        ).first() is not None:
+            continue
         db.add(
             HealthSample(
                 user_id=user.id,
@@ -248,36 +253,40 @@ def csv_text_to_batch(text: str) -> tuple[ImportBatchRequest, list[str]]:
     )
 
 
-@router.post("/batch", response_model=ImportBatchResponse)
+@router.post("/batch", response_model=ImportBatchResult)
 def import_batch(
     request: ImportBatchRequest,
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if not any(
-        [
-            request.hydration,
-            request.meals,
-            request.sleeps,
-            request.activities,
-            request.health_samples,
-        ]
-    ):
-        return ImportBatchResponse(
+    if request.changes and request.expected_user_id is None:
+        raise HTTPException(status_code=422, detail="Требуется expected_user_id")
+    if request.expected_user_id is not None:
+        verify_expected_owner(current_user.id, request.expected_user_id)
+    legacy = any((request.hydration, request.meals, request.sleeps,
+                  request.activities, request.health_samples))
+    if not legacy and not request.changes:
+        if "changes" in request.model_fields_set and request.expected_user_id is not None:
+            return ImportBatchResult()
+        return ImportBatchResult(
             errors=[
                 "Нет записей для импорта: в запросе пустые списки. "
                 "Если это Health Connect — за период могло не быть данных или они ещё не попали в Health Connect на телефоне."
             ],
         )
 
-    batch = ImportBatchResponse()
+    batch = ImportBatchResult()
     try:
-        _apply_batch(db, current_user, batch, request)
+        changed = request.changes and apply_changes(db, current_user.id, request.changes, batch)
+        if legacy:
+            _apply_batch(db, current_user, batch, request)
         db.commit()
+        if not legacy and not changed:
+            return batch
     except Exception as exc:  # noqa: BLE001
         db.rollback()
-        logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
+        logger.warning("import: не удалось сохранить пакет")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Импорт не выполнен: данные не прошли проверку или не удалось их сохранить",

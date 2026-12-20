@@ -297,7 +297,6 @@ fun AppNavGraph() {
                 ProfileScreen(
                     onOpenDataPrivacy = { navController.navigateFeature(NavRoutes.DataPrivacy.route) },
                     onOpenIntegrations = { navController.navigateFeature(NavRoutes.Integrations.route) },
-                    onOpenMiBandBle = { navController.navigateFeature(NavRoutes.MiBandBle.route) },
                     onOpenNotifications = { navController.navigateFeature(NavRoutes.Notifications.route) },
                     onOpenAchievements = { navController.navigateFeature(NavRoutes.Achievements.route) },
                     onOpenCommunity = { navController.navigateFeature(NavRoutes.Timeline.route) },

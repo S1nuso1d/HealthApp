@@ -66,13 +66,23 @@ import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.subtleFillGradient
+import com.example.healtapp.features.social.ClubSettingsPolicy
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CreateClubSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
-    onConfirm: (name: String, description: String?, rules: String?, avatarUri: Uri?) -> Unit,
+    onConfirm: (
+        name: String,
+        description: String?,
+        rules: String?,
+        avatarUri: Uri?,
+        visibility: String,
+        commentsEnabled: Boolean,
+        postingPolicy: String,
+        allowedReactions: List<String>,
+    ) -> Unit,
 ) {
     if (!visible) return
 
@@ -82,6 +92,10 @@ fun CreateClubSheet(
     var description by remember { mutableStateOf("") }
     var rules by remember { mutableStateOf("") }
     var avatarUri by remember { mutableStateOf<Uri?>(null) }
+    var visibility by remember { mutableStateOf(ClubSettingsPolicy.PUBLIC) }
+    var commentsEnabled by remember { mutableStateOf(true) }
+    var postingPolicy by remember { mutableStateOf(ClubSettingsPolicy.ALL_MEMBERS) }
+    var allowedReactions by remember { mutableStateOf(ClubSettingsPolicy.defaultAllowedReactions) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
 
     val trimmedName = name.trim()
@@ -200,6 +214,19 @@ fun CreateClubSheet(
                 )
             }
 
+            ClubControlsSection(
+                visibility = visibility,
+                onVisibilityChange = { visibility = it },
+                commentsEnabled = commentsEnabled,
+                onCommentsEnabledChange = { commentsEnabled = it },
+                allowedReactions = allowedReactions,
+                postingPolicy = postingPolicy,
+                onPostingPolicyChange = { postingPolicy = it },
+                onToggleReaction = { reaction ->
+                    allowedReactions = ClubSettingsPolicy.toggleReaction(allowedReactions, reaction)
+                },
+            )
+
             AppButton(
                 text = when {
                     !canCreate -> "Введите название (от 3 символов)"
@@ -211,6 +238,10 @@ fun CreateClubSheet(
                         description.trim().takeIf { it.isNotBlank() },
                         rules.trim().takeIf { it.isNotBlank() },
                         avatarUri,
+                        visibility,
+                        commentsEnabled,
+                        postingPolicy,
+                        allowedReactions,
                     )
                 },
                 enabled = canCreate,

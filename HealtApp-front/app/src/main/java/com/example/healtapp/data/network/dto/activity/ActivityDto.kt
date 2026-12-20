@@ -20,5 +20,6 @@ data class ActivityDto(
     val is_evening_activity: Boolean? = null,
     val notes: String? = null,
     val source: String,
-    val created_at: String? = null
+    val created_at: String? = null,
+    val revision: Int? = null,
 )

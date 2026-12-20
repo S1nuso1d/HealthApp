@@ -1,15 +1,18 @@
 package com.example.healtapp.data.healthconnect
 
-import android.util.Log
+import androidx.health.connect.client.permission.HealthPermission
+import com.example.healtapp.data.network.dto.dataimport.ImportBatchRequestDto
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.network.dto.dataimport.ImportBatchResponseDto
-import com.example.healtapp.domain.repository.ActivityRepository
 import com.example.healtapp.domain.repository.ImportRepository
-import com.example.healtapp.features.activity.presentation.ActivityStepsHelper
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,7 +33,6 @@ import kotlinx.coroutines.sync.withLock
 class HealthConnectForegroundSync @Inject constructor(
     private val healthConnectReader: HealthConnectReader,
     private val importRepository: ImportRepository,
-    private val activityRepository: ActivityRepository,
 ) {
 
     private val started = AtomicBoolean(false)
@@ -43,87 +45,136 @@ class HealthConnectForegroundSync @Inject constructor(
         owner.lifecycleScope.launch {
             owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 delay(INITIAL_DELAY_MS)
-                runQuietImport("foreground")
+                sync()
                 while (isActive) {
                     delay(PERIODIC_INTERVAL_MS)
-                    runQuietImport("periodic")
+                    sync()
                 }
             }
         }
     }
 
-    suspend fun importOnUserRequest(): Result<ImportBatchResponseDto> {
-        return importMutex.withLock {
-            executeImport().also { result ->
-                result.onSuccess { res ->
-                    val n = res.sleeps_created + res.activities_created + res.health_samples_created +
-                        res.meals_created
-                    if (n > 0) {
-                        Log.i(TAG, "User import: +$n (sleep=${res.sleeps_created})")
-                        AppRefreshBus.notifyDataChanged()
-                    }
-                }
+    private val store get() = healthConnectReader.store
+    private val session get() = healthConnectReader.session
+
+    suspend fun linked() = session.getUserId()?.let(store::linked) == true
+    suspend fun lastSuccess() = session.getUserId()?.let(store::success)
+
+    suspend fun disconnect() = withContext(Dispatchers.IO) {
+        session.getUserId()?.let(store::disconnect)
+    }
+
+    suspend fun forget(owner: Int) = withContext(Dispatchers.IO) {
+        importMutex.withLock { store.forget(owner) }
+    }
+
+    suspend fun importOnUserRequest() = sync()
+    suspend fun connectAndSync() = sync(connect = true)
+    suspend fun backgroundSync() = sync(background = true)
+
+    private suspend fun sync(
+        connect: Boolean = false,
+        background: Boolean = false,
+    ): Result<ImportBatchResponseDto> = withContext(Dispatchers.IO) {
+        val owner = session.getUserId()
+            ?: return@withContext Result.failure(IllegalStateException("Войдите в аккаунт"))
+        try {
+            importMutex.withLock {
+                check(owner == session.getUserId())
+                if (connect) store.link(owner)
+                check(store.linked(owner))
+                Result.success(execute(owner, background))
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            Result.failure(IOException("Синхронизация прервана. Повторите при доступной сети."))
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException("Проверьте подключение и разрешения в разделе «Интеграции»."))
         }
     }
 
-    private suspend fun runQuietImport(reason: String) {
-        importMutex.withLock {
-            executeImport()
-                .onSuccess { res ->
-                    val n = res.sleeps_created + res.activities_created + res.health_samples_created +
-                        res.meals_created
-                    if (n > 0) {
-                        Log.i(
-                            TAG,
-                            "Auto-import ($reason): +$n (sleep=${res.sleeps_created}, act=${res.activities_created}, samples=${res.health_samples_created})",
+    private suspend fun execute(owner: Int, background: Boolean): ImportBatchResponseDto {
+        val client = checkNotNull(healthConnectReader.getClient())
+        if (background) check(healthConnectReader.backgroundGranted())
+        val granted = client.permissionController.getGrantedPermissions()
+        val allowed = HealthConnectMapping.types.filterKeys { HealthPermission.getReadPermission(it) in granted }
+        check(allowed.isNotEmpty())
+        var total = ImportBatchResponseDto(applied = 0)
+        var partial = false
+        try {
+            for ((type, name) in allowed) {
+                val key = "$owner.$name"
+                suspend fun verify() {
+                    check(store.linked(owner) && session.getUserId() == owner)
+                    check(HealthPermission.getReadPermission(type) in client.permissionController.getGrantedPermissions())
+                    if (background) check(healthConnectReader.backgroundGranted())
+                }
+
+                suspend fun deliver(page: FeedPage) {
+                    for (chunk in page.changes.chunked(200)) {
+                        verify()
+                        val request = ImportBatchRequestDto(expected_user_id = owner, changes = chunk)
+                        val ack = importRepository.importBatch(request).getOrElse {
+                            if (it is retrofit2.HttpException && (it.code() == 429 || it.code() >= 500)) throw IOException()
+                            throw it
+                        }
+                        check(ack.acknowledges(chunk.size))
+                        total = total.copy(
+                            applied = (total.applied ?: 0) + chunk.size,
+                            sleeps_created = total.sleeps_created + ack.sleeps_created,
+                            meals_created = total.meals_created + ack.meals_created,
+                            activities_created = total.activities_created + ack.activities_created,
+                            health_samples_created = total.health_samples_created + ack.health_samples_created,
                         )
-                        AppRefreshBus.notifyDataChanged()
                     }
                 }
-                .onFailure { e ->
-                    Log.w(TAG, "importBatch failed ($reason)", e)
+
+                try {
+                    verify()
+                    store.pending(key)?.let { pending ->
+                        deliver(pending)
+                        store.save(key, pending.next)
+                    }
+                    drainFeed(
+                        saved = store.cursor(key),
+                        begin = { healthConnectReader.begin(client, type) },
+                        read = { cursor ->
+                            verify()
+                            try {
+                                healthConnectReader.page(client, type, cursor)
+                            } catch (e: IllegalArgumentException) {
+                                if (cursor.scanEnd != null && cursor.page == null) throw e
+                                null // invalid provider cursor, one bounded re-bootstrap
+                            }
+                        },
+                        deliver = { page ->
+                            if (page.changes.isNotEmpty()) {
+                                store.stage(key, page)
+                                deliver(page)
+                            }
+                        },
+                        save = { store.save(key, it) },
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: IOException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A rejected record must not block other permitted types.
+                    partial = true
                 }
-        }
-    }
-
-    private suspend fun executeImport(): Result<ImportBatchResponseDto> {
-        if (!healthConnectReader.isHealthConnectUsable()) {
-            return Result.failure(IllegalStateException("Health Connect недоступен на этом устройстве"))
-        }
-        if (!healthConnectReader.canRequestPermissions()) {
-            return Result.failure(IllegalStateException("Нельзя запросить доступ к Health Connect"))
-        }
-        val permitted = runCatching { healthConnectReader.areReadPermissionsGranted() }.getOrDefault(false)
-        if (!permitted) {
-            return Result.failure(
-                IllegalStateException("Нет разрешений на чтение Health Connect. Откройте «Интеграции» и выдайте доступ."),
-            )
-        }
-        removeDuplicateWalkRecordsBeforeImport()
-
-        val batch = healthConnectReader.buildImportPayload(DEFAULT_IMPORT_DAYS).getOrElse {
-            return Result.failure(it)
-        }
-        val result = importRepository.importBatch(batch)
-        result.onSuccess { removeDuplicateWalkRecordsBeforeImport() }
-        return result
-    }
-
-    /** Импорт каждые 10 мин создавал новую «ходьбу» на тот же день — удаляем дубли. */
-    private suspend fun removeDuplicateWalkRecordsBeforeImport() {
-        val history = activityRepository.getActivityHistory().getOrNull() ?: return
-        val toRemove = ActivityStepsHelper.walkDuplicateIdsToRemove(history)
-        toRemove.forEach { id ->
-            activityRepository.deleteActivity(id)
+            }
+            check(!partial && store.linked(owner) && session.getUserId() == owner)
+            store.complete(owner)
+            return total
+        } finally {
+            if ((total.applied ?: 0) > 0) AppRefreshBus.notifyDataChanged()
         }
     }
 
     private companion object {
-        private const val TAG = "HealthConnectFgSync"
-        private const val DEFAULT_IMPORT_DAYS = 14
-        /** Не конкурировать с первой загрузкой дашборда после входа. */
-        private const val INITIAL_DELAY_MS = 12_000L
-        private const val PERIODIC_INTERVAL_MS = 5L * 60L * 1000L
+        const val INITIAL_DELAY_MS = 3_000L
+        const val PERIODIC_INTERVAL_MS = 300_000L
     }
 }

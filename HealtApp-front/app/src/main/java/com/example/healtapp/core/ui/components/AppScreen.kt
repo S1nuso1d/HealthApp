@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,8 @@ fun AppScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = Dimens.ContentMaxWidth)
+                .align(androidx.compose.ui.Alignment.TopCenter)
                 .then(
                     if (scrollable) {
                         Modifier.verticalScroll(state = scrollState)

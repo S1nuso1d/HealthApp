@@ -9,6 +9,7 @@ import com.example.healtapp.data.network.dto.wellness.AnalyticsResponseDto
 import com.example.healtapp.data.network.dto.wellness.DashboardHomeDto
 import com.example.healtapp.data.network.dto.wellness.InsightItemDto
 import com.example.healtapp.data.network.dto.wellness.SmartReminderDto
+import com.example.healtapp.data.network.dto.wellness.UserStateCreateDto
 import com.example.healtapp.data.network.dto.wellness.UserStateDto
 
 interface WellnessRepository {
@@ -21,6 +22,8 @@ interface WellnessRepository {
         notes: String?,
         wellbeing: Int? = null,
     ): Result<UserStateDto>
+    suspend fun updateUserState(id: Int, request: UserStateCreateDto): Result<UserStateDto>
+    suspend fun deleteUserState(id: Int): Result<Unit>
     suspend fun listUserStates(): Result<List<UserStateDto>>
     suspend fun listActionPlan(): Result<List<ActionPlanDto>>
     suspend fun generateActionPlan(limit: Int = 5): Result<Int>

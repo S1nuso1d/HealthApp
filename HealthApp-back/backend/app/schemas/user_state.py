@@ -14,6 +14,7 @@ class UserStateCreate(BaseModel):
 
 
 class UserStateResponse(BaseModel):
+    revision: int
     id: int
     user_id: int
     mood: Optional[int] = None

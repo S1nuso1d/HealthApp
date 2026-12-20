@@ -34,7 +34,7 @@ object ReminderDataChecker {
         val history = activityRepository.getActivityHistory().getOrNull().orEmpty()
         val fromDb = ActivityStepsHelper.sumStepsForDate(history, today)
         val fromHc = healthConnectReader?.let { reader ->
-            runCatching { reader.readTodaySteps() }.getOrNull()
+            runCatching { if (reader.backgroundGranted()) reader.readTodaySteps() else null }.getOrNull()
         }
         return fromHc?.takeIf { it > 0 } ?: fromDb
     }

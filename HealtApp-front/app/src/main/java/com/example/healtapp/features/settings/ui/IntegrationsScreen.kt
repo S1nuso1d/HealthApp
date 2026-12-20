@@ -77,7 +77,7 @@ fun IntegrationsScreen(
     }
 
     val connectedCount = listOf(
-        uiState.healthConnectPermissionsGranted,
+        uiState.linked && uiState.healthConnectPermissionsGranted,
         uiState.fatSecretToken.isNotBlank(),
     ).count { it }
 
@@ -149,21 +149,28 @@ fun IntegrationsScreen(
                     }
 
                     if (uiState.healthConnectCanRequestPermissions) {
-                        SettingsInfoText(
-                            text = if (uiState.healthConnectPermissionsGranted) {
-                                "Доступ к сну и шагам выдан — можно синхронизировать."
-                            } else {
-                                "Нужны разрешения на чтение сна и шагов. Нажми кнопку — откроется экран Health Connect."
-                            },
+                        Text(
+                            text = "Доступные категории: ${uiState.healthConnectGrantedPermissionCount}/${uiState.healthConnectRequiredPermissionCount}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentSecondaryColor(),
                         )
-                        if (uiState.healthConnectPermissionsGranted) {
+                        uiState.healthConnectLastSuccessfulSyncAt?.let { lastSync ->
                             Text(
-                                text = "Для Mi Band 8 без Health Connect используйте раздел «Mi Band 8 — прямой BLE» ниже.",
+                                text = "Последний успешный импорт: $lastSync",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = contentSecondaryColor(),
                             )
                         }
-                        if (!uiState.healthConnectPermissionsGranted) {
+                        SettingsInfoText(
+                            text = when {
+                                !uiState.healthConnectPermissionsGranted && uiState.linked -> "Доступ отозван. Импорт приостановлен."
+                                !uiState.healthConnectPermissionsGranted -> "Разрешите чтение нужных категорий. Можно выбрать только одну."
+                                !uiState.linked -> "При подключении разрешённые записи за 14 дней и дальнейшие изменения будут отправляться в ваш аккаунт HealthApp."
+                                uiState.backgroundGranted -> "Подключено. Доступно фоновое обновление."
+                                else -> "Подключено. Обновляем при открытии приложения."
+                            },
+                        )
+                        if (uiState.healthConnectGrantedPermissionCount < uiState.healthConnectRequiredPermissionCount) {
                             AppButton(
                                 text = "Запросить разрешения",
                                 enabled = !uiState.isBusy,
@@ -177,14 +184,33 @@ fun IntegrationsScreen(
                                     }
                                 },
                             )
-                        } else {
+                        }
+                        if (uiState.healthConnectPermissionsGranted) {
                             AppButton(
-                                text = if (uiState.isBusy) "Синхронизация…" else "Импортировать в HealthApp",
+                                text = if (uiState.isBusy) "Синхронизация…" else if (uiState.linked) "Обновить сейчас" else "Подключить и импортировать",
                                 enabled = !uiState.isBusy,
-                                onClick = { viewModel.syncFromHealthConnect(14) },
+                                onClick = viewModel::syncFromHealthConnect,
                             )
                         }
                     }
+                }
+            }
+            if (uiState.linked) {
+                if (uiState.backgroundAvailable && !uiState.backgroundGranted) {
+                    AppButton(
+                        text = "Разрешить фоновое чтение",
+                        enabled = !uiState.isBusy,
+                        onClick = {
+                            runCatching {
+                                hcPermissionLauncher.launch(setOf(
+                                    androidx.health.connect.client.permission.HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND,
+                                ))
+                            }.onFailure { viewModel.reportHealthConnectPermissionError("Не удалось открыть разрешения") }
+                        },
+                    )
+                }
+                androidx.compose.material3.TextButton(onClick = viewModel::disconnectHealthConnect) {
+                    Text("Отключить синхронизацию")
                 }
             }
         }

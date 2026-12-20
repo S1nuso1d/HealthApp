@@ -6,6 +6,7 @@ from app.models.saved_dish import SavedDish
 from app.models.hydration import HydrationRecord
 from app.models.activity import ActivityRecord
 from app.models.health_sample import HealthSample
+from app.models.health_connect import HealthConnectRecord
 from app.models.user_state import UserState
 from app.models.analysis_run import AnalysisRun
 from app.models.saved_recommendation import SavedRecommendation

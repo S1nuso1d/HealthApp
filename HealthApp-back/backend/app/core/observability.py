@@ -141,7 +141,7 @@ def install_exception_handlers(app: FastAPI) -> None:
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
         return envelope(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            exc.errors(),
+            "Некорректный пакет импорта" if request.url.path == "/import/batch" else exc.errors(),
             current_request_id(),
         )
 

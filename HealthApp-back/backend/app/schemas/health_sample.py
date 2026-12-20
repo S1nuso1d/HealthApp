@@ -9,7 +9,8 @@ class HealthSampleCreate(BaseModel):
     Коды metric: heart_rate_bpm, blood_pressure_mmhg (value1 сист., value2 диаст.),
     spo2_percent, blood_glucose_mmol_l, weight_kg, height_cm, body_fat_percent,
     bmr_kcal, vo2_max, power_w, speed_m_s, distance_m, active_calories_kcal,
-    total_calories_kcal.
+    total_calories_kcal, resting_heart_rate_bpm, heart_rate_variability_ms,
+    body_temperature_celsius, hydration_liters.
     """
 
     recorded_at: datetime

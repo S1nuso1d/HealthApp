@@ -78,13 +78,15 @@ object WeeklySummaryCalculator {
         }
 
         val stepsByDay = mutableMapOf<LocalDate, Int>()
-        for (day in weekStart.datesUntil(periodEnd.plusDays(1))) {
+        var day = weekStart
+        while (!day.isAfter(periodEnd)) {
             val key = day.toString()
             val steps = when {
                 day == today && liveStepsToday != null && liveStepsToday > 0 -> liveStepsToday
                 else -> ActivityStepsHelper.sumStepsForDate(activityHistory, key)
             }
             if (steps > 0) stepsByDay[day] = steps
+            day = day.plusDays(1)
         }
 
         val caloriesByDay = mutableMapOf<LocalDate, Int>()

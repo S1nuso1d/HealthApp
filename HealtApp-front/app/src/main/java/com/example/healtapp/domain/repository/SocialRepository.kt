@@ -26,6 +26,14 @@ import com.example.healtapp.data.network.dto.social.ClubPollVoteDto
 import com.example.healtapp.data.network.dto.social.ClubUpdateDto
 import com.example.healtapp.data.network.dto.social.ClubMemberRoleUpdateDto
 import com.example.healtapp.data.network.dto.social.ClubNotificationDto
+import com.example.healtapp.data.network.dto.social.ClubJoinResultDto
+import com.example.healtapp.data.network.dto.social.ClubJoinRequestDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionCreateDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionDto
+import com.example.healtapp.data.network.dto.social.ClubReportReviewDto
+import com.example.healtapp.data.network.dto.social.ClubReportDto
+import com.example.healtapp.data.network.dto.social.ClubOwnershipTransferDto
+import com.example.healtapp.data.network.dto.social.ClubAuditLogDto
 
 interface SocialRepository {
     suspend fun getChallenges(): Result<List<ChallengeResponseDto>>
@@ -60,15 +68,29 @@ interface SocialRepository {
     suspend fun getClubs(): Result<List<ClubResponseDto>>
     suspend fun createClub(body: ClubCreateDto): Result<ClubResponseDto>
     suspend fun getClub(clubId: Int): Result<ClubResponseDto>
-    suspend fun joinClub(clubId: Int): Result<Map<String, String>>
+    suspend fun joinClub(clubId: Int): Result<ClubJoinResultDto>
     suspend fun leaveClub(clubId: Int): Result<Map<String, String>>
     suspend fun getClubMembers(clubId: Int): Result<List<ClubMemberResponseDto>>
     suspend fun updateClub(clubId: Int, body: ClubUpdateDto): Result<ClubResponseDto>
     suspend fun updateClubMemberRole(clubId: Int, userId: Int, body: ClubMemberRoleUpdateDto): Result<Map<String, String>>
     suspend fun removeClubMember(clubId: Int, userId: Int): Result<Map<String, String>>
+    suspend fun getMyClubJoinRequest(clubId: Int): Result<ClubJoinResultDto>
+    suspend fun cancelClubJoinRequest(clubId: Int): Result<Map<String, String>>
+    suspend fun getClubJoinRequests(clubId: Int, status: String = "pending"): Result<List<ClubJoinRequestDto>>
+    suspend fun approveClubJoinRequest(clubId: Int, requestId: Int): Result<Map<String, String>>
+    suspend fun rejectClubJoinRequest(clubId: Int, requestId: Int): Result<Map<String, String>>
+    suspend fun createClubRestriction(clubId: Int, userId: Int, body: ClubRestrictionCreateDto): Result<ClubRestrictionDto>
+    suspend fun getClubRestrictions(clubId: Int, type: String = "all"): Result<List<ClubRestrictionDto>>
+    suspend fun revokeClubRestriction(clubId: Int, userId: Int, restrictionId: Int): Result<Map<String, String>>
+    suspend fun getClubReports(clubId: Int, status: String = "open"): Result<List<ClubReportDto>>
+    suspend fun reviewClubReport(clubId: Int, reportId: Int, body: ClubReportReviewDto): Result<ClubReportDto>
+    suspend fun getClubAuditLog(clubId: Int): Result<List<ClubAuditLogDto>>
+    suspend fun transferClubOwnership(clubId: Int, body: ClubOwnershipTransferDto): Result<ClubResponseDto>
     suspend fun getClubNotificationsRecent(): Result<List<ClubNotificationDto>>
     suspend fun markClubNotificationRead(notificationId: Int): Result<Map<String, String>>
     suspend fun getClubPosts(clubId: Int): Result<List<ClubPostResponseDto>>
     suspend fun createClubPost(clubId: Int, body: ClubPostCreateDto): Result<ClubPostResponseDto>
     suspend fun voteClubPoll(clubId: Int, postId: Int, body: ClubPollVoteDto): Result<Map<String, String>>
+    suspend fun deleteClubPost(clubId: Int, postId: Int): Result<Map<String, String>>
+    suspend fun deleteClubComment(clubId: Int, postId: Int, commentId: Int): Result<Map<String, String>>
 }

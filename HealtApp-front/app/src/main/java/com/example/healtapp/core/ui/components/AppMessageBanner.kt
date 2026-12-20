@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import com.example.healtapp.core.ui.animation.AppAppearOnce
+import com.example.healtapp.core.ui.theme.Dimens
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,13 +55,13 @@ private fun AppMessageBannerContent(
     val (container, content, icon) = styleFor(type)
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Dimens.RadiusM),
         color = container,
-        border = BorderStroke(1.dp, content.copy(alpha = 0.22f)),
+        border = BorderStroke(Dimens.BorderWidth, content.copy(alpha = 0.22f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(horizontal = Dimens.SpaceM, vertical = Dimens.SpaceS),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
             verticalAlignment = Alignment.Top,
         ) {
             Icon(

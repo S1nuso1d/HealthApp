@@ -2,6 +2,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.idempotency import IdempotencyGuard
 from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.user import User
@@ -26,6 +27,7 @@ def create_user_state(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     new_state = UserState(
         user_id=current_user.id,
@@ -38,9 +40,7 @@ def create_user_state(
         notes=state_data.notes,
     )
 
-    db.add(new_state)
-    db.commit()
-    db.refresh(new_state)
+    result = guard.save(new_state, UserStateResponse)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -52,7 +52,7 @@ def create_user_state(
         "Обновлены данные состояния",
     )
 
-    return new_state
+    return result
 
 
 @router.get(
@@ -104,6 +104,28 @@ def get_user_state(
     return state
 
 
+@router.put("/{state_id}", response_model=UserStateResponse)
+def update_user_state(
+    state_id: int,
+    state_data: UserStateCreate,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
+):
+    state = get_user_state(state_id, current_user, db)
+    guard.check_revision(state)
+    for field, value in state_data.model_dump().items():
+        setattr(state, field, value)
+    result = guard.save(state, UserStateResponse)
+    rebuild_user_analytics(db, current_user.id, days=7)
+    generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
+    background_tasks.add_task(
+        realtime_manager.broadcast_user_update, current_user.id, "state", "Обновлены данные состояния"
+    )
+    return result
+
+
 @router.delete(
     "/{state_id}",
     summary="Удалить запись состояния",
@@ -115,6 +137,7 @@ def delete_user_state(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     state = (
         db.query(UserState)
@@ -131,8 +154,7 @@ def delete_user_state(
             detail="Запись состояния не найдена"
         )
 
-    db.delete(state)
-    db.commit()
+    result = guard.delete(state, "Запись состояния удалена")
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -144,4 +166,4 @@ def delete_user_state(
         "Удалена запись состояния",
     )
 
-    return {"message": "Запись состояния удалена"}
+    return result

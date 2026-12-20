@@ -25,6 +25,7 @@ import com.example.healtapp.core.ui.animation.appSelectionScale
 import com.example.healtapp.core.ui.theme.accentColor
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.isAppDarkTheme
 
 data class RoundedTabItem(
@@ -44,11 +45,11 @@ fun RoundedSectionTabs(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
     ) {
         tabs.forEach { tab ->
             val isSelected = selected == tab.index
-            val shape = RoundedCornerShape(20.dp)
+            val shape = RoundedCornerShape(Dimens.RadiusM)
             val borderColor = MaterialTheme.colorScheme.outline.copy(
                 alpha = if (isAppDarkTheme()) 0.25f else 0.12f,
             )
@@ -72,12 +73,12 @@ fun RoundedSectionTabs(
                                 shape,
                             )
                         } else {
-                            Modifier.border(1.dp, borderColor, shape)
+                            Modifier.border(Dimens.BorderWidth, borderColor, shape)
                         },
                     ),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = Dimens.SpaceM, vertical = Dimens.SpaceS),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {

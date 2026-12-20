@@ -135,8 +135,17 @@ fun ClubsScreen(
     CreateClubSheet(
         visible = showCreateDialog,
         onDismiss = { showCreateDialog = false },
-        onConfirm = { name, description, rules, avatarUri ->
-            viewModel.createClub(name, description, rules, avatarUri)
+        onConfirm = { name, description, rules, avatarUri, visibility, commentsEnabled, postingPolicy, allowedReactions ->
+            viewModel.createClub(
+                name = name,
+                description = description,
+                rules = rules,
+                avatarUri = avatarUri,
+                visibility = visibility,
+                commentsEnabled = commentsEnabled,
+                postingPolicy = postingPolicy,
+                allowedReactions = allowedReactions,
+            )
             showCreateDialog = false
         },
     )

@@ -1,4 +1,6 @@
-from fastapi import Depends, HTTPException, status
+import re
+
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
@@ -10,6 +12,7 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
 def get_current_user(
+    request: Request,
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ) -> User:
@@ -39,4 +42,14 @@ def get_current_user(
     if user.is_active is False:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Аккаунт отключён")
 
+    expected = request.headers.getlist("X-Expected-User-Id")
+    if expected:
+        if len(expected) != 1 or not re.fullmatch(r"[1-9][0-9]{0,18}", expected[0]):
+            raise HTTPException(status_code=422, detail="Некорректный X-Expected-User-Id")
+        verify_expected_owner(user.id, int(expected[0]))
     return user
+
+
+def verify_expected_owner(user_id: int, expected: int) -> None:
+    if expected != user_id:
+        raise HTTPException(status_code=409, detail="Аккаунт изменился")

@@ -121,6 +121,12 @@ android {
             buildConfigField("boolean", "SERVER_OVERRIDE_ENABLED", "true")
             buildConfigField("boolean", "ALLOW_CLEARTEXT", "true")
         }
+        // Изолированный локальный acceptance-профиль: отдельный package и те же dev API settings.
+        create("e2e") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".e2e"
+            versionNameSuffix = "-e2e"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -212,6 +218,7 @@ dependencies {
 
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
     implementation("androidx.hilt:hilt-work:1.2.0")
+    ksp("androidx.hilt:hilt-compiler:1.2.0")
 
     implementation("androidx.health.connect:connect-client:1.1.0")
 

@@ -29,6 +29,7 @@ class ActivityCreate(BaseModel):
 
 
 class ActivityOut(BaseModel):
+    revision: int
     id: int
     user_id: int
 

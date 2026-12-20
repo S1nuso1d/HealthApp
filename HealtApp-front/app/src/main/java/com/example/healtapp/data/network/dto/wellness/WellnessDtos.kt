@@ -22,6 +22,7 @@ data class UserStateDto(
     val wellbeing: Int? = null,
     @SerializedName("record_time") val recordTime: String,
     val notes: String? = null,
+    val revision: Int? = null,
 )
 
 data class ActionPlanDto(

@@ -2,11 +2,10 @@ package com.example.healtapp.features.settings.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.data.healthconnect.HealthConnectForegroundSync
 import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.network.api.IntegrationsApi
 import com.example.healtapp.data.network.dto.integrations.FatSecretLinkDto
-import com.example.healtapp.domain.repository.ImportRepository
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,13 +13,20 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 data class IntegrationsUiState(
     val healthConnectSupported: Boolean = false,
     val healthConnectNeedsProviderUpdate: Boolean = false,
     val healthConnectCanRequestPermissions: Boolean = false,
+    val linked: Boolean = false,
+    val backgroundAvailable: Boolean = false,
+    val backgroundGranted: Boolean = false,
     val healthConnectPermissionsGranted: Boolean = false,
+    val healthConnectGrantedPermissionCount: Int = 0,
+    val healthConnectRequiredPermissionCount: Int = HealthConnectReader.requiredReadPermissions().size,
+    val healthConnectLastSuccessfulSyncAt: Instant? = null,
     val fatSecretToken: String = "",
     val fatSecretSecret: String = "",
     val fatSecretSearchQuery: String = "",
@@ -33,7 +39,7 @@ data class IntegrationsUiState(
 @HiltViewModel
 class IntegrationsViewModel @Inject constructor(
     private val healthConnectReader: HealthConnectReader,
-    private val importRepository: ImportRepository,
+    private val hcSync: HealthConnectForegroundSync,
     private val integrationsApi: IntegrationsApi,
 ) : ViewModel() {
 
@@ -58,14 +64,30 @@ class IntegrationsViewModel @Inject constructor(
     }
 
     fun refreshHealthConnectPermissions() {
-        if (!healthConnectReader.canRequestPermissions()) {
-            _uiState.update { it.copy(healthConnectPermissionsGranted = false) }
-            return
-        }
         viewModelScope.launch {
-            val ok = runCatching { healthConnectReader.areReadPermissionsGranted() }
-                .getOrDefault(false)
-            _uiState.update { it.copy(healthConnectPermissionsGranted = ok) }
+            val granted = healthConnectReader.grantedReadPermissions()
+            val count = granted.intersect(HealthConnectReader.requiredReadPermissions()).size
+            val linked = hcSync.linked()
+            val last = hcSync.lastSuccess()
+            val available = runCatching { healthConnectReader.backgroundAvailable() }.getOrDefault(false)
+            _uiState.update {
+                it.copy(
+                    linked = linked,
+                    backgroundAvailable = available,
+                    backgroundGranted = available &&
+                        androidx.health.connect.client.permission.HealthPermission.PERMISSION_READ_HEALTH_DATA_IN_BACKGROUND in granted,
+                    healthConnectPermissionsGranted = count > 0,
+                    healthConnectGrantedPermissionCount = count,
+                    healthConnectLastSuccessfulSyncAt = last,
+                )
+            }
+        }
+    }
+
+    fun disconnectHealthConnect() {
+        viewModelScope.launch {
+            hcSync.disconnect()
+            _uiState.update { it.copy(linked = false, message = "Синхронизация отключена", error = null) }
         }
     }
 
@@ -85,48 +107,19 @@ class IntegrationsViewModel @Inject constructor(
         _uiState.update { it.copy(fatSecretSearchQuery = v, error = null) }
     }
 
-    fun syncFromHealthConnect(days: Int = 14) {
+    fun syncFromHealthConnect() {
+        if (_uiState.value.isBusy) return
+        _uiState.update { it.copy(isBusy = true, message = null, error = null) }
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true, message = null, error = null) }
-            val payload = healthConnectReader.buildImportPayload(days)
-            payload.fold(
-                onSuccess = { batch ->
-                    importRepository.importBatch(batch)
-                        .onSuccess { res ->
-                            val msg = buildString {
-                                append("Сон: ${res.sleeps_created}, активность: ${res.activities_created}")
-                                if (res.meals_created > 0) append(", питание: ${res.meals_created}")
-                                if (res.health_samples_created > 0) {
-                                    append(", показатели (пульс, вес и др.): ${res.health_samples_created}")
-                                }
-                                if (res.errors.isNotEmpty()) {
-                                    append("\n")
-                                    append(res.errors.take(3).joinToString("; "))
-                                }
-                            }
-                            _uiState.update {
-                                it.copy(isBusy = false, message = msg, fatSecretPreview = null)
-                            }
-                            AppRefreshBus.notifyDataChanged()
-                        }
-                        .onFailure { e ->
-                            _uiState.update {
-                                it.copy(
-                                    isBusy = false,
-                                    error = e.message ?: "Ошибка импорта",
-                                )
-                            }
-                        }
-                },
-                onFailure = { e ->
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            error = e.message ?: "Нет доступа к Health Connect",
-                        )
-                    }
-                },
-            )
+            val result = hcSync.connectAndSync()
+            _uiState.update {
+                it.copy(
+                    isBusy = false,
+                    message = if (result.isSuccess) "Разрешённые категории синхронизированы" else null,
+                    error = if (result.isFailure) "Синхронизация не завершена. Проверьте сеть и доступ, затем повторите." else null,
+                )
+            }
+            refreshHealthConnectPermissions()
         }
     }
 

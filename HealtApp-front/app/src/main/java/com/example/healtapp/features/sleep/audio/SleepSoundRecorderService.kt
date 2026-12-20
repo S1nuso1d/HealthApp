@@ -1,5 +1,6 @@
 package com.example.healtapp.features.sleep.audio
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import com.example.healtapp.R
 import dagger.hilt.android.AndroidEntryPoint
@@ -47,6 +50,10 @@ class SleepSoundRecorderService : Service() {
             onTick = { count, recording ->
                 tracker.onMonitoringTick(count, recording)
                 updateNotification(count, recording)
+            },
+            hasRecordAudioPermission = {
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+                    PackageManager.PERMISSION_GRANTED
             },
         ).also { it.start() }
     }

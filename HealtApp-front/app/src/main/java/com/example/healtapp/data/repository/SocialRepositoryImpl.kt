@@ -9,6 +9,10 @@ import com.example.healtapp.data.network.dto.social.ClubMemberRoleUpdateDto
 import com.example.healtapp.data.network.dto.social.ClubPollVoteDto
 import com.example.healtapp.data.network.dto.social.ClubPostCreateDto
 import com.example.healtapp.data.network.dto.social.ClubUpdateDto
+import com.example.healtapp.data.network.dto.social.ClubJoinResultDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionCreateDto
+import com.example.healtapp.data.network.dto.social.ClubReportReviewDto
+import com.example.healtapp.data.network.dto.social.ClubOwnershipTransferDto
 import com.example.healtapp.domain.repository.SocialRepository
 import javax.inject.Inject
 
@@ -63,6 +67,22 @@ class SocialRepositoryImpl @Inject constructor(
         runCatching { api.updateClubMemberRole(clubId, userId, body) }
     override suspend fun removeClubMember(clubId: Int, userId: Int) =
         runCatching { api.removeClubMember(clubId, userId) }
+    override suspend fun getMyClubJoinRequest(clubId: Int) = runCatching { api.getMyClubJoinRequest(clubId) }
+    override suspend fun cancelClubJoinRequest(clubId: Int) = runCatching { api.cancelClubJoinRequest(clubId) }
+    override suspend fun getClubJoinRequests(clubId: Int, status: String) = runCatching { api.getClubJoinRequests(clubId, status) }
+    override suspend fun approveClubJoinRequest(clubId: Int, requestId: Int) = runCatching { api.approveClubJoinRequest(clubId, requestId) }
+    override suspend fun rejectClubJoinRequest(clubId: Int, requestId: Int) = runCatching { api.rejectClubJoinRequest(clubId, requestId) }
+    override suspend fun createClubRestriction(clubId: Int, userId: Int, body: ClubRestrictionCreateDto) =
+        runCatching { api.createClubRestriction(clubId, userId, body) }
+    override suspend fun getClubRestrictions(clubId: Int, type: String) = runCatching { api.getClubRestrictions(clubId, type) }
+    override suspend fun revokeClubRestriction(clubId: Int, userId: Int, restrictionId: Int) =
+        runCatching { api.revokeClubRestriction(clubId, userId, restrictionId) }
+    override suspend fun getClubReports(clubId: Int, status: String) = runCatching { api.getClubReports(clubId, status) }
+    override suspend fun reviewClubReport(clubId: Int, reportId: Int, body: ClubReportReviewDto) =
+        runCatching { api.reviewClubReport(clubId, reportId, body) }
+    override suspend fun getClubAuditLog(clubId: Int) = runCatching { api.getClubAuditLog(clubId) }
+    override suspend fun transferClubOwnership(clubId: Int, body: ClubOwnershipTransferDto) =
+        runCatching { api.transferClubOwnership(clubId, body) }
     override suspend fun getClubNotificationsRecent() = runCatching { api.getClubNotificationsRecent() }
     override suspend fun markClubNotificationRead(notificationId: Int) =
         runCatching { api.markClubNotificationRead(notificationId) }
@@ -70,4 +90,7 @@ class SocialRepositoryImpl @Inject constructor(
     override suspend fun createClubPost(clubId: Int, body: ClubPostCreateDto) = runCatching { api.createClubPost(clubId, body) }
     override suspend fun voteClubPoll(clubId: Int, postId: Int, body: ClubPollVoteDto) =
         runCatching { api.voteClubPoll(clubId, postId, body) }
+    override suspend fun deleteClubPost(clubId: Int, postId: Int) = runCatching { api.deleteClubPost(clubId, postId) }
+    override suspend fun deleteClubComment(clubId: Int, postId: Int, commentId: Int) =
+        runCatching { api.deleteClubComment(clubId, postId, commentId) }
 }

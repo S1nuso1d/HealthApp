@@ -1,6 +1,7 @@
 package com.example.healtapp.features.activity.live
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -85,6 +86,7 @@ class LiveWorkoutService : Service(), SensorEventListener {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun seedLastLocation() {
         if (!hasLocationPermission()) return
         runCatching {
@@ -104,6 +106,7 @@ class LiveWorkoutService : Service(), SensorEventListener {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
         if (!hasLocationPermission()) {
             session.setStatus("Нет доступа к геолокации")

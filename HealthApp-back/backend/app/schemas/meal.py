@@ -40,6 +40,7 @@ class MealCreate(BaseModel):
 
 
 class MealOut(BaseModel):
+    revision: int
     id: int
     user_id: int
 

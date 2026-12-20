@@ -25,10 +25,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppAppearOnce
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.iconBadgeGradient
 import com.example.healtapp.core.ui.theme.iconTintColor
 import com.example.healtapp.core.ui.theme.isAppDarkTheme
@@ -42,7 +42,7 @@ fun ScreenHeader(
     onLeadingClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(Dimens.RadiusXl)
     val borderColor = MaterialTheme.colorScheme.outline.copy(
         alpha = if (isAppDarkTheme()) 0.2f else 0.05f,
     )
@@ -52,13 +52,13 @@ fun ScreenHeader(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, borderColor, shape)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .border(Dimens.BorderWidth, borderColor, shape)
+                .padding(horizontal = Dimens.SpaceL, vertical = Dimens.SpaceM),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
         ) {
         if (onBackClick != null) {
-            IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
+            IconButton(onClick = onBackClick, modifier = Modifier.size(Dimens.MinTouchTarget)) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Назад",
@@ -84,15 +84,15 @@ fun ScreenHeader(
             icon != null -> {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .size(Dimens.IconBadge)
+                        .clip(RoundedCornerShape(Dimens.RadiusM))
                         .background(Brush.linearGradient(iconBadgeGradient())),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(Dimens.IconMedium),
                         tint = iconTintColor(),
                     )
                 }
@@ -121,7 +121,7 @@ fun ScreenHeader(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = contentSecondaryColor(),
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = Dimens.SpaceXs),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )

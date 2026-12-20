@@ -4,6 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.idempotency import IdempotencyGuard
 from app.api.pagination import Page, page_params
 from app.db.database import get_db
 from app.models.meal import MealRecord
@@ -239,6 +240,7 @@ def update_meal(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    guard: IdempotencyGuard = Depends(),
 ):
     meal = (
         db.query(MealRecord)
@@ -251,6 +253,7 @@ def update_meal(
     if not meal:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Запись питания не найдена")
 
+    guard.check_revision(meal)
     ensure_datetime_not_future(data.meal_time)
 
     meal.meal_type = data.meal_type
@@ -279,9 +282,7 @@ def update_meal(
     meal.notes = data.notes
     meal.source = data.source
 
-    db.add(meal)
-    db.commit()
-    db.refresh(meal)
+    result = guard.save(meal, MealOut)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -294,7 +295,7 @@ def update_meal(
         "Обновлены данные питания",
     )
 
-    return meal
+    return result
 
 
 @router.delete("/{meal_id}")
@@ -303,6 +304,7 @@ def delete_meal(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    guard: IdempotencyGuard = Depends(),
 ):
     meal = (
         db.query(MealRecord)
@@ -315,8 +317,7 @@ def delete_meal(
     if not meal:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Запись питания не найдена")
 
-    db.delete(meal)
-    db.commit()
+    result = guard.delete(meal, "Запись питания удалена")
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -329,7 +330,7 @@ def delete_meal(
         "Удалена запись питания",
     )
 
-    return {"message": "Запись питания удалена"}
+    return result
 
 
 def _upcoming_sleep_starts(db: Session, user_id: int) -> list:
@@ -354,6 +355,7 @@ def create_meal(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    guard: IdempotencyGuard = Depends(),
 ):
     ensure_datetime_not_future(data.meal_time)
     sleep_starts = _upcoming_sleep_starts(db, current_user.id)
@@ -384,9 +386,7 @@ def create_meal(
         notes=data.notes,
         source=data.source,
     )
-    db.add(meal)
-    db.commit()
-    db.refresh(meal)
+    result = guard.save(meal, MealOut)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -399,4 +399,4 @@ def create_meal(
         "Обновлены данные питания",
     )
 
-    return meal
+    return result

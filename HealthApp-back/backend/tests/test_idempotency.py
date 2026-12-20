@@ -1,6 +1,10 @@
 """Повторная отправка той же записи (офлайн-очередь) не должна создавать дубль."""
 
 import uuid
+from datetime import datetime, timezone
+
+from app.llm.health_chat_service import HealthChatService
+from app.schemas.ai import AIResponse
 
 
 def _payload(ml=300):
@@ -43,6 +47,15 @@ def test_ai_endpoints_are_rate_limited_per_user(client, auth_headers, monkeypatc
     monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", True)
     from app.core.rate_limit import limiter
 
+    monkeypatch.setattr(
+        HealthChatService,
+        "generate_chat_answer",
+        lambda self, **_: AIResponse(
+            answer="Тестовый ответ",
+            generated_at=datetime.now(timezone.utc),
+            source="test",
+        ),
+    )
     limiter.reset()
     codes = [client.post("/ai/chat", json={"question": "привет"}, headers=auth_headers).status_code for _ in range(62)]
     assert 429 in codes

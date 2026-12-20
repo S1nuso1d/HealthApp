@@ -30,6 +30,15 @@ import com.example.healtapp.data.network.dto.social.ClubPollVoteDto
 import com.example.healtapp.data.network.dto.social.ClubUpdateDto
 import com.example.healtapp.data.network.dto.social.ClubMemberRoleUpdateDto
 import com.example.healtapp.data.network.dto.social.ClubNotificationDto
+import com.example.healtapp.data.network.dto.social.ClubJoinResultDto
+import com.example.healtapp.data.network.dto.social.ClubJoinRequestDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionCreateDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionDto
+import com.example.healtapp.data.network.dto.social.ClubReportCreateDto
+import com.example.healtapp.data.network.dto.social.ClubReportReviewDto
+import com.example.healtapp.data.network.dto.social.ClubReportDto
+import com.example.healtapp.data.network.dto.social.ClubOwnershipTransferDto
+import com.example.healtapp.data.network.dto.social.ClubAuditLogDto
 import retrofit2.http.PATCH
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -141,7 +150,7 @@ interface SocialApi {
     suspend fun getClub(@Path("id") clubId: Int): ClubResponseDto
 
     @POST("social/clubs/{id}/join")
-    suspend fun joinClub(@Path("id") clubId: Int): Map<String, String>
+    suspend fun joinClub(@Path("id") clubId: Int): ClubJoinResultDto
 
     @POST("social/clubs/{id}/leave")
     suspend fun leaveClub(@Path("id") clubId: Int): Map<String, String>
@@ -165,6 +174,66 @@ interface SocialApi {
         @Path("userId") userId: Int,
     ): Map<String, String>
 
+    @GET("social/clubs/{id}/join-request")
+    suspend fun getMyClubJoinRequest(@Path("id") clubId: Int): ClubJoinResultDto
+
+    @DELETE("social/clubs/{id}/join-request")
+    suspend fun cancelClubJoinRequest(@Path("id") clubId: Int): Map<String, String>
+
+    @GET("social/clubs/{id}/join-requests")
+    suspend fun getClubJoinRequests(
+        @Path("id") clubId: Int,
+        @Query("status") status: String = "pending",
+    ): List<ClubJoinRequestDto>
+
+    @POST("social/clubs/{id}/join-requests/{requestId}/approve")
+    suspend fun approveClubJoinRequest(@Path("id") clubId: Int, @Path("requestId") requestId: Int): Map<String, String>
+
+    @POST("social/clubs/{id}/join-requests/{requestId}/reject")
+    suspend fun rejectClubJoinRequest(@Path("id") clubId: Int, @Path("requestId") requestId: Int): Map<String, String>
+
+    @POST("social/clubs/{id}/members/{userId}/restrictions")
+    suspend fun createClubRestriction(
+        @Path("id") clubId: Int,
+        @Path("userId") userId: Int,
+        @Body body: ClubRestrictionCreateDto,
+    ): ClubRestrictionDto
+
+    @GET("social/clubs/{id}/restrictions")
+    suspend fun getClubRestrictions(
+        @Path("id") clubId: Int,
+        @Query("restriction_type") type: String = "all",
+    ): List<ClubRestrictionDto>
+
+    @DELETE("social/clubs/{id}/members/{userId}/restrictions/{restrictionId}")
+    suspend fun revokeClubRestriction(
+        @Path("id") clubId: Int,
+        @Path("userId") userId: Int,
+        @Path("restrictionId") restrictionId: Int,
+    ): Map<String, String>
+
+    @GET("social/clubs/{id}/reports")
+    suspend fun getClubReports(
+        @Path("id") clubId: Int,
+        @Query("status") status: String = "open",
+    ): List<ClubReportDto>
+
+    @PATCH("social/clubs/{id}/reports/{reportId}")
+    suspend fun reviewClubReport(
+        @Path("id") clubId: Int,
+        @Path("reportId") reportId: Int,
+        @Body body: ClubReportReviewDto,
+    ): ClubReportDto
+
+    @GET("social/clubs/{id}/audit-log")
+    suspend fun getClubAuditLog(@Path("id") clubId: Int): List<ClubAuditLogDto>
+
+    @POST("social/clubs/{id}/owner-transfer")
+    suspend fun transferClubOwnership(
+        @Path("id") clubId: Int,
+        @Body body: ClubOwnershipTransferDto,
+    ): ClubResponseDto
+
     @GET("social/clubs/notifications/recent")
     suspend fun getClubNotificationsRecent(): List<ClubNotificationDto>
 
@@ -176,6 +245,16 @@ interface SocialApi {
 
     @POST("social/clubs/{id}/posts")
     suspend fun createClubPost(@Path("id") clubId: Int, @Body body: ClubPostCreateDto): ClubPostResponseDto
+
+    @DELETE("social/clubs/{id}/posts/{postId}")
+    suspend fun deleteClubPost(@Path("id") clubId: Int, @Path("postId") postId: Int): Map<String, String>
+
+    @DELETE("social/clubs/{id}/posts/{postId}/comments/{commentId}")
+    suspend fun deleteClubComment(
+        @Path("id") clubId: Int,
+        @Path("postId") postId: Int,
+        @Path("commentId") commentId: Int,
+    ): Map<String, String>
 
     @POST("social/clubs/{id}/posts/{postId}/vote")
     suspend fun voteClubPoll(

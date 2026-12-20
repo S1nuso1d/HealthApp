@@ -15,6 +15,7 @@ import okhttp3.RequestBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.Multipart
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -28,7 +29,7 @@ interface MealApi {
     suspend fun getTodayMeal(): MealDto?
 
     @GET("meal/history")
-    suspend fun getMealHistory(): List<MealDto>
+    suspend fun getMealHistory(@Header("X-Expected-User-Id") expectedUserId: Int? = null): List<MealDto>
 
     @GET("meal/saved")
     suspend fun listSavedDishes(): List<SavedDishDto>
@@ -50,17 +51,27 @@ interface MealApi {
 
     @POST("meal/")
     suspend fun createMeal(
-        @Body request: MealCreateRequestDto
+        @Body request: MealCreateRequestDto,
+        @Header("X-Expected-User-Id") expectedUserId: Int? = null,
+        @Header("Idempotency-Key") key: String? = null,
     ): MealDto
 
     @PUT("meal/{id}")
     suspend fun updateMeal(
         @Path("id") id: Int,
-        @Body request: MealCreateRequestDto
+        @Body request: MealCreateRequestDto,
+        @Header("X-Expected-User-Id") expectedUserId: Int? = null,
+        @Header("Idempotency-Key") key: String? = null,
+        @Header("If-Match") ifMatch: String? = null,
     ): MealDto
 
     @DELETE("meal/{id}")
-    suspend fun deleteMeal(@Path("id") id: Int): Map<String, String>
+    suspend fun deleteMeal(
+        @Path("id") id: Int,
+        @Header("X-Expected-User-Id") expectedUserId: Int? = null,
+        @Header("Idempotency-Key") key: String? = null,
+        @Header("If-Match") ifMatch: String? = null,
+    ): Map<String, String>
 
     @GET("meal/foods/search")
     suspend fun searchFoodCatalog(@Query("q") query: String): FoodCatalogSearchResponseDto

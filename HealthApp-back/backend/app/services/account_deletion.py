@@ -21,6 +21,7 @@ from app.models.gamification import UserAchievement
 from app.models.habit_experiment import HabitExperiment
 from app.models.health import CycleEntry, PillReminder
 from app.models.health_sample import HealthSample
+from app.models.health_connect import HealthConnectRecord
 from app.models.hydration import HydrationRecord
 from app.models.insight import Insight
 from app.models.integration_credential import IntegrationCredential
@@ -38,7 +39,14 @@ from app.models.social import (
     Club,
     ClubMember,
     ClubNotification,
+    ClubJoinRequest,
+    ClubRestriction,
+    ClubReport,
+    ClubAuditLog,
     ClubPost,
+    ClubPollVote,
+    ClubPostReaction,
+    ClubComment,
     FeedComment,
     FeedPost,
     FeedReaction,
@@ -102,14 +110,84 @@ def delete_user_and_related_data(db: Session, user_id: int) -> None:
         db.query(FeedComment).filter(FeedComment.post_id.in_(post_ids)).delete(synchronize_session=False)
     db.query(FeedPost).filter(FeedPost.user_id == user_id).delete(synchronize_session=False)
 
+    db.query(ClubJoinRequest).filter(ClubJoinRequest.user_id == user_id).delete(
+        synchronize_session=False
+    )
+    db.query(ClubJoinRequest).filter(ClubJoinRequest.reviewed_by == user_id).update(
+        {ClubJoinRequest.reviewed_by: None}, synchronize_session=False
+    )
+    db.query(ClubRestriction).filter(ClubRestriction.user_id == user_id).delete(
+        synchronize_session=False
+    )
+    db.query(ClubRestriction).filter(ClubRestriction.actor_id == user_id).update(
+        {ClubRestriction.actor_id: None}, synchronize_session=False
+    )
+    db.query(ClubRestriction).filter(ClubRestriction.revoked_by == user_id).update(
+        {ClubRestriction.revoked_by: None}, synchronize_session=False
+    )
+    db.query(ClubReport).filter(ClubReport.reporter_id == user_id).delete(
+        synchronize_session=False
+    )
+    db.query(ClubReport).filter(ClubReport.reviewer_id == user_id).update(
+        {ClubReport.reviewer_id: None}, synchronize_session=False
+    )
+    db.query(ClubAuditLog).filter(ClubAuditLog.actor_id == user_id).update(
+        {ClubAuditLog.actor_id: None}, synchronize_session=False
+    )
     db.query(ClubNotification).filter(ClubNotification.user_id == user_id).delete(synchronize_session=False)
+    db.query(ClubComment).filter(ClubComment.user_id == user_id).delete(synchronize_session=False)
+    db.query(ClubPostReaction).filter(ClubPostReaction.user_id == user_id).delete(synchronize_session=False)
+    db.query(ClubPollVote).filter(ClubPollVote.user_id == user_id).delete(synchronize_session=False)
     db.query(ClubPost).filter(ClubPost.user_id == user_id).delete(synchronize_session=False)
     db.query(ClubMember).filter(ClubMember.user_id == user_id).delete(synchronize_session=False)
-    owned_clubs = [row[0] for row in db.query(Club.id).filter(Club.creator_id == user_id).all()]
+    # Lock ownership rows before deciding what to delete. A concurrent transfer
+    # must commit first; the re-read after the lock prevents deleting a club
+    # that no longer belongs to the account being removed.
+    owned_club_rows = (
+        db.query(Club)
+        .filter(
+            (Club.owner_id == user_id)
+            | ((Club.owner_id.is_(None)) & (Club.creator_id == user_id))
+        )
+        .with_for_update()
+        .all()
+    )
+    owned_clubs = [club.id for club in owned_club_rows]
+    # creator_id is historical provenance, not a second ownership grant. If a
+    # transferred club survives account deletion, keep that reference valid by
+    # pointing it at the current owner (or a surviving member).
+    surviving_creator_rows = (
+        db.query(Club)
+        .filter(
+            Club.creator_id == user_id,
+            Club.owner_id.is_not(None),
+            Club.owner_id != user_id,
+        )
+        .with_for_update()
+        .all()
+    )
+    for surviving_club in surviving_creator_rows:
+        surviving_club.creator_id = surviving_club.owner_id
     if owned_clubs:
         db.query(ClubNotification).filter(ClubNotification.club_id.in_(owned_clubs)).delete(
             synchronize_session=False
         )
+        db.query(ClubJoinRequest).filter(ClubJoinRequest.club_id.in_(owned_clubs)).delete(
+            synchronize_session=False
+        )
+        db.query(ClubRestriction).filter(ClubRestriction.club_id.in_(owned_clubs)).delete(
+            synchronize_session=False
+        )
+        db.query(ClubReport).filter(ClubReport.club_id.in_(owned_clubs)).delete(
+            synchronize_session=False
+        )
+        db.query(ClubAuditLog).filter(ClubAuditLog.club_id.in_(owned_clubs)).delete(
+            synchronize_session=False
+        )
+        owned_post_ids = [row[0] for row in db.query(ClubPost.id).filter(ClubPost.club_id.in_(owned_clubs)).all()]
+        if owned_post_ids:
+            db.query(ClubComment).filter(ClubComment.post_id.in_(owned_post_ids)).delete(synchronize_session=False)
+            db.query(ClubPostReaction).filter(ClubPostReaction.post_id.in_(owned_post_ids)).delete(synchronize_session=False)
         db.query(ClubPost).filter(ClubPost.club_id.in_(owned_clubs)).delete(synchronize_session=False)
         db.query(ClubMember).filter(ClubMember.club_id.in_(owned_clubs)).delete(synchronize_session=False)
         db.query(Club).filter(Club.id.in_(owned_clubs)).delete(synchronize_session=False)
@@ -160,6 +238,7 @@ def delete_user_and_related_data(db: Session, user_id: int) -> None:
     db.query(HydrationRecord).filter(HydrationRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(ActivityRecord).filter(ActivityRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(HealthSample).filter(HealthSample.user_id == user_id).delete(synchronize_session=False)
+    db.query(HealthConnectRecord).filter_by(user_id=user_id).delete(synchronize_session=False)
 
     db.query(IntegrationCredential).filter(IntegrationCredential.user_id == user_id).delete(
         synchronize_session=False

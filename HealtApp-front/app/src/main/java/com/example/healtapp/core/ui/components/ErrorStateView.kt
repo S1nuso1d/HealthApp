@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.healtapp.core.ui.theme.Dimens
 
 @Composable
 fun ErrorStateView(
@@ -19,7 +20,7 @@ fun ErrorStateView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(vertical = 28.dp),
+            .padding(vertical = Dimens.SpaceXxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -31,7 +32,7 @@ fun ErrorStateView(
         )
 
         if (onRetry != null) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Dimens.SpaceM))
             AppButton(text = "Повторить", onClick = onRetry)
         }
     }

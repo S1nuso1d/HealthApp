@@ -8,17 +8,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.unit.dp
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import com.example.healtapp.core.ui.animation.appPressScale
 import com.example.healtapp.core.ui.haptics.rememberAppHaptics
-import com.example.healtapp.core.ui.theme.brandingGradient
-import com.example.healtapp.core.ui.theme.isAppDarkTheme
+import com.example.healtapp.core.ui.theme.Dimens
 
 @Composable
 fun AppButton(
@@ -47,7 +44,7 @@ fun AppButton(
                 .appPressScale(interaction, pressedScale = 0.98f),
             shape = shape,
             border = BorderStroke(
-                width = 1.5.dp,
+                width = Dimens.BorderWidth,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.22f),
             ),
         ) {

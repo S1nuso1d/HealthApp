@@ -12,6 +12,8 @@ class UserState(Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
+    revision = Column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": revision}
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     mood = Column(Integer, nullable=True)       # 1-10

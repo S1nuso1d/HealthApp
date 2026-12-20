@@ -179,6 +179,28 @@ object NetworkModule {
 
     @Provides
     @Singleton
+    @ExternalHttpClient
+    fun provideExternalHttpClient(): OkHttpClient {
+        val logging = HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+            redactHeader("Authorization")
+        }
+
+        return OkHttpClient.Builder()
+            .addInterceptor(logging)
+            .connectTimeout(12, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(20, TimeUnit.SECONDS)
+            .callTimeout(35, TimeUnit.SECONDS)
+            .build()
+    }
+
+    @Provides
+    @Singleton
     fun provideImageLoader(
         @ApplicationContext context: Context,
         okHttpClient: OkHttpClient,
@@ -358,12 +380,13 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOpenFoodFactsApi(client: OkHttpClient): OpenFoodFactsApi {
-        return Retrofit.Builder()
+    fun provideOpenFoodFactsApi(@ExternalHttpClient client: OkHttpClient): OpenFoodFactsApi =
+        provideOpenFoodFactsRetrofit(client).create(OpenFoodFactsApi::class.java)
+
+    fun provideOpenFoodFactsRetrofit(client: OkHttpClient): Retrofit =
+        Retrofit.Builder()
             .baseUrl("https://world.openfoodfacts.org/")
             .client(client)
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(OpenFoodFactsApi::class.java)
-    }
 }

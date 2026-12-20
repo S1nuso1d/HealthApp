@@ -55,6 +55,12 @@ object Dimens {
     val MinTouchTarget = 48.dp
     /** Сторона квадратной иконки-бейджа в заголовках и карточках. */
     val IconBadge = 44.dp
+    /** Размеры стандартных иконок внутри контролов и карточек. */
+    val IconSmall = 18.dp
+    val IconMedium = 24.dp
+    val IconLarge = 32.dp
+    /** Максимальная ширина контента для планшетов и широких окон. */
+    val ContentMaxWidth = 720.dp
     /** Толщина линии и колец на графиках. */
     val ChartStroke = 10.dp
 }

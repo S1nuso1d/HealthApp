@@ -17,15 +17,21 @@ def _activity(**kw):
     return ActivityCreate(**base)
 
 
+def _meal(**kw):
+    base = {"meal_type": "lunch", "name": "x", "meal_time": datetime(2026, 5, 14, 10, 0)}
+    base.update(kw)
+    return MealCreate(**base)
+
+
 def test_absurd_meal_values_are_rejected():
     with pytest.raises(ValidationError):
-        MealCreate(meal_type="lunch", name="x", calories=1e9)
+        _meal(calories=1e9)
     with pytest.raises(ValidationError):
-        MealCreate(meal_type="lunch", name="x", protein_g=-5)
+        _meal(protein_g=-5)
 
 
 def test_large_but_real_values_are_accepted():
-    assert MealCreate(meal_type="lunch", name="x", calories=6500, protein_g=300).calories == 6500
+    assert _meal(calories=6500, protein_g=300).calories == 6500
     assert _activity(duration_minutes=600, avg_heart_rate=190).avg_heart_rate == 190
 
 

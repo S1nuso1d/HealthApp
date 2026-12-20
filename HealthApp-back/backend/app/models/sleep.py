@@ -14,6 +14,11 @@ class SleepRecord(Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
+    health_connect_id = Column(
+        Integer, ForeignKey("health_connect_records.id", ondelete="SET NULL"), unique=True, index=True
+    )
+    revision = Column(Integer, nullable=False, default=1, server_default="1")
+    __mapper_args__ = {"version_id_col": revision}
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     sleep_start = Column(DateTime(timezone=True), nullable=False)

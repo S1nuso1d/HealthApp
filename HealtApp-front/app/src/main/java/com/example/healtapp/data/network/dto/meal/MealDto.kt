@@ -21,5 +21,6 @@ data class MealDto(
     val meal_time: String,
     val notes: String? = null,
     val source: String,
-    val created_at: String? = null
+    val created_at: String? = null,
+    val revision: Int? = null,
 )

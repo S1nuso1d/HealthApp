@@ -1,6 +1,7 @@
 package com.example.healtapp.notifications
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -44,6 +45,7 @@ object HealthNotificationHelper {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
+    @SuppressLint("MissingPermission")
     fun show(
         context: Context,
         notificationId: Int,

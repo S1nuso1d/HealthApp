@@ -58,9 +58,12 @@ import com.example.healtapp.data.network.dto.social.ClubMemberResponseDto
 import com.example.healtapp.data.network.dto.social.ClubPostResponseDto
 import com.example.healtapp.data.network.dto.social.ClubResponseDto
 import com.example.healtapp.features.social.presentation.ClubsViewModel
+import com.example.healtapp.features.social.ClubSettingsPolicy
 import com.example.healtapp.features.social.ui.components.ClubAvatar
+import com.example.healtapp.features.social.ui.components.ClubControlsSection
 import com.example.healtapp.features.social.ui.components.ClubImagePickerSection
 import com.example.healtapp.features.social.ui.components.ClubPostComposerSheet
+import com.example.healtapp.features.social.ui.ClubManagementPanel
 import com.example.healtapp.features.social.ui.components.SocialUserAvatar
 import com.example.healtapp.features.social.util.SocialMediaUrls
 import com.example.healtapp.di.ApiServerConfigEntryPoint
@@ -79,6 +82,11 @@ fun ClubDetailScreen(
     var showComposer by remember { mutableStateOf(false) }
 
     LaunchedEffect(clubId) { viewModel.loadClubDetail(clubId) }
+    LaunchedEffect(clubId, tab, uiState.myRole) {
+        if (tab == 2 && uiState.myRole in setOf("owner", "admin", "moderator")) {
+            viewModel.loadClubManagement(clubId)
+        }
+    }
 
     val club = uiState.club
     val showFab = club != null && club.is_member && (tab == 0 || tab == 1)
@@ -132,8 +140,8 @@ fun ClubDetailScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 FeatureHeroChip(label = "${club.members_count} участников")
                                 FeatureHeroChip(label = "${uiState.posts.size} публикаций")
-                                if (uiState.myRole == "admin") {
-                                    FeatureHeroChip(label = "Админ")
+                                if (uiState.myRole in setOf("owner", "admin", "moderator")) {
+                                    FeatureHeroChip(label = uiState.myRole?.replaceFirstChar { it.uppercase() } ?: "")
                                 }
                             }
                         }
@@ -186,8 +194,11 @@ fun ClubDetailScreen(
                         add(RoundedTabItem(0, "Лента", Icons.Filled.Chat))
                         if (club.is_member) {
                             add(RoundedTabItem(1, "Участники", Icons.Filled.Groups))
-                            if (uiState.myRole == "admin") {
-                                add(RoundedTabItem(2, "Настройки", Icons.Filled.Settings))
+                            if (uiState.myRole in setOf("owner", "admin", "moderator")) {
+                                add(RoundedTabItem(2, "Управление", Icons.Filled.Settings))
+                            }
+                            if (uiState.myRole == "owner" || uiState.myRole == "admin") {
+                                add(RoundedTabItem(3, "Настройки", Icons.Filled.Settings))
                             }
                         }
                     }
@@ -212,10 +223,23 @@ fun ClubDetailScreen(
                         )
                         tab == 1 -> ClubMembersTab(
                             members = uiState.members,
-                            isAdmin = uiState.myRole == "admin",
+                            isAdmin = uiState.myRole == "owner" || uiState.myRole == "admin",
                             clubId = clubId,
                             onOpenMember = onOpenMember,
                             viewModel = viewModel,
+                        )
+                        tab == 2 && uiState.myRole in setOf("owner", "admin", "moderator") -> ClubManagementPanel(
+                            club = club,
+                            state = uiState,
+                            onRefresh = { viewModel.loadClubManagement(clubId) },
+                            onSetRole = { userId, role -> viewModel.setMemberRole(clubId, userId, role) },
+                            onRemoveMember = { userId -> viewModel.removeMember(clubId, userId) },
+                            onApproveRequest = { requestId -> viewModel.approveJoinRequest(clubId, requestId) },
+                            onRejectRequest = { requestId -> viewModel.rejectJoinRequest(clubId, requestId) },
+                            onApplyRestriction = { userId, type, reason -> viewModel.applyRestriction(clubId, userId, type, reason) },
+                            onRevokeRestriction = { restriction -> viewModel.revokeRestriction(clubId, restriction) },
+                            onReviewReport = { reportId, status -> viewModel.reviewReport(clubId, reportId, status) },
+                            onTransferOwnership = { userId -> viewModel.transferOwnership(clubId, userId) },
                         )
                         else -> ClubSettingsTab(club = club, viewModel = viewModel)
                     }
@@ -532,6 +556,18 @@ private fun ClubSettingsTab(
     var description by remember(club.id) { mutableStateOf(club.description.orEmpty()) }
     var rules by remember(club.id) { mutableStateOf(club.rules.orEmpty()) }
     var avatarUri by remember(club.id) { mutableStateOf<Uri?>(null) }
+    var visibility by remember(club.id, club.visibility) {
+        mutableStateOf(ClubSettingsPolicy.normalizeVisibility(club.visibility))
+    }
+    var commentsEnabled by remember(club.id, club.comments_enabled) {
+        mutableStateOf(club.comments_enabled)
+    }
+    var postingPolicy by remember(club.id, club.posting_policy) {
+        mutableStateOf(ClubSettingsPolicy.normalizePostingPolicy(club.posting_policy))
+    }
+    var allowedReactions by remember(club.id, club.allowed_reactions) {
+        mutableStateOf(ClubSettingsPolicy.normalizeAllowedReactions(club.allowed_reactions))
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeader(
@@ -573,6 +609,19 @@ private fun ClubSettingsTab(
             }
         }
 
+        ClubControlsSection(
+            visibility = visibility,
+            onVisibilityChange = { visibility = it },
+            commentsEnabled = commentsEnabled,
+            onCommentsEnabledChange = { commentsEnabled = it },
+            allowedReactions = allowedReactions,
+            postingPolicy = postingPolicy,
+            onPostingPolicyChange = { postingPolicy = it },
+            onToggleReaction = { reaction ->
+                allowedReactions = ClubSettingsPolicy.toggleReaction(allowedReactions, reaction)
+            },
+        )
+
         AppButton(
             text = "Сохранить изменения",
             onClick = {
@@ -583,6 +632,10 @@ private fun ClubSettingsTab(
                     rules = rules,
                     avatarUri = avatarUri,
                     keepAvatarUrl = club.avatar_url,
+                    visibility = visibility,
+                    commentsEnabled = commentsEnabled,
+                    postingPolicy = postingPolicy,
+                    allowedReactions = allowedReactions,
                 )
             },
             modifier = Modifier.fillMaxWidth(),

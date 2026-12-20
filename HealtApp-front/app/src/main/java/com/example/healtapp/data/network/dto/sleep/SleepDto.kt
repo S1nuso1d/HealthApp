@@ -8,5 +8,6 @@ data class SleepDto(
     val duration_hours: Float,
     val quality_score: Int? = null,
     val notes: String? = null,
-    val created_at: String? = null
+    val created_at: String? = null,
+    val revision: Int? = null,
 )

@@ -70,3 +70,5 @@
 -keep class com.example.healtapp.data.network.api.OpenFoodFactsResponse { *; }
 -keep class com.example.healtapp.data.network.api.OpenFoodFactsProduct { *; }
 -keep class com.example.healtapp.data.network.api.OpenFoodFactsNutriments { *; }
+-keep class com.example.healtapp.data.healthconnect.FeedCursor { *; }
+-keep class com.example.healtapp.data.healthconnect.FeedPage { *; }

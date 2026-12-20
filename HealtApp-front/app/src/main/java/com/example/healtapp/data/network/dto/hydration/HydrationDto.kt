@@ -5,5 +5,6 @@ data class HydrationDto(
     val user_id: Int,
     val amount_ml: Int,
     val record_time: String,
-    val source: String? = null
+    val source: String? = null,
+    val revision: Int? = null,
 )

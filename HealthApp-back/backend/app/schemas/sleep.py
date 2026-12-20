@@ -81,6 +81,7 @@ class SleepCreate(BaseModel):
 
 
 class SleepResponse(BaseModel):
+    revision: int
     id: int
     user_id: int
     sleep_start: datetime

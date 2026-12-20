@@ -55,9 +55,7 @@ def create_hydration_record(
         source=hydration_data.source,
     )
 
-    db.add(new_record)
-    db.commit()
-    db.refresh(new_record)
+    result = guard.save(new_record, HydrationResponse)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -71,7 +69,7 @@ def create_hydration_record(
         "Обновлены данные гидратации",
     )
 
-    return guard.store(new_record, HydrationResponse)
+    return result
 
 
 @router.get(
@@ -169,6 +167,7 @@ def update_hydration_record(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     record = (
         db.query(HydrationRecord)
@@ -185,6 +184,7 @@ def update_hydration_record(
             detail="Запись гидратации не найдена"
         )
 
+    guard.check_revision(record)
     record.amount_ml = float(data.amount_ml)
     if data.record_time is not None:
         ensure_datetime_not_future(data.record_time)
@@ -192,9 +192,7 @@ def update_hydration_record(
     if data.source is not None:
         record.source = data.source
 
-    db.add(record)
-    db.commit()
-    db.refresh(record)
+    result = guard.save(record, HydrationResponse)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -207,7 +205,7 @@ def update_hydration_record(
         "Обновлена запись гидратации",
     )
 
-    return record
+    return result
 
 
 @router.delete(
@@ -221,6 +219,7 @@ def delete_hydration_record(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     record = (
         db.query(HydrationRecord)
@@ -237,8 +236,7 @@ def delete_hydration_record(
             detail="Запись гидратации не найдена"
         )
 
-    db.delete(record)
-    db.commit()
+    result = guard.delete(record, "Запись гидратации успешно удалена")
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -251,4 +249,4 @@ def delete_hydration_record(
         "Удалена запись гидратации",
     )
 
-    return {"message": "Запись гидратации успешно удалена"}
+    return result

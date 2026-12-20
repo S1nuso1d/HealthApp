@@ -14,7 +14,15 @@ import com.example.healtapp.data.network.dto.social.ClubPollVoteDto
 import com.example.healtapp.data.network.dto.social.ClubResponseDto
 import com.example.healtapp.data.network.dto.social.ClubPostResponseDto
 import com.example.healtapp.data.network.dto.social.ClubUpdateDto
+import com.example.healtapp.data.network.dto.social.ClubJoinRequestDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionCreateDto
+import com.example.healtapp.data.network.dto.social.ClubRestrictionDto
+import com.example.healtapp.data.network.dto.social.ClubReportDto
+import com.example.healtapp.data.network.dto.social.ClubReportReviewDto
+import com.example.healtapp.data.network.dto.social.ClubAuditLogDto
+import com.example.healtapp.data.network.dto.social.ClubOwnershipTransferDto
 import com.example.healtapp.domain.repository.SocialRepository
+import com.example.healtapp.features.social.ClubSettingsPolicy
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +51,11 @@ data class ClubDetailUiState(
     val posts: List<ClubPostResponseDto> = emptyList(),
     val selectedTab: Int = 0,
     val myRole: String? = null,
+    val joinRequests: List<ClubJoinRequestDto> = emptyList(),
+    val restrictions: List<ClubRestrictionDto> = emptyList(),
+    val reports: List<ClubReportDto> = emptyList(),
+    val auditLog: List<ClubAuditLogDto> = emptyList(),
+    val isManagementLoading: Boolean = false,
     val message: String? = null,
     val error: String? = null,
 )
@@ -76,7 +89,16 @@ class ClubsViewModel @Inject constructor(
         }
     }
 
-    fun createClub(name: String, description: String?, rules: String?, avatarUri: Uri? = null) {
+    fun createClub(
+        name: String,
+        description: String?,
+        rules: String?,
+        avatarUri: Uri? = null,
+        visibility: String = ClubSettingsPolicy.PUBLIC,
+        commentsEnabled: Boolean = true,
+        postingPolicy: String = ClubSettingsPolicy.ALL_MEMBERS,
+        allowedReactions: List<String> = ClubSettingsPolicy.defaultAllowedReactions,
+    ) {
         val trimmed = name.trim()
         if (trimmed.length < 3) {
             _clubsState.update { it.copy(error = "Название клуба — минимум 3 символа") }
@@ -98,6 +120,10 @@ class ClubsViewModel @Inject constructor(
                     description = description?.trim()?.takeIf { it.isNotBlank() },
                     rules = rules?.trim()?.takeIf { it.isNotBlank() },
                     avatar_url = avatarUrl,
+                    visibility = ClubSettingsPolicy.normalizeVisibility(visibility),
+                    comments_enabled = commentsEnabled,
+                    posting_policy = ClubSettingsPolicy.normalizePostingPolicy(postingPolicy),
+                    allowed_reactions = ClubSettingsPolicy.normalizeAllowedReactions(allowedReactions),
                 ),
             ).onSuccess {
                 _clubsState.update { state -> state.copy(isLoading = false, message = "Клуб «$trimmed» создан") }
@@ -171,6 +197,61 @@ class ClubsViewModel @Inject constructor(
         _detailState.update { it.copy(selectedTab = index) }
     }
 
+    fun loadClubManagement(clubId: Int) {
+        viewModelScope.launch {
+            _detailState.update { it.copy(isManagementLoading = true, error = null) }
+            val requests = repository.getClubJoinRequests(clubId).getOrElse { emptyList() }
+            val restrictions = repository.getClubRestrictions(clubId).getOrElse { emptyList() }
+            val reports = repository.getClubReports(clubId).getOrElse { emptyList() }
+            val auditLog = repository.getClubAuditLog(clubId).getOrElse { emptyList() }
+            _detailState.update {
+                it.copy(
+                    isManagementLoading = false,
+                    joinRequests = requests,
+                    restrictions = restrictions,
+                    reports = reports,
+                    auditLog = auditLog,
+                )
+            }
+        }
+    }
+
+    fun approveJoinRequest(clubId: Int, requestId: Int) = manageClubAction(clubId) {
+        repository.approveClubJoinRequest(clubId, requestId)
+    }
+
+    fun rejectJoinRequest(clubId: Int, requestId: Int) = manageClubAction(clubId) {
+        repository.rejectClubJoinRequest(clubId, requestId)
+    }
+
+    fun applyRestriction(clubId: Int, userId: Int, type: String, reason: String) = manageClubAction(clubId) {
+        repository.createClubRestriction(clubId, userId, ClubRestrictionCreateDto(type, reason))
+    }
+
+    fun revokeRestriction(clubId: Int, restriction: ClubRestrictionDto) = manageClubAction(clubId) {
+        repository.revokeClubRestriction(clubId, restriction.user_id, restriction.id)
+    }
+
+    fun reviewReport(clubId: Int, reportId: Int, status: String) = manageClubAction(clubId) {
+        repository.reviewClubReport(clubId, reportId, ClubReportReviewDto(status))
+    }
+
+    fun transferOwnership(clubId: Int, userId: Int) = manageClubAction(clubId) {
+        repository.transferClubOwnership(clubId, ClubOwnershipTransferDto(userId))
+    }
+
+    fun deleteClubPost(clubId: Int, postId: Int) = manageClubAction(clubId) {
+        repository.deleteClubPost(clubId, postId)
+    }
+
+    private fun manageClubAction(clubId: Int, action: suspend () -> Result<*>) {
+        viewModelScope.launch {
+            action()
+                .onSuccess { loadClubDetail(clubId); loadClubManagement(clubId) }
+                .onFailure { e -> _detailState.update { it.copy(error = e.message) } }
+        }
+    }
+
     fun updateClub(
         clubId: Int,
         name: String,
@@ -178,6 +259,10 @@ class ClubsViewModel @Inject constructor(
         rules: String?,
         avatarUri: Uri? = null,
         keepAvatarUrl: String? = null,
+        visibility: String = ClubSettingsPolicy.PUBLIC,
+        commentsEnabled: Boolean = true,
+        postingPolicy: String = ClubSettingsPolicy.ALL_MEMBERS,
+        allowedReactions: List<String> = ClubSettingsPolicy.defaultAllowedReactions,
     ) {
         viewModelScope.launch {
             _detailState.update { it.copy(isLoading = true, error = null) }
@@ -195,6 +280,10 @@ class ClubsViewModel @Inject constructor(
                     description = description?.trim()?.takeIf { it.isNotBlank() },
                     rules = rules?.trim()?.takeIf { it.isNotBlank() },
                     avatar_url = avatarUrl,
+                    visibility = ClubSettingsPolicy.normalizeVisibility(visibility),
+                    comments_enabled = commentsEnabled,
+                    posting_policy = ClubSettingsPolicy.normalizePostingPolicy(postingPolicy),
+                    allowed_reactions = ClubSettingsPolicy.normalizeAllowedReactions(allowedReactions),
                 ),
             ).onSuccess {
                 loadClubDetail(clubId)

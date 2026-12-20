@@ -195,7 +195,11 @@ data class ClubCreateDto(
     val name: String,
     val description: String? = null,
     val avatar_url: String? = null,
-    val rules: String? = null
+    val rules: String? = null,
+    val visibility: String = "public",
+    val comments_enabled: Boolean = true,
+    val posting_policy: String = "all_members",
+    val allowed_reactions: List<String> = listOf("👍", "❤️", "🔥"),
 )
 
 data class ClubResponseDto(
@@ -205,8 +209,13 @@ data class ClubResponseDto(
     val avatar_url: String?,
     val rules: String?,
     val creator_id: Int,
+    val owner_id: Int? = null,
     val members_count: Int,
-    val is_member: Boolean
+    val is_member: Boolean,
+    val visibility: String = "public",
+    val comments_enabled: Boolean = true,
+    val posting_policy: String = "all_members",
+    val allowed_reactions: List<String> = listOf("👍", "❤️", "🔥"),
 )
 
 data class ClubMemberResponseDto(
@@ -222,9 +231,89 @@ data class ClubUpdateDto(
     val description: String? = null,
     val avatar_url: String? = null,
     val rules: String? = null,
+    val visibility: String? = null,
+    val comments_enabled: Boolean? = null,
+    val posting_policy: String? = null,
+    val allowed_reactions: List<String>? = null,
 )
 
 data class ClubMemberRoleUpdateDto(val role: String)
+
+data class ClubJoinRequestDto(
+    val id: Int,
+    val club_id: Int,
+    val user: UserCardDto,
+    val status: String,
+    val created_at: String,
+    val reviewed_at: String? = null,
+)
+
+data class ClubJoinResultDto(
+    val status: String,
+    val request_id: Int? = null,
+    val message: String? = null,
+)
+
+data class ClubRestrictionCreateDto(
+    val restriction_type: String,
+    val reason: String,
+    val ends_at: String? = null,
+)
+
+data class ClubRestrictionDto(
+    val id: Int,
+    val club_id: Int,
+    val user_id: Int,
+    val restriction_type: String,
+    val reason: String,
+    val starts_at: String,
+    val ends_at: String? = null,
+    val actor_id: Int? = null,
+    val revoked_at: String? = null,
+)
+
+data class ClubReportCreateDto(
+    val target_type: String,
+    val target_id: Int,
+    val reason: String,
+    val description: String? = null,
+)
+
+data class ClubReportReviewDto(
+    val status: String,
+    val review_note: String? = null,
+)
+
+data class ClubReportDto(
+    val id: Int,
+    val club_id: Int,
+    val reporter_id: Int,
+    val target_type: String,
+    val target_id: Int,
+    val reason: String,
+    val description: String? = null,
+    val status: String,
+    val reviewer_id: Int? = null,
+    val review_note: String? = null,
+    val created_at: String,
+    val updated_at: String? = null,
+)
+
+data class ClubOwnershipTransferDto(val user_id: Int)
+
+data class ClubAuditLogDto(
+    val id: Int,
+    val club_id: Int,
+    val actor_id: Int? = null,
+    val action: String,
+    val target_type: String? = null,
+    val target_id: Int? = null,
+    val reason: String? = null,
+    val starts_at: String? = null,
+    val ends_at: String? = null,
+    val metadata: Map<String, Any?>? = null,
+    val created_at: String,
+)
 
 data class ClubNotificationDto(
     val id: Int,

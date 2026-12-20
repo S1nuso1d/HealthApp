@@ -100,16 +100,7 @@ class ActivityViewModel @Inject constructor(
                 return@launch
             }
 
-            var all = historyResult.getOrNull().orEmpty()
-            val duplicateIds = (
-                ActivityStepsHelper.walkDuplicateIdsToRemove(all) +
-                    ActivityStepsHelper.trainingDuplicateIdsToRemove(all)
-                ).distinct()
-            if (duplicateIds.isNotEmpty()) {
-                duplicateIds.forEach { id -> repository.deleteActivity(id) }
-                all = repository.getActivityHistory().getOrNull().orEmpty()
-            }
-
+            val all = historyResult.getOrNull().orEmpty()
             val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
             val stepsFromRecords = ActivityStepsHelper.stepsToday(all)
             val stepsToday = when {

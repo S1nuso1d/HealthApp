@@ -31,6 +31,7 @@ class HydrationUpdate(BaseModel):
 
 
 class HydrationResponse(BaseModel):
+    revision: int
     id: int = Field(description="ID записи гидратации")
     user_id: int = Field(description="ID пользователя")
     amount_ml: int = Field(description="Количество воды в мл")

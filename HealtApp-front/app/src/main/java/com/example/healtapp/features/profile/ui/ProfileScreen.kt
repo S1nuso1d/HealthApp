@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -77,6 +76,7 @@ import com.example.healtapp.core.ui.components.FeatureGuideContent
 import com.example.healtapp.core.ui.components.FeatureGuideOverlay
 import com.example.healtapp.core.ui.components.FeatureGuidePrefs
 import com.example.healtapp.core.ui.components.FeatureGuideScreen
+import com.example.healtapp.core.ui.components.LoadingView
 import com.example.healtapp.core.ui.components.RoundedSectionTabs
 import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.theme.ThemeMode
@@ -108,7 +108,6 @@ import java.io.File
 fun ProfileScreen(
     onOpenDataPrivacy: () -> Unit = {},
     onOpenIntegrations: () -> Unit = {},
-    onOpenMiBandBle: () -> Unit = {},
     onOpenServerConnection: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenAchievements: () -> Unit = {},
@@ -280,77 +279,84 @@ fun ProfileScreen(
             subtitle = "Данные · цели · настройки",
             scrollable = true,
             scrollStateKey = "profile",
+            // Нижняя навигация рисуется поверх контента в AppNavGraph; оставляем
+            // последним карточкам профиля доступную область для прокрутки.
+            extraBottomPadding = 144.dp,
         ) {
-            if (uiState.selectedTab == 0) {
-                ProfileHeroBlock(
-                    initial = initial,
-                    displayName = displayName,
-                    avatarUrl = avatarUrl,
-                    imageLoader = imageLoader,
-                    age = uiState.age,
-                    isUploadingAvatar = uiState.isUploadingAvatar,
-                    enabled = avatarEnabled,
-                    onAvatarClick = { if (avatarEnabled) showAvatarSheet = true },
-                )
-            }
+            if (uiState.isLoading && displayName.isBlank() && uiState.firstName.isBlank()) {
+                LoadingView()
+            } else {
+                if (uiState.selectedTab == 0) {
+                    ProfileHeroBlock(
+                        initial = initial,
+                        displayName = displayName,
+                        avatarUrl = avatarUrl,
+                        imageLoader = imageLoader,
+                        age = uiState.age,
+                        isUploadingAvatar = uiState.isUploadingAvatar,
+                        enabled = avatarEnabled,
+                        onAvatarClick = { if (avatarEnabled) showAvatarSheet = true },
+                        onEditClick = { showProfileDataSheet = true },
+                    )
+                }
 
-            uiState.error?.let {
-                AppMessageBanner(text = it, type = AppMessageType.Error)
-            }
-            uiState.success?.takeIf { it != PROFILE_SAVE_SUCCESS }?.let {
-                AppMessageBanner(text = it, type = AppMessageType.Success)
-            }
+                uiState.error?.let {
+                    AppMessageBanner(text = it, type = AppMessageType.Error)
+                }
+                uiState.success?.takeIf { it != PROFILE_SAVE_SUCCESS }?.let {
+                    AppMessageBanner(text = it, type = AppMessageType.Success)
+                }
 
-            RoundedSectionTabs(
-                tabs = listOf(
-                    RoundedTabItem(0, "Профиль"),
-                    RoundedTabItem(1, "Здоровье"),
-                    RoundedTabItem(2, "Сообщество"),
-                    RoundedTabItem(3, "Ещё"),
-                ),
-                selected = uiState.selectedTab,
-                onSelect = viewModel::selectTab,
-            )
+                RoundedSectionTabs(
+                    tabs = listOf(
+                        RoundedTabItem(0, "Профиль"),
+                        RoundedTabItem(1, "Здоровье"),
+                        RoundedTabItem(2, "Сообщество"),
+                        RoundedTabItem(3, "Ещё"),
+                    ),
+                    selected = uiState.selectedTab,
+                    onSelect = viewModel::selectTab,
+                )
 
-            when (uiState.selectedTab) {
-                0 -> ProfileYouTab(
-                    uiState = uiState,
-                    onEditGoals = { showGoalsSheet = true },
-                    onOpenProfileData = { showProfileDataSheet = true },
-                    onOpenTheme = { showThemeSheet = true },
-                    onOpenPassword = { showPasswordSheet = true },
-                )
-                1 -> ProfileHealthTab(
-                    uiState = uiState,
-                    onOpenPills = onOpenPills,
-                    onOpenCycle = onOpenCycle,
-                    onOpenNotifications = onOpenNotifications,
-                    onSyncHealthConnect = {
-                        viewModel.onSyncHealthConnectClicked { permissions ->
-                            requestHealthPermissions.launch(permissions)
-                        }
-                    },
-                )
-                2 -> ProfileCircleTab(
-                    onOpenCommunity = onOpenCommunity,
-                    onOpenAchievements = onOpenAchievements,
-                    onOpenFriends = onOpenFriends,
-                    onOpenClubs = onOpenClubs,
-                )
-                else -> ProfileMoreTab(
-                    uiState = uiState,
-                    onOpenDataPrivacy = onOpenDataPrivacy,
-                    onOpenDataImport = onOpenDataImport,
-                    onExportReport = { if (!uiState.isExportingReport) viewModel.exportHealthReport() },
-                    onOpenServerConnection = onOpenServerConnection,
-                    onOpenIntegrations = onOpenIntegrations,
-                    onOpenMiBandBle = onOpenMiBandBle,
-                    onShowGuides = {
-                        FeatureGuidePrefs.requestShowAllAgain(context)
-                        showGuide = true
-                    },
-                    onLogout = { viewModel.logout(onLogout) },
-                )
+                when (uiState.selectedTab) {
+                    0 -> ProfileYouTab(
+                        uiState = uiState,
+                        onEditGoals = { showGoalsSheet = true },
+                        onOpenProfileData = { showProfileDataSheet = true },
+                        onOpenTheme = { showThemeSheet = true },
+                        onOpenPassword = { showPasswordSheet = true },
+                    )
+                    1 -> ProfileHealthTab(
+                        uiState = uiState,
+                        onOpenPills = onOpenPills,
+                        onOpenCycle = onOpenCycle,
+                        onOpenNotifications = onOpenNotifications,
+                        onSyncHealthConnect = {
+                            viewModel.onSyncHealthConnectClicked { permissions ->
+                                requestHealthPermissions.launch(permissions)
+                            }
+                        },
+                    )
+                    2 -> ProfileCircleTab(
+                        onOpenCommunity = onOpenCommunity,
+                        onOpenAchievements = onOpenAchievements,
+                        onOpenFriends = onOpenFriends,
+                        onOpenClubs = onOpenClubs,
+                    )
+                    else -> ProfileMoreTab(
+                        uiState = uiState,
+                        onOpenDataPrivacy = onOpenDataPrivacy,
+                        onOpenDataImport = onOpenDataImport,
+                        onExportReport = { if (!uiState.isExportingReport) viewModel.exportHealthReport() },
+                        onOpenServerConnection = onOpenServerConnection,
+                        onOpenIntegrations = onOpenIntegrations,
+                        onShowGuides = {
+                            FeatureGuidePrefs.requestShowAllAgain(context)
+                            showGuide = true
+                        },
+                        onLogout = { viewModel.logout(onLogout) },
+                    )
+                }
             }
         }
 
@@ -606,7 +612,6 @@ private fun ProfileMoreTab(
     onExportReport: () -> Unit,
     onOpenServerConnection: () -> Unit,
     onOpenIntegrations: () -> Unit,
-    onOpenMiBandBle: () -> Unit,
     onShowGuides: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -655,14 +660,6 @@ private fun ProfileMoreTab(
                 title = "Интеграции",
                 subtitle = "Health Connect, FatSecret, Mi Band BLE",
                 onClick = onOpenIntegrations,
-                showDivider = false,
-            )
-            ProfileCardDivider()
-            ProfileNavLink(
-                icon = Icons.Filled.Watch,
-                title = "Умные часы и трекеры",
-                subtitle = "Mi Band, Garmin, Health Connect",
-                onClick = onOpenMiBandBle,
                 showDivider = false,
             )
             ProfileCardDivider()

@@ -68,9 +68,7 @@ def create_sleep_record(
         source=sleep_data.source or "manual",
     )
 
-    db.add(new_record)
-    db.commit()
-    db.refresh(new_record)
+    result = guard.save(new_record, SleepResponse)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -82,7 +80,7 @@ def create_sleep_record(
         "Обновлены данные сна",
     )
 
-    return guard.store(new_record, SleepResponse)
+    return result
 
 
 @router.get(
@@ -176,6 +174,7 @@ def update_sleep_record(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     record = (
         db.query(SleepRecord)
@@ -192,6 +191,7 @@ def update_sleep_record(
             detail="Запись сна не найдена"
         )
 
+    guard.check_revision(record)
     duration_hours = round(
         (sleep_data.sleep_end - sleep_data.sleep_start).total_seconds() / 3600,
         2
@@ -227,9 +227,7 @@ def update_sleep_record(
     record.notes = sleep_data.notes
     record.source = sleep_data.source or "manual"
 
-    db.add(record)
-    db.commit()
-    db.refresh(record)
+    result = guard.save(record, SleepResponse)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -241,7 +239,7 @@ def update_sleep_record(
         "Обновлены данные сна",
     )
 
-    return record
+    return result
 
 
 @router.delete(
@@ -255,6 +253,7 @@ def delete_sleep_record(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
+    guard: IdempotencyGuard = Depends(),
 ):
     record = (
         db.query(SleepRecord)
@@ -271,8 +270,7 @@ def delete_sleep_record(
             detail="Запись сна не найдена"
         )
 
-    db.delete(record)
-    db.commit()
+    result = guard.delete(record, "Запись сна успешно удалена")
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -284,4 +282,4 @@ def delete_sleep_record(
         "Удалена запись сна",
     )
 
-    return {"message": "Запись сна успешно удалена"}
+    return result

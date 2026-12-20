@@ -54,7 +54,7 @@ def test_deleting_an_author_of_catalog_products_works_and_the_product_stays(clie
 
     created = client.post(
         "/meal/foods/catalog",
-        json={"barcode": barcode, "name": "Продукт автора", "calories_100g": 120.0},
+        data={"barcode": barcode, "name": "Продукт автора", "calories_100g": "120.0"},
         headers=owner,
     )
     assert created.status_code == 200, created.text
@@ -67,3 +67,46 @@ def test_deleting_an_author_of_catalog_products_works_and_the_product_stays(clie
     still_there = client.get(f"/meal/foods/catalog/{item_id}", headers=other)
     assert still_there.status_code == 200
     assert still_there.json()["name"] == "Продукт автора"
+def test_deleting_moderator_preserves_other_members_restrictions(client, db_session):
+    import uuid
+
+    from app.core.security import create_access_token
+    from app.models.social import ClubRestriction
+    from app.models.user import User
+    from app.services.account_deletion import delete_user_and_related_data
+
+    def direct_user(prefix: str):
+        user = User(
+            email=f"{prefix}_{uuid.uuid4().hex[:8]}@example.com",
+            hashed_password="not-a-real-hash",
+        )
+        db_session.add(user)
+        db_session.commit()
+        return ({"Authorization": f"Bearer {create_access_token(data={'sub': str(user.id)})}"}, user)
+
+    owner_headers, _ = direct_user("club-owner")
+    moderator_headers, moderator = direct_user("club-moderator")
+    target_headers, target = direct_user("club-target")
+    club_response = client.post("/social/clubs", headers=owner_headers, json={"name": "Deletion safety"})
+    assert club_response.status_code == 200, club_response.text
+    club = club_response.json()
+    assert client.post(f"/social/clubs/{club['id']}/join", headers=moderator_headers).status_code == 200
+    assert client.post(f"/social/clubs/{club['id']}/join", headers=target_headers).status_code == 200
+    assert client.patch(
+        f"/social/clubs/{club['id']}/members/{moderator.id}",
+        headers=owner_headers,
+        json={"role": "moderator"},
+    ).status_code == 200
+    restriction = client.post(
+        f"/social/clubs/{club['id']}/members/{target.id}/restrictions",
+        headers=moderator_headers,
+        json={"restriction_type": "mute", "reason": "Keep this record"},
+    )
+    assert restriction.status_code == 201, restriction.text
+
+    delete_user_and_related_data(db_session, moderator.id)
+
+    saved = db_session.query(ClubRestriction).filter(ClubRestriction.id == restriction.json()["id"]).one()
+    assert saved.user_id == target.id
+    assert saved.actor_id is None
+    assert saved.is_active is True
