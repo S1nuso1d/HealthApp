@@ -11,7 +11,6 @@ private fun DashboardHeaderExpandedPreview() {
         greeting = "Доброе утро",
         score = 78,
         caption = "Сводка сна, питания, воды и активности",
-        collapseFraction = 0f,
     )
 }
 
@@ -22,7 +21,6 @@ private fun DashboardHeaderMidScrollPreview() {
         greeting = "Доброе утро",
         score = 78,
         caption = "Сводка сна, питания, воды и активности",
-        collapseFraction = 0.5f,
     )
 }
 
@@ -33,7 +31,6 @@ private fun DashboardHeaderCollapsedPreview() {
         greeting = "Доброе утро",
         score = 78,
         caption = "Сводка сна, питания, воды и активности",
-        collapseFraction = 1f,
     )
 }
 

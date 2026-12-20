@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarViewWeek
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,8 +34,6 @@ import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppScreen
-import com.example.healtapp.core.ui.components.RoundedSectionTabs
-import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.data.network.dto.activity.ActivityDto
@@ -82,16 +78,7 @@ fun HealthVitalsScreen(
             CircularProgressIndicator()
         }
 
-        RoundedSectionTabs(
-            tabs = listOf(
-                RoundedTabItem(7, "7 дней", Icons.Filled.CalendarViewWeek),
-                RoundedTabItem(30, "30 дней", Icons.Filled.DateRange),
-            ),
-            selected = uiState.chartDays,
-            onSelect = { if (!uiState.isLoading) viewModel.setChartPeriod(it) },
-        )
-
-        SectionHeader(title = "Графики", subtitle = "Последние ${uiState.chartDays} дней")
+        SectionHeader(title = "Графики", subtitle = "Последние данные")
 
         AppButton(
             text = "Обновить",
@@ -119,7 +106,7 @@ fun HealthVitalsScreen(
         for ((metric, title) in order) {
             val series = byMetric[metric] ?: emptyList()
             if (series.isEmpty()) continue
-            SectionHeader(title = title, subtitle = "${series.size} записей · ${uiState.chartDays} дн.")
+            SectionHeader(title = title, subtitle = "${series.size} записей")
             AppCard {
                 Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     TimeSeriesChart(
@@ -144,7 +131,7 @@ fun HealthVitalsScreen(
 
         SectionHeader(
             title = "Тренировки",
-            subtitle = if (uiState.activities.isEmpty()) "Нет записей за период" else "${uiState.activities.size} за ${uiState.chartDays} дн.",
+            subtitle = if (uiState.activities.isEmpty()) "Нет записей" else "${uiState.activities.size} записей",
         )
         if (uiState.activities.isNotEmpty()) {
             for (act in uiState.activities.take(25)) {

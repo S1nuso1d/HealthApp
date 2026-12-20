@@ -48,7 +48,6 @@ import com.example.healtapp.core.ui.components.AppDialogMessage
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
-import com.example.healtapp.core.ui.components.ChartPeriodSelector
 import com.example.healtapp.core.common.UserFacingMessages
 import com.example.healtapp.core.ui.components.DatePickerField
 import com.example.healtapp.features.sleep.presentation.SleepRecordUi
@@ -71,7 +70,6 @@ fun SleepScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingTrackingStart by remember { mutableStateOf(false) }
     var showGuide by remember { mutableStateOf(false) }
-    var chartPeriodDays by remember { mutableStateOf(7) }
 
     LaunchedEffect(Unit) {
         showGuide = FeatureGuidePrefs.shouldShow(context, FeatureGuideScreen.Sleep)
@@ -153,12 +151,8 @@ fun SleepScreen(
                         onEditGoalInProfile = onOpenProfile,
                     )
 
-                    ChartPeriodSelector(
-                        selectedDays = chartPeriodDays,
-                        onSelectedDaysChange = { chartPeriodDays = it },
-                    )
                     WeeklySleepBarChart(
-                        days = uiState.weeklySleep.takeLast(chartPeriodDays),
+                        days = uiState.weeklySleep,
                         goalHours = uiState.targetSleepHours,
                     )
                 }

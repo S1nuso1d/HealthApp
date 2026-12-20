@@ -61,7 +61,7 @@ fun DashboardTodayFocusCard(
     ) { TodayFocusBuilder.build(uiState, isEvening, uiState.recoveryMode) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
-        SectionHeader(title = "Ваш план действий")
+        SectionHeader(title = if (isEvening) "Вечерний план" else "Фокус утра")
         if (items.isEmpty()) {
             Text(
                 "Вода, шаги, сон и самочувствие в пределах целей.",

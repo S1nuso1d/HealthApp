@@ -52,7 +52,6 @@ import com.example.healtapp.core.ui.components.AppDialogMessage
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
-import com.example.healtapp.core.ui.components.ChartPeriodSelector
 import com.example.healtapp.core.common.UserFacingMessages
 import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.core.ui.theme.brandingGradient
@@ -84,7 +83,6 @@ fun ActivityScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var summaryData by remember { mutableStateOf<WorkoutSummaryData?>(null) }
     var summarySourceActivity by remember { mutableStateOf<ActivityDto?>(null) }
-    var chartPeriodDays by remember { mutableStateOf(7) }
 
     fun returnToActivityHub() {
         summaryData = null
@@ -244,12 +242,8 @@ fun ActivityScreen(
                     )
 
                     SectionHeader(title = "Неделя", subtitle = null)
-                    ChartPeriodSelector(
-                        selectedDays = chartPeriodDays,
-                        onSelectedDaysChange = { chartPeriodDays = it },
-                    )
                     WeeklyStepsBarChart(
-                        days = weeklyStepsForChart.takeLast(chartPeriodDays),
+                        days = weeklyStepsForChart,
                         goal = uiState.stepsGoal,
                     )
 
