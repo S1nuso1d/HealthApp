@@ -119,7 +119,7 @@ fun DashboardClassicScreen(
                     scrollable = true,
                     scrollStateKey = "dashboard",
                     contentPadding = PaddingValues(20.dp),
-                    extraBottomPadding = 80.dp,
+                    extraBottomPadding = 16.dp,
                 ) {
                     TodayHeader(
                         greeting = uiState.greetingText,
@@ -163,45 +163,22 @@ fun DashboardClassicScreen(
                             onSubmit = dashboardViewModel::submitMoodCheckIn,
                         )
 
-                        DashboardQuickLinksRow(
-                            onOpenAi = onOpenAiAssistant,
-                            onOpenWeeklyReview = onOpenWeeklyReview,
-                            onOpenInfluenceFactors = onOpenInfluenceFactors,
-                        )
+
 
                         uiState.quickActionMessage?.let { message ->
                             AppMessageBanner(text = message, type = AppMessageType.Success)
                         }
 
-                        if (isEvening) {
-                            DashboardEveningContext(
-                                uiState = uiState,
-                                onOpenTimeline = onOpenTimeline,
-                                dashboardViewModel = dashboardViewModel,
-                            )
-                        }
+                        Text("Ваше здоровье сегодня", style = MaterialTheme.typography.titleLarge)
 
                         TodayMetricGrid(
+                            onAddWater = dashboardViewModel::addQuickWater,
                             uiState = uiState,
                             onOpenSleep = onOpenSleep,
                             onOpenHydration = onOpenHydration,
                             onOpenNutrition = onOpenNutrition,
                             onOpenActivity = onOpenActivity,
                         )
-
-                        DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
-                            DashboardDayInsightCard(insight = insight)
-                        }
-
-                        TodayDayTagCard()
-
-                        if (!isEvening) {
-                            DashboardEveningContext(
-                                uiState = uiState,
-                                onOpenTimeline = onOpenTimeline,
-                                dashboardViewModel = dashboardViewModel,
-                            )
-                        }
 
                         DashboardGoalsCalendarBlock(
                                 yearMonth = uiState.goalsCalendarMonth,
@@ -216,46 +193,41 @@ fun DashboardClassicScreen(
                                 cyclePhaseTitle = uiState.cyclePhaseTitle,
                             )
 
+                        DashboardQuickLinksRow(
+                            onOpenAi = onOpenAiAssistant,
+                            onOpenWeeklyReview = onOpenWeeklyReview,
+                            onOpenInfluenceFactors = onOpenInfluenceFactors,
+                        )
+
                         DashboardVitalsStrip(
                                 heartRateBpm = uiState.heartRateBpm,
                                 spo2Percent = uiState.spo2Percent,
                                 onOpenVitals = onOpenHealthVitals,
                             )
 
-                        if (showWeekClosed) {
-                            AppCard(onClick = onOpenWeeklyReview, highlight = true) {
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Icon(
-                                        Icons.Filled.AutoStories,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(
-                                        "Неделя закрыта",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = contentPrimaryColor(),
-                                    )
-                                    Text(
-                                        uiState.weeklySummary?.periodLabel.orEmpty() +
-                                            " · средние по дням с записями",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        "Открыть разбор недели",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-                        } else {
-                            DashboardTodayFocusCard(
-                                uiState = uiState,
-                                isEvening = isEvening,
-                            )
+                        Text("Персонально для вас", style = MaterialTheme.typography.titleLarge)
+                        uiState.recommendations.forEach { recommendation ->
+                            com.example.healtapp.features.dashboard.ui.components.DashboardRecommendationCard(recommendation)
                         }
+                        uiState.recommendationsError?.let {
+                            ErrorStateView(message = it, onRetry = { dashboardViewModel.refresh() })
+                        }
+                        if (uiState.recommendationsLoading) {
+                            androidx.compose.material3.LinearProgressIndicator()
+                        } else if (uiState.recommendations.isEmpty() && uiState.recommendationsError == null) {
+                            Text("Добавьте записи в дневники, чтобы получить рекомендации.")
+                        }
+                        Text("Ваш план действий", style = MaterialTheme.typography.titleLarge)
+                        uiState.actionPlanItems.forEach { item ->
+                            androidx.compose.material3.TextButton(
+                                onClick = { dashboardViewModel.toggleActionPlanStatus(item) },
+                            ) { Text(item.title) }
+                        }
+                        DashboardTodayFocusCard(uiState = uiState, isEvening = isEvening)
+                        DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
+                            DashboardDayInsightCard(insight = insight)
+                        }
+
                     }
 
                     Spacer(Modifier.height(4.dp))

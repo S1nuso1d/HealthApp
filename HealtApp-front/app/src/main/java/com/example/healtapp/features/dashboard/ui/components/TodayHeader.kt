@@ -37,43 +37,21 @@ fun TodayHeader(
         .format(DateTimeFormatter.ofPattern("EEEE, d MMMM", ru))
         .replaceFirstChar { it.uppercase(ru) }
 
-    Column(
+    androidx.compose.foundation.layout.Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(
-            text = dateText,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = greeting,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        BalanceRing(
-            score = score,
-            label = stringResource(R.string.today_balance_label),
-            description = if (score != null) {
-                stringResource(R.string.today_balance_desc, score)
-            } else {
-                stringResource(R.string.today_balance_desc_none)
-            },
-            modifier = Modifier.padding(vertical = 14.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-        ) {
-            Text(
-                text = caption,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(dateText, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(greeting, style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold)
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(score?.toString() ?: "—", style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary)
+            Text("Баланс дня", style = MaterialTheme.typography.labelMedium)
         }
     }
 }

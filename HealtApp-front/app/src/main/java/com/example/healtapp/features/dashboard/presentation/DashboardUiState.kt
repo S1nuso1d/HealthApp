@@ -25,6 +25,9 @@ data class DashboardUiState(
 
     val caloriesToday: Int = 0,
     val caloriesTarget: Int = 2200,
+    val proteinToday: Float? = null,
+    val fatToday: Float? = null,
+    val carbsToday: Float? = null,
     val caffeineToday: Float = 0f,
 
     val stepsToday: Int = 0,

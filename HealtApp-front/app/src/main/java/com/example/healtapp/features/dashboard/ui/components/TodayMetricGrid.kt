@@ -39,6 +39,7 @@ fun TodayMetricGrid(
     onOpenNutrition: () -> Unit,
     onOpenActivity: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddWater: (() -> Unit)? = null,
 ) {
     val ru = Locale.forLanguageTag("ru")
     val numbers = NumberFormat.getIntegerInstance(ru)
@@ -66,16 +67,17 @@ fun TodayMetricGrid(
     }
 
     val stepsValue = stringResource(R.string.today_steps_value, numbers.format(uiState.stepsToday))
-    val stepsDetail = stringResource(R.string.today_steps_detail, uiState.activityMinutesToday)
+    val stepsDetail = "Цель ${numbers.format(uiState.stepsGoal)} шагов"
 
     val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
     // «Мягкий режим»: без калорий и полосы прогресса — только факт, что день отмечен
     val foodValue = if (gentle) {
         stringResource(if (uiState.caloriesToday > 0) R.string.gentle_food_logged else R.string.gentle_food_none)
     } else {
-        stringResource(R.string.today_kcal_value, numbers.format(uiState.caloriesToday))
+        "${numbers.format(uiState.caloriesToday)} / ${numbers.format(uiState.caloriesTarget)} ккал"
     }
-    val foodDetail = if (gentle) "" else stringResource(R.string.today_food_detail, uiState.caffeineToday.toInt())
+    fun grams(value: Float?): String = value?.takeIf { it.isFinite() }?.let { numbers.format(it.roundToInt()) } ?: "—"
+    val foodDetail = if (gentle) "" else "Б: ${grams(uiState.proteinToday)}  Ж: ${grams(uiState.fatToday)}  У: ${grams(uiState.carbsToday)} г"
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
@@ -96,6 +98,8 @@ fun TodayMetricGrid(
                 progress = share(uiState.waterMl.toFloat(), uiState.waterTargetMl.toFloat()),
                 accent = areaWaterColor(),
                 onClick = onOpenHydration,
+                onAddWater = onAddWater,
+                actionEnabled = !uiState.isQuickWaterSaving,
                 delayMillis = 60,
                 modifier = Modifier.weight(1f),
             )
@@ -134,6 +138,8 @@ private fun TodayMetricTile(
     accent: Color,
     onClick: () -> Unit,
     delayMillis: Int,
+    onAddWater: (() -> Unit)? = null,
+    actionEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     AppCard(
@@ -141,6 +147,9 @@ private fun TodayMetricTile(
         onClick = onClick,
         enterDelayMillis = delayMillis,
     ) {
+        if (onAddWater != null) {
+            androidx.compose.material3.TextButton(onClick = onAddWater, enabled = actionEnabled) { Text("+250 мл") }
+        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
