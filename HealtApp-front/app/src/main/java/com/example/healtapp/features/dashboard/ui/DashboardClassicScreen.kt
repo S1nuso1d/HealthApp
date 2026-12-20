@@ -49,6 +49,7 @@ import com.example.healtapp.features.dashboard.ui.components.TodayMetricGrid
 import com.example.healtapp.features.dashboard.ui.components.DashboardMoodCheckInCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardQuickLinksRow
 import com.example.healtapp.features.dashboard.ui.components.DashboardSkeleton
+import com.example.healtapp.features.dashboard.ui.components.DashboardTodayFocusCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardVitalsStrip
 import kotlinx.coroutines.delay
 import java.time.LocalTime
@@ -211,6 +212,10 @@ fun DashboardClassicScreen(
                         } else if (uiState.recommendations.isEmpty() && uiState.recommendationsError == null) {
                             Text("Добавьте записи в дневники, чтобы получить рекомендации.")
                         }
+                        DashboardTodayFocusCard(
+                            uiState = uiState,
+                            isEvening = isEvening,
+                        )
                         DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
                             DashboardDayInsightCard(insight = insight)
                         }
