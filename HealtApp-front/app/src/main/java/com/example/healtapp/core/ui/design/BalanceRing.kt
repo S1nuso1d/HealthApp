@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.alpha
 
 /**
  * Главное кольцо дня: одна крупная цифра вместо россыпи показателей.
@@ -43,6 +44,7 @@ fun BalanceRing(
     modifier: Modifier = Modifier,
     diameter: Dp = 190.dp,
     strokeWidth: Dp = 16.dp,
+    labelAlpha: Float = 1f,
 ) {
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { started = true }
@@ -96,12 +98,13 @@ fun BalanceRing(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = if (score == null) "—" else shown.toString(),
-                fontSize = 56.sp,
+                fontSize = if (diameter < 100.dp) 18.sp else 46.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             Text(
                 text = label,
+                modifier = Modifier.alpha(labelAlpha),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

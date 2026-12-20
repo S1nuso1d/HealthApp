@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.annotation.SuppressLint
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -85,6 +86,7 @@ class LiveWorkoutService : Service(), SensorEventListener {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun seedLastLocation() {
         if (!hasLocationPermission()) return
         runCatching {
@@ -104,6 +106,7 @@ class LiveWorkoutService : Service(), SensorEventListener {
         }
     }
 
+    @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
         if (!hasLocationPermission()) {
             session.setStatus("Нет доступа к геолокации")

@@ -451,13 +451,13 @@ fun DashboardQuickLinksRow(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             DashboardQuickLinkCard(
-                title = "ИИ чат",
+                title = "ИИ-чат",
                 icon = Icons.Filled.AutoAwesome,
                 onClick = onOpenAi,
                 modifier = Modifier.weight(1f),
             )
             DashboardQuickLinkCard(
-                title = "Разбор недели",
+                title = "Разбор",
                 icon = Icons.Filled.AutoStories,
                 onClick = onOpenWeeklyReview,
                 modifier = Modifier.weight(1f),

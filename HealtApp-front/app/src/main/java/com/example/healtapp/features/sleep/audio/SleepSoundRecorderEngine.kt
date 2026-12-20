@@ -1,5 +1,6 @@
 package com.example.healtapp.features.sleep.audio
 
+import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
@@ -37,6 +38,7 @@ class SleepSoundRecorderEngine(
         workerThread = null
     }
 
+    @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
     private fun monitorLoop() {
         val sampleRate = SAMPLE_RATE

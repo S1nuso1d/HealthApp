@@ -16,11 +16,15 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 
@@ -37,10 +41,18 @@ fun AppScreen(
     contentPadding: PaddingValues = PaddingValues(Dimens.ScreenPadding),
     /** Доп. отступ в конце прокручиваемого контента (например под FAB). */
     extraBottomPadding: Dp = 0.dp,
+    onScrollOffsetChanged: ((Int) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = screenBackgroundGradient()
     val scrollState = rememberSaveableScrollState(key = scrollStateKey ?: title)
+
+    LaunchedEffect(scrollState, onScrollOffsetChanged) {
+        if (onScrollOffsetChanged == null) return@LaunchedEffect
+        snapshotFlow { scrollState.value }
+            .distinctUntilChanged()
+            .collectLatest(onScrollOffsetChanged)
+    }
 
     Box(
         modifier = Modifier

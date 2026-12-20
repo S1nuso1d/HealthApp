@@ -1,6 +1,7 @@
 package com.example.healtapp.features.meal.ui
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.util.Size
 import androidx.camera.core.CameraSelector
@@ -41,6 +42,7 @@ import com.google.mlkit.vision.common.InputImage
 import java.util.concurrent.Executors
 
 @OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("UnsafeOptInUsageError")
 @Composable
 fun BarcodeScannerSheet(
     visible: Boolean,

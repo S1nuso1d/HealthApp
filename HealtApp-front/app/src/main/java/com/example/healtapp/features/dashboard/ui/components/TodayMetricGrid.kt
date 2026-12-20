@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,7 +40,6 @@ fun TodayMetricGrid(
     onOpenNutrition: () -> Unit,
     onOpenActivity: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddWater: (() -> Unit)? = null,
 ) {
     val ru = Locale.forLanguageTag("ru")
     val numbers = NumberFormat.getIntegerInstance(ru)
@@ -77,7 +77,13 @@ fun TodayMetricGrid(
         "${numbers.format(uiState.caloriesToday)} / ${numbers.format(uiState.caloriesTarget)} ккал"
     }
     fun grams(value: Float?): String = value?.takeIf { it.isFinite() }?.let { numbers.format(it.roundToInt()) } ?: "—"
-    val foodDetail = if (gentle) "" else "Б: ${grams(uiState.proteinToday)}  Ж: ${grams(uiState.fatToday)}  У: ${grams(uiState.carbsToday)} г"
+    val hasMacros = listOf(uiState.proteinToday, uiState.fatToday, uiState.carbsToday)
+        .any { it != null && it > 0f }
+    val foodDetail = if (gentle || !hasMacros) {
+        ""
+    } else {
+        "Б: ${grams(uiState.proteinToday)}  Ж: ${grams(uiState.fatToday)}  У: ${grams(uiState.carbsToday)} г"
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
@@ -98,8 +104,6 @@ fun TodayMetricGrid(
                 progress = share(uiState.waterMl.toFloat(), uiState.waterTargetMl.toFloat()),
                 accent = areaWaterColor(),
                 onClick = onOpenHydration,
-                onAddWater = onAddWater,
-                actionEnabled = !uiState.isQuickWaterSaving,
                 delayMillis = 60,
                 modifier = Modifier.weight(1f),
             )
@@ -138,18 +142,13 @@ private fun TodayMetricTile(
     accent: Color,
     onClick: () -> Unit,
     delayMillis: Int,
-    onAddWater: (() -> Unit)? = null,
-    actionEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     AppCard(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = 148.dp),
         onClick = onClick,
         enterDelayMillis = delayMillis,
     ) {
-        if (onAddWater != null) {
-            androidx.compose.material3.TextButton(onClick = onAddWater, enabled = actionEnabled) { Text("+250 мл") }
-        }
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,

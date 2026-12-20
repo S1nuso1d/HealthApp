@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -19,7 +18,6 @@ import androidx.compose.ui.res.stringResource
 import com.example.healtapp.R
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,7 +28,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppScreen
@@ -40,7 +37,6 @@ import com.example.healtapp.core.ui.components.FeatureGuideOverlay
 import com.example.healtapp.core.ui.components.FeatureGuidePrefs
 import com.example.healtapp.core.ui.components.FeatureGuideScreen
 import com.example.healtapp.core.ui.components.PullToRefreshContainer
-import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.features.dashboard.presentation.DashboardUiState
 import com.example.healtapp.features.dashboard.presentation.DashboardViewModel
 import com.example.healtapp.features.dashboard.presentation.DayInsightBuilder
@@ -53,12 +49,11 @@ import com.example.healtapp.features.dashboard.ui.components.TodayMetricGrid
 import com.example.healtapp.features.dashboard.ui.components.DashboardMoodCheckInCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardQuickLinksRow
 import com.example.healtapp.features.dashboard.ui.components.DashboardSkeleton
-import com.example.healtapp.features.dashboard.ui.components.DashboardTodayFocusCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardVitalsStrip
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.LocalTime
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 
 @Composable
 fun DashboardClassicScreen(
@@ -80,11 +75,9 @@ fun DashboardClassicScreen(
     val isEvening = remember(uiState.tonightRisk?.isEvening) {
         LocalTime.now().hour >= 21 || uiState.tonightRisk?.isEvening == true
     }
-    val showWeekClosed = remember(uiState.weeklySummary?.hasAnyData) {
-        val today = LocalDate.now()
-        val endOfWeek = today.dayOfWeek == DayOfWeek.SUNDAY ||
-            (today.dayOfWeek == DayOfWeek.MONDAY && LocalTime.now().hour < 12)
-        endOfWeek && uiState.weeklySummary?.hasAnyData == true
+    var scrollOffset by remember { mutableStateOf(0) }
+    val headerCollapseFraction by remember {
+        derivedStateOf { DashboardHeaderMotion.collapseFraction(scrollOffset, 180) }
     }
 
     LaunchedEffect(Unit) {
@@ -120,6 +113,7 @@ fun DashboardClassicScreen(
                     scrollStateKey = "dashboard",
                     contentPadding = PaddingValues(20.dp),
                     extraBottomPadding = 16.dp,
+                    onScrollOffsetChanged = { scrollOffset = it },
                 ) {
                     TodayHeader(
                         greeting = uiState.greetingText,
@@ -127,6 +121,7 @@ fun DashboardClassicScreen(
                         caption = stringResource(
                             if (isEvening) R.string.today_caption_evening else R.string.today_caption_day,
                         ),
+                        collapseFraction = headerCollapseFraction,
                     )
 
                     if (uiState.isOfflineCache) {
@@ -172,7 +167,6 @@ fun DashboardClassicScreen(
                         Text("Ваше здоровье сегодня", style = MaterialTheme.typography.titleLarge)
 
                         TodayMetricGrid(
-                            onAddWater = dashboardViewModel::addQuickWater,
                             uiState = uiState,
                             onOpenSleep = onOpenSleep,
                             onOpenHydration = onOpenHydration,
@@ -217,13 +211,6 @@ fun DashboardClassicScreen(
                         } else if (uiState.recommendations.isEmpty() && uiState.recommendationsError == null) {
                             Text("Добавьте записи в дневники, чтобы получить рекомендации.")
                         }
-                        Text("Ваш план действий", style = MaterialTheme.typography.titleLarge)
-                        uiState.actionPlanItems.forEach { item ->
-                            androidx.compose.material3.TextButton(
-                                onClick = { dashboardViewModel.toggleActionPlanStatus(item) },
-                            ) { Text(item.title) }
-                        }
-                        DashboardTodayFocusCard(uiState = uiState, isEvening = isEvening)
                         DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
                             DashboardDayInsightCard(insight = insight)
                         }

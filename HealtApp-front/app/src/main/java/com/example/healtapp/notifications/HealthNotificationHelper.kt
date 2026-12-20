@@ -81,7 +81,17 @@ object HealthNotificationHelper {
                 if (highPriority) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT,
             )
             .build()
-        NotificationManagerCompat.from(context).notify(notificationId, notification)
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        }
     }
 
     fun hydrationReminder(context: Context) {
