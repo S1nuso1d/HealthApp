@@ -32,6 +32,7 @@ import com.example.healtapp.core.ui.components.AppDialogMessage
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.CollapsibleAppCard
 import com.example.healtapp.core.ui.components.EmptyStateCard
@@ -52,6 +53,7 @@ import com.example.healtapp.features.dashboard.ui.components.WaterGlassMeter
 import com.example.healtapp.features.hydration.presentation.HydrationViewModel
 import com.example.healtapp.features.hydration.ui.components.HydrationCustomAmountKeypad
 import com.example.healtapp.features.hydration.ui.components.QuickAddWaterButtons
+import com.example.healtapp.features.hydration.ui.components.WaterAmountWheelSheet
 
 @Composable
 fun HydrationTabContent() {
@@ -62,6 +64,7 @@ fun HydrationTabContent() {
     var editAmount by remember { mutableStateOf("") }
     var recordToDelete by remember { mutableStateOf<HydrationDto?>(null) }
     var customMlInput by remember { mutableStateOf("") }
+    var showAmountWheel by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PendingSyncBadge(count = uiState.pendingSyncCount)
@@ -95,6 +98,12 @@ fun HydrationTabContent() {
         }
 
         SectionHeader(title = "Быстро добавить")
+        AppButton(
+            text = "Выбрать объём воды",
+            onClick = { showAmountWheel = true },
+            enabled = !uiState.isLoading,
+            modifier = Modifier.fillMaxWidth(),
+        )
         QuickAddWaterButtons(
             defaultAmounts = uiState.defaultQuickAmounts,
             customAmounts = uiState.customQuickAmounts,
@@ -103,7 +112,6 @@ fun HydrationTabContent() {
             onRemoveCustomButton = viewModel::removeCustomQuickAmount,
             canAddMoreCustom = uiState.customQuickAmounts.size < HydrationPrefs.MAX_CUSTOM_BUTTONS,
             enabled = !uiState.isLoading,
-            modifier = Modifier.fillMaxWidth(),
         )
 
         SectionHeader(title = "Свой объём")
@@ -158,6 +166,12 @@ fun HydrationTabContent() {
             }
         }
     }
+
+    WaterAmountWheelSheet(
+        visible = showAmountWheel,
+        onDismiss = { showAmountWheel = false },
+        onConfirm = viewModel::addWater,
+    )
 
     recordToDelete?.let { rec ->
         AlertDialog(

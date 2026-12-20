@@ -1,5 +1,12 @@
 # Product Evolution v3
 
+## Package C status
+
+- P10/P11/P12 READY_FOR_TESTING: nutrition and hydration retain the existing data sources, while hydration now exposes a reusable amount wheel with 100/200/250/500 ml presets and manual input.
+- The water flow keeps existing quick actions, edit/delete history and pending-sync behavior; the new sheet guards against duplicate confirmation.
+- Existing food search, saved dishes, custom products, barcode scanner and camera-related flows remain unchanged and continue to use the current MealViewModel contracts.
+- Automated verification: `compileDebugKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `git diff --check` passed. Device installation and launch completed; visual acceptance remains with the user.
+
 ## Package B status
 
 - P04/P05 READY_FOR_TESTING: calendar day cells now use four progress rings; month/week switching and existing day-detail flow remain available.
