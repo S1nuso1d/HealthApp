@@ -159,7 +159,9 @@ fun WeeklySleepBarChart(
     modifier: Modifier = Modifier,
 ) {
     if (days.isEmpty()) return
-    var selectedIndex by remember { mutableIntStateOf(days.indexOfLast { it.hours > 0 }.coerceAtLeast(0)) }
+    var selectedIndex by remember(days) {
+        mutableIntStateOf(days.indexOfLast { it.hours > 0 }.coerceAtLeast(0))
+    }
     val selected = days.getOrNull(selectedIndex)
     val maxHours = (days.maxOf { it.hours }.coerceAtLeast(goalHours)).coerceAtLeast(0.5f)
     val goalLineColor = chartBarGuideColor()
@@ -234,7 +236,7 @@ fun WeeklySleepBarChart(
                         verticalAlignment = Alignment.Bottom,
                     ) {
                         days.forEachIndexed { index, day ->
-                            val barFraction = day.hours / maxHours
+                            val barFraction = if (day.hours > 0f) day.hours / maxHours else 0f
                             val isToday = day.dateKey == java.time.LocalDate.now().toString()
                             val selectedBar = index == selectedIndex
                             Box(
@@ -248,7 +250,7 @@ fun WeeklySleepBarChart(
                                     modifier = Modifier
                                         .padding(horizontal = 3.dp)
                                         .fillMaxWidth(if (selectedBar) 0.8f else 0.65f)
-                                        .height((barAreaHeight * barFraction.coerceIn(0.04f, 1f)).coerceAtLeast(4.dp))
+                                .height((barAreaHeight * barFraction.coerceIn(0f, 1f)).coerceAtLeast(if (barFraction > 0f) 4.dp else 0.dp))
                                         .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                                         .background(
                                             Brush.verticalGradient(

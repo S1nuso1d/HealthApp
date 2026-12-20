@@ -1,5 +1,13 @@
 # Product Evolution v3
 
+## Package B status
+
+- P04/P05 READY_FOR_TESTING: calendar day cells now use four progress rings; month/week switching and existing day-detail flow remain available.
+- P07/P08/P09 READY_FOR_TESTING: sleep and activity charts expose 7/14/30-day periods, load a 30-day source window, and keep missing days empty instead of rendering fake values.
+- P06 READY_FOR_TESTING: sleep entry includes a draggable 24-hour dial with start/end handles, midnight-crossing duration and haptic feedback.
+- Main header refinement: the expanded balance ring is centered; the collapsed state places one compact ring at the right of the greeting/date header.
+- Automated verification: `compileDebugKotlin`, `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and `git diff --check` passed. Device installation and launch completed; visual acceptance remains with the user.
+
 ## Рабочая точка
 
 База stable/v14-tested, 9448762. Ветка feature/product-evolution-v3 создана от этой базы. Исходная рабочая копия чистая.

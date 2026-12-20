@@ -220,7 +220,9 @@ fun WeeklyStepsBarChart(
     modifier: Modifier = Modifier,
 ) {
     if (days.isEmpty()) return
-    var selectedIndex by remember { mutableIntStateOf(days.indexOfLast { it.steps > 0 }.coerceAtLeast(0)) }
+    var selectedIndex by remember(days) {
+        mutableIntStateOf(days.indexOfLast { it.steps > 0 }.coerceAtLeast(0))
+    }
     val selected = days.getOrNull(selectedIndex)
     val maxSteps = (days.maxOf { it.steps }.coerceAtLeast(goal)).coerceAtLeast(100)
     val goalLineColor = chartBarGuideColor()
@@ -295,7 +297,11 @@ fun WeeklyStepsBarChart(
                     ) {
                         days.forEachIndexed { index, day ->
                             val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                            val fraction = (day.steps.toFloat() / maxSteps).coerceIn(0f, 1f)
+                            val fraction = if (day.steps > 0) {
+                                (day.steps.toFloat() / maxSteps).coerceIn(0f, 1f)
+                            } else {
+                                0f
+                            }
                             val selectedBar = index == selectedIndex
                             val gradient = if (isToday || selectedBar) todayBarGradient else defaultBarGradient
                             Box(
@@ -308,7 +314,7 @@ fun WeeklyStepsBarChart(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(if (selectedBar) 0.75f else 0.6f)
-                                        .fillMaxHeight(fraction.coerceAtLeast(0.04f))
+                                        .fillMaxHeight(fraction)
                                         .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                                         .background(Brush.verticalGradient(gradient)),
                                 )

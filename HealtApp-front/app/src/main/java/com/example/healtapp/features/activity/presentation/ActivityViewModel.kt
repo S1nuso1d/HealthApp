@@ -137,7 +137,7 @@ class ActivityViewModel @Inject constructor(
 
             val hcStepsByDay = runCatching { healthConnectReader.readStepsAggregatedForLastDays(7) }
                 .getOrDefault(emptyMap())
-            val weeklySteps = ActivityStepsHelper.weeklySteps(all).map { day ->
+            val weeklySteps = ActivityStepsHelper.weeklySteps(all, days = 30).map { day ->
                 val fromHc = hcStepsByDay[day.dateKey] ?: 0
                 val resolved = when (day.dateKey) {
                     todayKey -> stepsToday

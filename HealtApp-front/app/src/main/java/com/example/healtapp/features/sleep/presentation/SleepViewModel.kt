@@ -361,7 +361,7 @@ class SleepViewModel @Inject constructor(
                 val averageSleep = SleepHelper.averageHoursLast7(records)
                 val todaySleepHours = SleepHelper.todaySleepHours(records)
                 val lastNightHours = SleepHelper.lastNightHours(records)
-                val weekly = SleepHelper.weeklySleep(records)
+                val weekly = SleepHelper.weeklySleep(records, days = 30)
 
                 val todayKey = LocalDate.now().toString()
                 val todayQualities = records

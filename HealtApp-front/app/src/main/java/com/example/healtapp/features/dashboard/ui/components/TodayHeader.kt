@@ -59,15 +59,15 @@ fun TodayHeader(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                dateText,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-            Text(
                 greeting,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Text(
+                dateText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
             )
             Text(
@@ -86,7 +86,9 @@ fun TodayHeader(
             diameter = ringSize,
             strokeWidth = lerp(14.dp, 7.dp, progress),
             labelAlpha = (1f - progress * 2.5f).coerceIn(0f, 1f),
-            modifier = Modifier.offset(x = ringX - (maxWidth - ringSize) / 2, y = ringY),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = ringX, y = ringY),
         )
     }
 }
