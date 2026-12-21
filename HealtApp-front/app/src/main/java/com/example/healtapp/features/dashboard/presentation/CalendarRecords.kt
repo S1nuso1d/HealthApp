@@ -10,7 +10,7 @@ import com.example.healtapp.features.activity.presentation.activityTitleFromApi
 import java.time.LocalDate
 import com.example.healtapp.features.sleep.presentation.sleepInterval
 import java.time.OffsetDateTime
-import java.time.ZoneOffset
+import java.time.ZoneId
 
 internal enum class Diary { SLEEP, WATER, ACTIVITY, MEAL }
 
@@ -29,9 +29,9 @@ internal data class CalendarRecords(
     val message: String? = null,
 )
 
-// Match dashboard._utc_date for offset timestamps and keep naive diary times intact.
-internal fun String.calendarDate(): String = runCatching {
-    OffsetDateTime.parse(this).withOffsetSameInstant(ZoneOffset.UTC).toLocalDate().toString()
+// Group offset timestamps by the device timezone; preserve legacy naive diary dates.
+internal fun String.calendarDate(zone: ZoneId = ZoneId.systemDefault()): String = runCatching {
+    OffsetDateTime.parse(this).atZoneSameInstant(zone).toLocalDate().toString()
 }.getOrElse { take(10) }
 
 internal fun SleepDto.calendarRow() = CalendarRecord(
