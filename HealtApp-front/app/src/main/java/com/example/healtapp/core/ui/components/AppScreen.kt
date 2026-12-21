@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
+
+val LocalFloatingNavPadding = compositionLocalOf { 0.dp }
 
 @Composable
 fun AppScreen(
@@ -44,6 +47,7 @@ fun AppScreen(
     onScrollOffsetChanged: ((Int) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val floatingNavPadding = LocalFloatingNavPadding.current
     val colors = screenBackgroundGradient()
     val scrollState = rememberSaveableScrollState(key = scrollStateKey ?: title)
 
@@ -86,8 +90,8 @@ fun AppScreen(
                 )
             }
             content()
-            if (extraBottomPadding > 0.dp) {
-                Spacer(Modifier.height(extraBottomPadding))
+            if (extraBottomPadding + floatingNavPadding > 0.dp) {
+                Spacer(Modifier.height(extraBottomPadding + floatingNavPadding))
             }
         }
     }

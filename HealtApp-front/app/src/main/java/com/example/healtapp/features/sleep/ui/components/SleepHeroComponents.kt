@@ -17,10 +17,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import com.example.healtapp.core.common.LocaleRu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -70,7 +79,6 @@ fun SleepHeroCard(
     targetSleepHours: Float,
     sleepQualityAverage: Int,
     consistencyPercent: Int,
-    onEditGoalInProfile: () -> Unit,
 ) {
     val hasToday = todaySleepHours > 0f
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -89,25 +97,6 @@ fun SleepHeroCard(
             accent = areaSleepColor(),
             progress = if (targetSleepHours > 0f) (todaySleepHours / targetSleepHours).coerceIn(0f, 1f) else null,
         )
-        if (hasToday && sleepQualityAverage > 0) {
-            Text(
-                text = stringResource(R.string.sleep_quality_line, sleepQualityAverage, consistencyPercent),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-        }
-        TextButton(onClick = onEditGoalInProfile) {
-            Icon(
-                Icons.Outlined.Flag,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text(
-                text = "Изменить цель сна в профиле",
-                modifier = Modifier.padding(start = 4.dp),
-            )
-        }
     }
 }
 
@@ -162,6 +151,12 @@ fun WeeklySleepBarChart(
     goalHours: Float,
     modifier: Modifier = Modifier,
     records: List<SleepRecordUi> = emptyList(),
+    onEditGoalInProfile: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
+    onPrevious: () -> Unit = {},
+    onNext: () -> Unit = {},
+    canPrevious: Boolean = false,
+    canNext: Boolean = false,
 ) {
     val points = days.takeLast(7).map { day ->
         val hours = day.hours.takeIf { it > 0 }
@@ -175,7 +170,28 @@ fun WeeklySleepBarChart(
         }
         WeeklyPoint(day.dateKey, hours, hours?.let(SleepHelper::formatHours) ?: "—", detail)
     }
-    WeeklyChart(ChartMetric.SLEEP, points, goalHours, modifier) { "${SleepHelper.formatHours(it)} ч" }
+    val previous by rememberUpdatedState(onPrevious)
+    val next by rememberUpdatedState(onNext)
+    val allowPrevious by rememberUpdatedState(canPrevious)
+    val allowNext by rememberUpdatedState(canNext)
+    WeeklyChart(ChartMetric.SLEEP, points, goalHours, modifier, headerAction = {
+        IconButton(onClick = onOpenCalendar) {
+            Icon(Icons.Outlined.DateRange, contentDescription = "Календарь сна", modifier = Modifier.size(18.dp), tint = areaSleepColor())
+        }
+        IconButton(onClick = onEditGoalInProfile) {
+            Icon(Icons.Outlined.Flag, contentDescription = "Изменить цель сна в профиле", modifier = Modifier.size(18.dp), tint = areaSleepColor())
+        }
+    }, chartGesture = Modifier.pointerInput(Unit) {
+        var distance = 0f
+        detectHorizontalDragGestures(
+            onDragStart = { distance = 0f },
+            onHorizontalDrag = { change, amount -> change.consume(); distance += amount },
+            onDragEnd = {
+                if (distance > 48.dp.toPx() && allowPrevious) previous()
+                if (distance < -48.dp.toPx() && allowNext) next()
+            },
+        )
+    }) { "${SleepHelper.formatHours(it)} ч" }
 }
 
 @Composable

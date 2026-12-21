@@ -1,5 +1,7 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from app.db.sleep_overlap import DETAIL, is_sleep_overlap
 
 from app.api.deps import get_current_user
 from app.api.idempotency import IdempotencyGuard
@@ -14,6 +16,31 @@ from app.services.date_validation import ensure_datetime_not_future
 from app.services.smart_trigger_service import generate_smart_triggers_and_reminders
 
 router = APIRouter(prefix="/sleep", tags=["Sleep"])
+
+def ensure_no_sleep_overlap(
+    db: Session,
+    user_id: int,
+    sleep_data: SleepCreate,
+    exclude_id: int | None = None,
+) -> None:
+    query = db.query(SleepRecord).filter(
+        SleepRecord.user_id == user_id,
+        SleepRecord.sleep_start < sleep_data.sleep_end,
+        SleepRecord.sleep_end > sleep_data.sleep_start,
+    )
+
+    if exclude_id is not None:
+        query = query.filter(SleepRecord.id != exclude_id)
+
+    conflict = query.first()
+
+    if conflict is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="На выбранное время уже записан сон. Измените интервал.",
+        )
+
+
 
 
 @router.post(
@@ -43,6 +70,7 @@ def create_sleep_record(
 
     ensure_datetime_not_future(sleep_data.sleep_start)
     ensure_datetime_not_future(sleep_data.sleep_end)
+    ensure_no_sleep_overlap(db, current_user.id, sleep_data)
 
     sleep_efficiency = None
     if sleep_data.time_in_bed_minutes and sleep_data.awake_time_minutes is not None:
@@ -69,7 +97,13 @@ def create_sleep_record(
     )
 
     db.add(new_record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if is_sleep_overlap(exc):
+            raise HTTPException(status_code=409, detail=DETAIL) from exc
+        raise
     db.refresh(new_record)
 
     rebuild_user_analytics(db, current_user.id, days=7)
@@ -205,6 +239,7 @@ def update_sleep_record(
 
     ensure_datetime_not_future(sleep_data.sleep_start)
     ensure_datetime_not_future(sleep_data.sleep_end)
+    ensure_no_sleep_overlap(db, current_user.id, sleep_data, exclude_id=sleep_id)
 
     sleep_efficiency = None
     if sleep_data.time_in_bed_minutes and sleep_data.awake_time_minutes is not None:
@@ -228,7 +263,13 @@ def update_sleep_record(
     record.source = sleep_data.source or "manual"
 
     db.add(record)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if is_sleep_overlap(exc):
+            raise HTTPException(status_code=409, detail=DETAIL) from exc
+        raise
     db.refresh(record)
 
     rebuild_user_analytics(db, current_user.id, days=7)

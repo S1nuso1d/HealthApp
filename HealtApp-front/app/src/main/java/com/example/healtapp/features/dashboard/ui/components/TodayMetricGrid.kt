@@ -15,12 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,7 +55,6 @@ fun TodayMetricGrid(
     onOpenNutrition: () -> Unit,
     onOpenActivity: () -> Unit,
     modifier: Modifier = Modifier,
-    onAddWater: (() -> Unit)? = null,
 ) {
     val ru = Locale.forLanguageTag("ru")
     val numbers = NumberFormat.getIntegerInstance(ru)
@@ -117,8 +114,6 @@ fun TodayMetricGrid(
                 accent = areaWaterColor(),
                 icon = Icons.Filled.WaterDrop,
                 onClick = onOpenHydration,
-                onAddWater = onAddWater,
-                actionEnabled = !uiState.isQuickWaterSaving,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -156,8 +151,6 @@ private fun TodayMetricTile(
     accent: Color,
     icon: ImageVector,
     onClick: () -> Unit,
-    onAddWater: (() -> Unit)? = null,
-    actionEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -174,11 +167,6 @@ private fun TodayMetricTile(
                     color = accent.copy(alpha = 0.13f),
                 ) {
                     Icon(icon, contentDescription = null, modifier = Modifier.size(36.dp).padding(8.dp), tint = accent)
-                }
-                if (onAddWater != null) {
-                    IconButton(onClick = onAddWater, enabled = actionEnabled, modifier = Modifier.align(Alignment.CenterEnd)) {
-                        Icon(Icons.Filled.Add, contentDescription = "Добавить 250 мл воды")
-                    }
                 }
             }
             Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

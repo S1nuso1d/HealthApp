@@ -37,12 +37,12 @@ internal fun String.calendarDate(zone: ZoneId = ZoneId.systemDefault()): String 
 internal fun SleepDto.calendarRow() = CalendarRecord(
     Diary.SLEEP, id, "Сон · ${sleep_start.take(16).takeLast(5)} – ${sleep_end.take(16).takeLast(5)}",
     linkedMapOf("Засыпание" to sleep_start.drop(11).take(5), "Пробуждение" to sleep_end.drop(11).take(5),
-        "Качество из 100" to quality_score?.toString().orEmpty(), "Заметка" to notes.orEmpty()),
+        "Качество из 100" to quality_score?.toString().orEmpty(), "Заметка" to notes.orEmpty(), "Дата засыпания" to sleep_start.take(10)),
     source == "manual" && !notes.orEmpty().contains("Health Connect", true),
 )
 
 internal fun SleepDto.edited(values: List<String>): CreateSleepRequestDto {
-    val interval = requireNotNull(sleepInterval(sleep_start.take(10), values[0], values[1]))
+    val interval = requireNotNull(sleepInterval(values.getOrNull(4) ?: sleep_start.take(10), values[0], values[1]))
     fun preserveTime(old: String, new: String): String =
         if (old.take(16) == new.take(16)) old else new + old.offsetSuffix()
     val quality = values[2].takeIf { it.isNotBlank() }?.toInt()

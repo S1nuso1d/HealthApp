@@ -65,6 +65,8 @@ data class DashboardUiState(
     val habitExperiment: com.example.healtapp.data.network.dto.analytics.HabitExperimentDto? = null,
     val circadian: com.example.healtapp.data.network.dto.analytics.CircadianProfileDto? = null,
     val isQuickWaterSaving: Boolean = false,
+    val showWaterAmountSheet: Boolean = false,
+    val waterAmountError: String? = null,
     val quickActionMessage: String? = null,
     val recoveryMode: Boolean = false,
     val experimentCheckedToday: Boolean? = null,

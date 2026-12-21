@@ -232,7 +232,7 @@ fun MealTabContent(
             carbsTarget = mealUiState.targetCarbsG,
             caffeine = mealUiState.dayCaffeineTotal,
             kcalProgress = kcalProgress,
-            targetsHint = mealUiState.nutritionTargetsHint,
+            targetsHint = mealUiState.nutritionTargetsHint?.takeUnless { it == "Ваши цели из профиля" },
             celebrateToken = mealUiState.progressCelebrateToken,
             onEditTargets = {
                 editTargetCalories = mealUiState.caloriesTarget.toString()
@@ -245,7 +245,6 @@ fun MealTabContent(
 
         com.example.healtapp.features.hydration.ui.components.NutritionWaterCard(
             state = hydration,
-            onQuickAdd = { water.addWater(250) },
             onChoose = { water.setAmountWheelVisible(true) },
         )
         com.example.healtapp.features.hydration.ui.components.WaterAmountWheelSheet(

@@ -1,5 +1,11 @@
 package com.example.healtapp.features.meal.ui.components
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.DateRange
+import com.example.healtapp.core.ui.theme.areaFoodColor
+import java.time.temporal.ChronoUnit
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,7 +75,7 @@ data class MealDayBucket(
     val carbs: Float,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun MealDiaryCalendar(
     meals: List<MealDto>,
@@ -100,7 +106,19 @@ fun MealDiaryCalendar(
     }
 
     val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    val weekDates = (0L..6L).map { weekStart.plusDays(it) }
+    val firstMonday = LocalDate.of(2020, 1, 6)
+    val weekCount = (ChronoUnit.WEEKS.between(firstMonday, weekStart).toInt() + 1).coerceAtLeast(1)
+    val pagerState = rememberPagerState(initialPage = weekCount - 1, pageCount = { weekCount })
+    val visibleWeek = firstMonday.plusWeeks(pagerState.settledPage.toLong())
+    val visibleEnd = visibleWeek.plusDays(6)
+    val dayMonth = DateTimeFormatter.ofPattern("d MMMM", LocaleRu)
+    val fullDate = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
+    val weekTitle = when {
+        visibleWeek == weekStart -> "Эта неделя"
+        visibleWeek.year != visibleEnd.year -> "${visibleWeek.format(fullDate)} – ${visibleEnd.format(fullDate)}"
+        visibleWeek.month == visibleEnd.month -> "${visibleWeek.dayOfMonth}–${visibleEnd.format(dayMonth)}"
+        else -> "${visibleWeek.format(dayMonth)} – ${visibleEnd.format(dayMonth)}"
+    } + if (visibleWeek.year == visibleEnd.year && visibleWeek.year != today.year) " ${visibleWeek.year}" else ""
     val monthTitle = yearMonth.month.getDisplayName(TextStyle.FULL_STANDALONE, LocaleRu)
         .replaceFirstChar { it.uppercase() }
     val canGoNext = yearMonth.isBefore(YearMonth.now())
@@ -116,41 +134,42 @@ fun MealDiaryCalendar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (showMonth) "$monthTitle ${yearMonth.year}" else "Эта неделя",
+                        text = if (showMonth) "$monthTitle ${yearMonth.year}" else weekTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(
-                        text = if (showMonth) "Неделя" else "Месяц",
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showMonth = !showMonth }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    IconButton(onClick = {
+                        if (!showMonth) yearMonth = YearMonth.from(visibleWeek)
+                        showMonth = !showMonth
+                    }) {
+                        Icon(Icons.Outlined.DateRange,
+                            contentDescription = if (showMonth) "Показать неделю" else "Показать месяц",
+                            tint = areaFoodColor(), modifier = Modifier.size(22.dp))
+                    }
                 }
 
                 if (!showMonth) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        weekDates.forEach { date ->
-                            val bucket = byDate[date.toString()]
-                            val hasPhoto = remember(date, photoTick) {
-                                MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty()
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
+                        val pageStart = firstMonday.plusWeeks(page.toLong())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            (0L..6L).map { pageStart.plusDays(it) }.forEach { date ->
+                                val bucket = byDate[date.toString()]
+                                val hasPhoto = remember(date, photoTick) {
+                                    MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty()
+                                }
+                                MealWeekDayCell(
+                                    date = date,
+                                    hasMeals = bucket != null,
+                                    progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
+                                    hasPhoto = hasPhoto,
+                                    isToday = date == today,
+                                    onClick = { detailDate = date },
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
-                            MealWeekDayCell(
-                                date = date,
-                                hasMeals = bucket != null,
-                                progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
-                                hasPhoto = hasPhoto,
-                                isToday = date == today,
-                                onClick = { detailDate = date },
-                                modifier = Modifier.weight(1f),
-                            )
                         }
                     }
                 } else {

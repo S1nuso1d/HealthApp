@@ -1,6 +1,11 @@
 package com.example.healtapp.core.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.collectLatest
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,15 +38,40 @@ import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.iconTintColor
 
 /** Сворачиваемый блок внутри белой [AppCard] — как «Сон сегодня». */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun CollapsibleAppCard(
     title: String,
     subtitle: String? = null,
     initiallyExpanded: Boolean = false,
     modifier: Modifier = Modifier,
+    scrollOnExpand: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    val requester = remember { BringIntoViewRequester() }
+    val floatingNavPadding = LocalFloatingNavPadding.current
+    val navigationClearance = with(androidx.compose.ui.platform.LocalDensity.current) {
+        (floatingNavPadding + 24.dp).toPx()
+    }
+
+    var cardHeight by remember { mutableStateOf(0) }
+
+    LaunchedEffect(expanded, scrollOnExpand, navigationClearance) {
+        if (expanded && scrollOnExpand) {
+            androidx.compose.runtime.snapshotFlow { cardHeight }
+                .collectLatest {
+                    requester.bringIntoView(
+                        androidx.compose.ui.geometry.Rect(
+                            left = 0f,
+                            top = 0f,
+                            right = 1f,
+                            bottom = cardHeight.toFloat() + navigationClearance
+                        )
+                    )
+                }
+        }
+    }
     val interaction = remember { MutableInteractionSource() }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -49,7 +79,7 @@ fun CollapsibleAppCard(
         label = "collapsibleChevron",
     )
 
-    AppCard(modifier = modifier, animateEnter = false) {
+    AppCard(modifier = if (scrollOnExpand) modifier.bringIntoViewRequester(requester).onSizeChanged { cardHeight = it.height } else modifier, animateEnter = false) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier
@@ -86,8 +116,22 @@ fun CollapsibleAppCard(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = AppAnimations.expandFadeEnter(),
-                exit = AppAnimations.shrinkFadeExit(),
+                enter = if (scrollOnExpand) {
+    androidx.compose.animation.expandVertically(
+        animationSpec = androidx.compose.animation.core.tween(
+            durationMillis = 550,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
+        )
+    )
+} else AppAnimations.expandFadeEnter(),
+                exit = if (scrollOnExpand) {
+    androidx.compose.animation.shrinkVertically(
+        animationSpec = androidx.compose.animation.core.tween(
+            durationMillis = 400,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing
+        )
+    )
+} else AppAnimations.shrinkFadeExit(),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     content()

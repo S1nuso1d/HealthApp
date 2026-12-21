@@ -4,6 +4,17 @@ import com.example.healtapp.core.ui.theme.areaFoodColor
 import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.core.ui.theme.areaSleepColor
 import com.example.healtapp.core.ui.theme.areaWaterColor
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collect
+import java.time.temporal.ChronoUnit
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
@@ -68,10 +79,23 @@ import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
+private fun weekIntervalTitle(start: LocalDate, today: LocalDate): String {
+    val end = start.plusDays(6)
+    val monthDay = DateTimeFormatter.ofPattern("d MMMM", LocaleRu)
+    val full = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
+    return when {
+        start.year != end.year -> "${start.format(full)} – ${end.format(full)}"
+        start.month == end.month -> "${start.dayOfMonth}–${end.format(monthDay)}" +
+            if (end.year != today.year) " ${end.year}" else ""
+        else -> "${start.format(monthDay)} – ${end.format(monthDay)}" +
+            if (end.year != today.year) " ${end.year}" else ""
+    }
+}
+
 private val dayDetailTitleFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
 
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 internal fun DashboardGoalsCalendarBlock(
     calorieTarget: Int,
@@ -111,35 +135,33 @@ internal fun DashboardGoalsCalendarBlock(
         monday = start.toEpochDay()
         onShowWeek(YearMonth.from(minOf(today, start.plusDays(6))))
     }
-    val weekDates = (0L..6L).map { weekStart.plusDays(it) }
+    val firstMonday = LocalDate.of(2020, 1, 1).with(TemporalAdjusters.nextOrSame(DayOfWeek.MONDAY))
+    val weekCount = ChronoUnit.WEEKS.between(firstMonday, thisMonday).toInt() + 1
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(
-                when {
-                    showMonth -> "Календарь"
-                    weekStart == thisMonday -> "Эта неделя"
-                    else -> weekStart.format(DateTimeFormatter.ofPattern("d MMM yyyy", LocaleRu))
-                },
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            if (!showMonth) {
-                IconButton(enabled = weekStart > LocalDate.of(2020, 1, 1), onClick = { showWeek(weekStart.minusWeeks(1)) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Предыдущая неделя")
-                }
-                IconButton(enabled = weekStart < thisMonday, onClick = { showWeek(weekStart.plusWeeks(1)) }) {
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Следующая неделя")
-                }
+            val title = when {
+                showMonth -> "Календарь"
+                weekStart == thisMonday -> "Эта неделя"
+                else -> weekIntervalTitle(weekStart, today)
             }
-            TextButton(onClick = {
+            Crossfade(targetState = title, modifier = Modifier.weight(1f),
+                animationSpec = tween(180), label = "weekTitle") { text ->
+                Text(text, style = MaterialTheme.typography.titleLarge)
+            }
+            IconButton(onClick = {
                 if (showMonth) {
                     val anchor = selectedDate ?: minOf(yearMonth.atEndOfMonth(), today)
                     showWeek(anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
                 }
                 showMonth = !showMonth
             }) {
-                Text(if (showMonth) "Неделя" else "Месяц")
+                Icon(
+                    Icons.Outlined.DateRange,
+                    contentDescription = if (showMonth) "Показать неделю" else "Показать месяц",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
         if (!cyclePhaseTitle.isNullOrBlank()) {
@@ -153,22 +175,38 @@ internal fun DashboardGoalsCalendarBlock(
         AppCard(quiet = true) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!showMonth) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
-                    ) {
-                        weekDates.forEach { date ->
-                            val dto = byDate[date.toString()]
-                            WeekDayDot(
-                                date = date,
-                                dto = dto,
-                                foodProgress = intake(dto),
-                                selected = selectedDate == date,
-                                isToday = date == today,
-                                cycleMark = date == today && !cyclePhaseTitle.isNullOrBlank(),
-                                onClick = { onDayClick(date) },
-                                modifier = Modifier.weight(1f),
-                            )
+                    val pagerState = rememberPagerState(
+                        initialPage = ChronoUnit.WEEKS.between(firstMonday, weekStart)
+                            .toInt().coerceIn(0, weekCount - 1),
+                        pageCount = { weekCount },
+                    )
+                    LaunchedEffect(pagerState, firstMonday) {
+                        snapshotFlow { pagerState.settledPage }.collect { page ->
+                            val start = firstMonday.plusWeeks(page.toLong())
+                            if (start.toEpochDay() != monday) showWeek(start)
+                        }
+                    }
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Dimens.RadiusS)),
+                    ) { page ->
+                        val pageStart = firstMonday.plusWeeks(page.toLong())
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
+                        ) {
+                            (0L..6L).map { pageStart.plusDays(it) }.forEach { date ->
+                                val dto = byDate[date.toString()]
+                                WeekDayDot(
+                                    date = date,
+                                    dto = dto,
+                                    selected = selectedDate == date,
+                                    isToday = date == today,
+                                    cycleMark = date == today && !cyclePhaseTitle.isNullOrBlank(),
+                                    onClick = { onDayClick(date) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 } else {
@@ -268,26 +306,22 @@ internal fun DashboardGoalsCalendarBlock(
 private fun WeekDayDot(
     date: LocalDate,
     dto: GoalsCalendarDayDto?,
-    foodProgress: Float?,
     selected: Boolean,
     isToday: Boolean,
     cycleMark: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val allMet = dto?.all_goals_met == true
-    val hasData = dto?.has_any_data == true
+    val future = date > LocalDate.now()
     val label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, LocaleRu).take(2).replaceFirstChar { it.uppercase() }
-    val fill = when {
-        selected || allMet -> MaterialTheme.colorScheme.primaryContainer
-        isToday -> MaterialTheme.colorScheme.surfaceVariant
-        else -> Color.Transparent
-    }
-    val ring = when {
-        isToday -> MaterialTheme.colorScheme.primary
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-        else -> Color.Transparent
-    }
+    val fill by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else Color.Transparent,
+        animationSpec = tween(220), label = "dayFill",
+    )
+    val ring by animateColorAsState(
+        if (selected || isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color.Transparent,
+        animationSpec = tween(220), label = "dayOutline",
+    )
     Column(
         modifier = modifier.heightIn(min = Dimens.MinTouchTarget).clickable(enabled = date <= LocalDate.now(), onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -296,7 +330,11 @@ private fun WeekDayDot(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = when {
+                future -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                date.dayOfWeek == DayOfWeek.SUNDAY -> MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            },
         )
         Box(
             modifier = Modifier
@@ -306,24 +344,20 @@ private fun WeekDayDot(
                 .border(1.dp, ring, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (hasData) {
-                GoalProgressRings(
-                    sleep = dto?.sleep_progress,
-                    water = dto?.hydration_progress,
-                    steps = dto?.activity_progress,
-                    nutrition = foodProgress,
-                    hasData = true,
-                    compact = true,
-                    modifier = Modifier.matchParentSize(),
-                )
-            }
+            WeekProgressRings(
+                sleep = dto?.sleep_progress,
+                water = dto?.hydration_progress,
+                steps = dto?.activity_progress,
+                future = future,
+                modifier = Modifier.matchParentSize().padding(3.dp),
+            )
             Text(
                 text = date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = when {
                     date > LocalDate.now() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                    selected || allMet -> MaterialTheme.colorScheme.onPrimaryContainer
+                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
                     else -> MaterialTheme.colorScheme.onSurface
                 },
             )
@@ -335,6 +369,33 @@ private fun WeekDayDot(
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.secondary),
             )
+        }
+    }
+}
+
+@Composable
+private fun WeekProgressRings(
+    sleep: Float?, water: Float?, steps: Float?, future: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val sleepValue by animateFloatAsState(sleep?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "sleepRing")
+    val moveValue by animateFloatAsState(steps?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "moveRing")
+    val waterValue by animateFloatAsState(water?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "waterRing")
+    val metrics = listOf(sleepValue to areaSleepColor(), moveValue to areaMoveColor(), waterValue to areaWaterColor())
+    Canvas(modifier) {
+        val stroke = size.minDimension * 0.045f
+        val gap = size.minDimension * 0.072f
+        metrics.forEachIndexed { index, (progress, color) ->
+            val radius = size.minDimension / 2f - stroke / 2f - index * gap
+            if (radius > 0f) {
+                drawCircle(color.copy(alpha = if (future) 0.07f else 0.17f), radius, center, style = Stroke(stroke))
+                if (!future && progress > 0f) drawArc(
+                    color, -90f, progress * 360f, false,
+                    topLeft = Offset(center.x - radius, center.y - radius),
+                    size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                    style = Stroke(stroke, cap = StrokeCap.Round),
+                )
+            }
         }
     }
 }
@@ -456,7 +517,7 @@ private fun GoalsDayDetailEmpty(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = title,
+            text = if (date == LocalDate.now()) "Сегодня" else title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
         )
@@ -506,13 +567,13 @@ private fun GoalsDayDetailContent(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = title,
+            text = if (date == LocalDate.now()) "Сегодня" else title,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = valueColor,
         )
 
-        if (records.date == date) CalendarRecordEditor(records, onSave)
+        if (date == LocalDate.now()) Text(title, style = MaterialTheme.typography.bodyMedium, color = muted)
         if (!dto.has_any_data && records.rows.isEmpty()) {
             Text(
                 text = "За этот день нет записей в сводке.",
@@ -520,30 +581,13 @@ private fun GoalsDayDetailContent(
                 color = muted,
             )
         } else {
-            if (dto.sleep_hours > 0f) DetailMetricRow(
-                label = "Сон",
-                value = "${"%.1f".format(dto.sleep_hours)} ч",
-                progress = dto.sleep_progress,
-                color = areaSleepColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
-            if (dto.water_ml > 0) DetailMetricRow(
-                label = "Вода",
-                value = "${dto.water_ml} мл",
-                progress = dto.hydration_progress,
-                color = areaWaterColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
-            if (dto.steps > 0) DetailMetricRow(
-                label = "Шаги",
-                value = "%,d".format(dto.steps).replace(',', ' '),
-                progress = dto.activity_progress,
-                color = areaMoveColor(),
-                valueColor = valueColor,
-                mutedColor = muted,
-            )
+            AppCard(quiet = true) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DaySummaryMetric("Сон", "${"%.1f".format(dto.sleep_hours)} ч", dto.sleep_progress, areaSleepColor(), Modifier.weight(1f))
+                    DaySummaryMetric("Вода", "${dto.water_ml} мл", dto.hydration_progress, areaWaterColor(), Modifier.weight(1f))
+                    DaySummaryMetric("Шаги", dto.steps.toString(), dto.activity_progress, areaMoveColor(), Modifier.weight(1f))
+                }
+            }
             if (burned > 0f) DetailMetricRow(
                 label = "Сожжено",
                 value = "${burned.toInt()} ккал",
@@ -567,7 +611,7 @@ private fun GoalsDayDetailContent(
                     color = muted,
                 )
             }
-            if (dto.meals.isNotEmpty()) {
+            if (dto.meals.isNotEmpty() && records.rows.none { it.kind == com.example.healtapp.features.dashboard.presentation.Diary.MEAL }) {
                 Text(
                     text = "Приёмы пищи",
                     style = MaterialTheme.typography.titleSmall,
@@ -600,6 +644,7 @@ private fun GoalsDayDetailContent(
             }
         }
 
+        if (records.date == date) CalendarRecordEditor(records, onSave)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "Закрыть",
@@ -666,5 +711,23 @@ private fun DetailMetricRow(
                 color = valueColor,
             )
         }
+    }
+}
+
+@Composable
+private fun DaySummaryMetric(label: String, value: String, progress: Float, color: Color, modifier: Modifier = Modifier) {
+    val animated by androidx.compose.animation.core.animateFloatAsState(progress.coerceIn(0f, 1f), label = "dayProgress")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(50.dp)) {
+                val stroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                drawCircle(color.copy(alpha = 0.14f), radius = size.minDimension / 2 - stroke.width / 2, style = stroke)
+                val inset = stroke.width / 2
+                drawArc(color, -90f, animated * 360f, false, topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(size.width - stroke.width, size.height - stroke.width), style = stroke)
+            }
+            Text("${(progress.coerceIn(0f, 1f) * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
     }
 }

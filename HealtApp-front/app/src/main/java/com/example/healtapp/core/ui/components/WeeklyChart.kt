@@ -1,6 +1,15 @@
 package com.example.healtapp.core.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.material3.Surface
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -26,6 +35,8 @@ import com.example.healtapp.data.preferences.ChartStyle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
+internal val LocalSleepChartDismiss = compositionLocalOf { 0 }
+
 internal data class WeeklyPoint(val date: String, val value: Float?, val short: String, val detail: String)
 private val dayFormat = DateTimeFormatter.ofPattern("d MMMM", LocaleRu)
 private val weekday = DateTimeFormatter.ofPattern("EE", LocaleRu)
@@ -36,26 +47,73 @@ internal fun WeeklyChart(
     points: List<WeeklyPoint>,
     goal: Float,
     modifier: Modifier,
+    headerAction: (@Composable () -> Unit)? = null,
+    chartGesture: Modifier = Modifier,
     format: (Float) -> String,
 ) {
     if (points.isEmpty()) return
+    val values = points.mapNotNull { it.value }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    AppCard(modifier = modifier) {
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+            if (headerAction == null) {
+                Text("Динамика за неделю", style = MaterialTheme.typography.titleMedium)
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Динамика за неделю", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    headerAction()
+                }
+            }
+            if (metric != ChartMetric.SLEEP) {
+                val summary = listOfNotNull(
+                    if (values.isNotEmpty()) "Среднее · ${format(values.average().toFloat())}" else null,
+                    if (goal > 0) "Цель · ${format(goal)}" else null,
+                )
+                if (summary.isNotEmpty()) Text(summary.joinToString("   "), style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            if (metric == ChartMetric.SLEEP) {
+                AnimatedContent(targetState = points, contentKey = { it.last().date },
+                    transitionSpec = {
+                        val direction = if (targetState.last().date < initialState.last().date) -1 else 1
+                        slideInHorizontally(tween(280)) { it * direction } togetherWith
+                            slideOutHorizontally(tween(280)) { -it * direction }
+                    }, label = "sleep-week") { displayed ->
+                    WeeklyChartBody(metric, displayed, goal, chartGesture)
+                }
+            } else {
+                WeeklyChartBody(metric, points, goal, chartGesture)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal: Float, chartGesture: Modifier) {
     val style = LocalChartStyles.current[metric] ?: ChartStyle.BARS
     val accent = if (metric == ChartMetric.SLEEP) areaSleepColor() else areaMoveColor()
     val guide = chartBarGuideColor()
     val values = points.mapNotNull { it.value }
     val max = maxOf(goal, values.maxOrNull() ?: 0f, 1f) * 1.08f
     var choice by rememberSaveable(metric, points.last().date) { mutableStateOf<String?>(null) }
-    val selected = points.firstOrNull { it.date == choice } ?: points.lastOrNull { it.value != null } ?: points.last()
+    val compactBars = metric == ChartMetric.SLEEP && style == ChartStyle.BARS
+    val selected = points.firstOrNull { it.date == choice } ?: if (compactBars) null else points.lastOrNull { it.value != null } ?: points.last()
+    val dismissSignal = LocalSleepChartDismiss.current
+    LaunchedEffect(dismissSignal) { if (compactBars) choice = null }
+    LaunchedEffect(choice, compactBars) {
+        if (compactBars && choice != null) {
+            delay(3500)
+            choice = null
+        }
+    }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    AppCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
-            Text("Динамика за неделю", style = MaterialTheme.typography.titleMedium)
-            val summary = listOfNotNull(
-                if (values.isNotEmpty()) "Среднее · ${format(values.average().toFloat())}" else null,
-                if (goal > 0) "Цель · ${format(goal)}" else null,
-            )
-            if (summary.isNotEmpty()) Text(summary.joinToString("   "), style = MaterialTheme.typography.bodySmall, color = muted)
-            Box(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+            if (metric == ChartMetric.SLEEP) {
+                val formatter = DateTimeFormatter.ofPattern("d MMM", LocaleRu)
+                Text("${LocalDate.parse(points.first().date).format(formatter)} – ${LocalDate.parse(points.last().date).format(formatter)}",
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+            Box(Modifier.fillMaxWidth().then(chartGesture)) {
                 Canvas(Modifier.matchParentSize().padding(top = 28.dp, bottom = 32.dp)) {
                     val cell = size.width / points.size
                     fun y(value: Float) = size.height * (1f - value / max)
@@ -72,10 +130,13 @@ internal fun WeeklyChart(
                         }
                         val pos = Offset(cell * (index + 0.5f), y(value))
                         if (style == ChartStyle.BARS) {
-                            drawRect(
-                                accent.copy(alpha = if (point == selected) 1f else 0.58f),
-                                Offset(pos.x - cell * 0.28f, pos.y), Size(cell * 0.56f, size.height - pos.y),
-                            )
+                            val barColor = accent.copy(alpha = if (point == selected) 1f else 0.58f)
+                            val topLeft = Offset(pos.x - cell * 0.28f, pos.y)
+                            val barSize = Size(cell * 0.56f, size.height - pos.y)
+                            if (compactBars) {
+                                val radius = minOf(3.dp.toPx(), barSize.width / 2f, barSize.height / 2f)
+                                drawRoundRect(barColor, topLeft, barSize, CornerRadius(radius))
+                            } else drawRect(barColor, topLeft, barSize)
                         } else {
                             previous?.let { last ->
                                 if (style == ChartStyle.AREA) {
@@ -102,7 +163,7 @@ internal fun WeeklyChart(
                             modifier = Modifier.weight(1f).height(184.dp)
                                 .background(accent.copy(alpha = if (active) 0.09f else 0f), MaterialTheme.shapes.small)
                                 .semantics { contentDescription = "${date.format(dayFormat)} · ${point.detail}" }
-                                .selectable(selected = active, onClick = { choice = point.date })
+                                .then(if (compactBars) Modifier else Modifier.selectable(selected = active, onClick = { choice = point.date }))
                                 .padding(vertical = Dimens.SpaceXs),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween,
@@ -112,8 +173,35 @@ internal fun WeeklyChart(
                         }
                     }
                 }
+                if (compactBars) {
+                    Row(Modifier.matchParentSize().padding(top = 28.dp, bottom = 32.dp)) {
+                        points.forEach { point ->
+                            BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
+                                val value = point.value
+                                if (value != null && value > 0f) {
+                                    Box(Modifier.width(maxWidth * 0.56f).height(maxHeight * (value / max).coerceIn(0f, 1f))
+                                        .semantics { contentDescription = "${LocalDate.parse(point.date).format(dayFormat)} · ${point.detail}" }
+                                        .clickable { choice = if (choice == point.date) null else point.date })
+                                }
+                            }
+                        }
+                    }
+                    if (selected != null) {
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp, start = 8.dp, end = 8.dp),
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surface,
+                            shadowElevation = 4.dp,
+                        ) {
+                            Text("${LocalDate.parse(selected.date).format(dayFormat)} · ${selected.detail}",
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
             }
-            Text("${LocalDate.parse(selected.date).format(dayFormat)} · ${selected.detail}", style = MaterialTheme.typography.bodyMedium)
-        }
+            if (!compactBars && selected != null) {
+                Text("${LocalDate.parse(selected.date).format(dayFormat)} · ${selected.detail}", style = MaterialTheme.typography.bodyMedium)
+            }
     }
 }

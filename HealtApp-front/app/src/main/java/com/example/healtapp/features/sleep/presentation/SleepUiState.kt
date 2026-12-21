@@ -26,7 +26,7 @@ data class SleepUiState(
     val sleepDateInput: String = "",
     val sleepStartInput: String = "23:30",
     val sleepEndInput: String = "07:30",
-    val qualityInput: String = "80",
+    val qualityInput: String = "50",
     val noteInput: String = "",
 
     val records: List<SleepRecordUi> = emptyList(),
@@ -36,6 +36,7 @@ data class SleepUiState(
     val isSaving: Boolean = false,
     val editRevision: Int = 0,
     val error: String? = null,
+    val draftError: String? = null,
     val snackMessage: String? = null,
 
     val isHcImporting: Boolean = false,

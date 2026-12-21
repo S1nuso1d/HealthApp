@@ -10,14 +10,26 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.healtapp.features.sleep.presentation.sleepDraftForWakeDay
+import java.time.LocalDate
+import com.example.healtapp.features.sleep.presentation.SleepHelper
+import com.example.healtapp.features.sleep.presentation.DaySleep
+import com.example.healtapp.features.sleep.ui.components.SleepHistoryCalendar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -25,12 +37,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import com.example.healtapp.core.ui.components.LocalSleepChartDismiss
+import androidx.compose.runtime.key
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
-import com.example.healtapp.features.sleep.ui.components.SleepTimeDial
-import com.example.healtapp.features.sleep.ui.components.sleepInputIssue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +69,7 @@ import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.core.ui.components.AppDialogMessage
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
-import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.common.UserFacingMessages
-import com.example.healtapp.core.ui.components.DatePickerField
 import com.example.healtapp.features.sleep.presentation.SleepRecordUi
 import com.example.healtapp.features.sleep.presentation.SleepViewModel
 import com.example.healtapp.features.sleep.ui.components.SleepFormFields
@@ -74,6 +89,7 @@ fun SleepScreen(
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var pendingTrackingStart by remember { mutableStateOf(false) }
+    var sleepFormRevision by rememberSaveable { mutableStateOf(0) }
     var showGuide by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -113,13 +129,24 @@ fun SleepScreen(
             pendingTrackingStart = false
         }
     }
-    var recordToDelete by remember { mutableStateOf<SleepRecordUi?>(null) }
+    var weekEndKey by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var showCalendar by rememberSaveable { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val weekEnd = LocalDate.parse(weekEndKey).coerceAtMost(today)
+    val earliest = uiState.records.mapNotNull {
+        runCatching { LocalDate.parse(SleepHelper.wakeDateKey(it.sleepEndIso)) }.getOrNull()
+    }.minOrNull() ?: today
+    val displayedDays = remember(uiState.records, weekEnd) {
+        (6 downTo 0).map { offset ->
+            val day = weekEnd.minusDays(offset.toLong())
+            DaySleep(day.toString(), "", SleepHelper.hoursForNight(uiState.records, day.toString()))
+        }
+    }
     var recordToEdit by remember { mutableStateOf<SleepRecordUi?>(null) }
     var editDate by remember { mutableStateOf("") }
     var editStart by remember { mutableStateOf("") }
     var editEnd by remember { mutableStateOf("") }
     var editQuality by remember { mutableStateOf("") }
-    var editNote by remember { mutableStateOf("") }
 
     LaunchedEffect(uiState.editRevision) { recordToEdit = null }
 
@@ -130,6 +157,8 @@ fun SleepScreen(
         }
     }
 
+    var chartDismissSignal by remember { mutableStateOf(0) }
+    CompositionLocalProvider(LocalSleepChartDismiss provides chartDismissSignal) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = Color.Transparent,
@@ -137,12 +166,33 @@ fun SleepScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        chartDismissSignal++
+                    }
+                }
                 .padding(padding),
         ) {
             AppScreen(
                 title = "Сон",
                 subtitle = "Ночи и цель из профиля",
-                headerIcon = Icons.Filled.Bedtime,
+                headerLeading = {
+    val accent = com.example.healtapp.core.ui.theme.areaSleepColor()
+    Surface(
+        shape = RoundedCornerShape(
+            com.example.healtapp.core.ui.theme.Dimens.RadiusS
+        ),
+        color = accent.copy(alpha = 0.13f),
+    ) {
+        androidx.compose.material3.Icon(
+            imageVector = Icons.Filled.Bedtime,
+            contentDescription = null,
+            modifier = Modifier.size(36.dp).padding(8.dp),
+            tint = accent,
+        )
+    }
+},
                 scrollable = true,
                 scrollStateKey = "sleep",
             ) {
@@ -155,17 +205,21 @@ fun SleepScreen(
                         targetSleepHours = uiState.targetSleepHours,
                         sleepQualityAverage = uiState.sleepQualityAverage,
                         consistencyPercent = uiState.consistencyPercent,
-                        onEditGoalInProfile = onOpenProfile,
                     )
 
                     WeeklySleepBarChart(
-                        days = uiState.weeklySleep,
+                        days = displayedDays,
                         records = uiState.records,
                         goalHours = uiState.targetSleepHours,
+                        onEditGoalInProfile = onOpenProfile,
+                        onOpenCalendar = { showCalendar = true },
+                        canPrevious = weekEnd.minusDays(6).isAfter(earliest),
+                        canNext = weekEnd.isBefore(today),
+                        onPrevious = { weekEndKey = weekEnd.minusDays(7).toString() },
+                        onNext = { weekEndKey = weekEnd.plusDays(7).coerceAtMost(today).toString() },
                     )
                 }
 
-                SectionHeader("Умный диктофон", "Анализ звуков во время сна")
                 SleepSoundRecorderCard(
                     isTracking = uiState.isSoundTracking,
                     clipsThisSession = uiState.soundClipsThisSession,
@@ -184,151 +238,108 @@ fun SleepScreen(
                     onDeleteClick = viewModel::deleteSleepSoundClip,
                 )
 
-                CollapsibleAppCard(
-                    title = "Добавить ночь",
-                    subtitle = "Ручной ввод",
-                    initiallyExpanded = false,
-                ) {
-                    SleepFormFields(
-                        sleepDate = uiState.sleepDateInput,
-                        sleepStart = uiState.sleepStartInput,
-                        sleepEnd = uiState.sleepEndInput,
-                        quality = uiState.qualityInput,
-                        note = uiState.noteInput,
-                        isSaving = uiState.isSaving,
-                        onSleepDateChange = viewModel::updateSleepDate,
-                        onSleepStartChange = viewModel::updateSleepStart,
-                        onSleepEndChange = viewModel::updateSleepEnd,
-                        onQualityChange = viewModel::updateQuality,
-                        onNoteChange = viewModel::updateNote,
-                        onSaveClick = viewModel::saveSleepRecord,
-                    )
+                key(sleepFormRevision) {
+                    CollapsibleAppCard(
+                        title = "Добавить ночь",
+                        scrollOnExpand = true,
+                        initiallyExpanded = false,
+                    ) {
+                        SleepFormFields(
+                            sleepDate = uiState.sleepDateInput,
+                            sleepStart = uiState.sleepStartInput,
+                            sleepEnd = uiState.sleepEndInput,
+                            quality = uiState.qualityInput,
+                            isSaving = uiState.isSaving,
+                            onSleepDateChange = viewModel::updateSleepDate,
+                            onSleepStartChange = viewModel::updateSleepStart,
+                            onSleepEndChange = viewModel::updateSleepEnd,
+                            onQualityChange = viewModel::updateQuality,
+                            onSaveClick = viewModel::saveSleepRecord,
+                            saveError = uiState.draftError,
+                            onCancelClick = {
+                                viewModel.cancelSleepDraft()
+                                sleepFormRevision++
+                            },
+                        )
+                    }
                 }
 
                 uiState.error?.let { err ->
                     AppMessageBanner(text = err, type = AppMessageType.Error)
                 }
 
-                CollapsibleAppCard(
-                    title = "История сна",
-                    subtitle = if (uiState.records.isEmpty()) {
-                        "Пока нет ночей"
-                    } else {
-                        "${uiState.records.size} записей"
+
+            }
+
+            if (showCalendar) {
+                SleepHistoryCalendar(
+                    records = uiState.records,
+                    goal = uiState.targetSleepHours,
+                    initialDate = weekEnd,
+                    onDismiss = { showCalendar = false },
+                    onSelect = { weekEndKey = it.toString() },
+                    onDelete = { record -> viewModel.deleteSleepRecord(record.id) },
+                    onEdit = { record ->
+                        showCalendar = false
+                        recordToEdit = record
+                        editDate = record.date
+                        editStart = record.startTime
+                        editEnd = record.endTime
+                        editQuality = if (record.hasQuality) record.qualityScore.toString() else ""
                     },
-                    initiallyExpanded = false,
+                )
+            }
+            recordToEdit?.let { rec ->
+                Dialog(
+                    onDismissRequest = { if (!uiState.isSaving) recordToEdit = null },
+                    properties = DialogProperties(
+                        usePlatformDefaultWidth = false,
+                        dismissOnBackPress = !uiState.isSaving,
+                        dismissOnClickOutside = !uiState.isSaving,
+                    ),
                 ) {
-                    if (uiState.records.isEmpty() && !uiState.isLoading) {
-                        Text(
-                            text = "Добавьте ночь вручную — она появится здесь.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    } else {
-                        var visibleCount by rememberSaveable { mutableStateOf(20) }
-                        uiState.records.take(visibleCount).forEach { record ->
-                            SleepHistoryRow(
-                                record = record,
-                                onEdit = {
-                                    recordToEdit = record
-                                    editDate = record.date
-                                    editStart = record.startTime
-                                    editEnd = record.endTime
-                                    editQuality = if (record.hasQuality) record.qualityScore.toString() else ""
-                                    editNote = record.note
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                            .heightIn(max = LocalConfiguration.current.screenHeightDp.dp * 0.9f),
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text("Редактировать сон", style = MaterialTheme.typography.titleLarge)
+                            SleepFormFields(
+                                sleepDate = editDate,
+                                sleepStart = editStart,
+                                sleepEnd = editEnd,
+                                quality = editQuality,
+                                isSaving = uiState.isSaving,
+                                onSleepDateChange = { value ->
+                                    val draft = sleepDraftForWakeDay(LocalDate.parse(value), editStart, editEnd)
+                                    editDate = draft.day
+                                    editStart = draft.start
+                                    editEnd = draft.end
                                 },
-                                onDelete = { recordToDelete = record },
+                                onSleepStartChange = { editStart = it },
+                                onSleepEndChange = { editEnd = it },
+                                onQualityChange = { editQuality = it },
+                                onCancelClick = { recordToEdit = null },
+                                onSaveClick = {
+                                    viewModel.updateSleepRecord(
+                                        id = rec.id,
+                                        sleepDate = editDate,
+                                        sleepStart = editStart,
+                                        sleepEnd = editEnd,
+                                        quality = editQuality.toIntOrNull(),
+                                        note = rec.note,
+                                    )
+                                },
                             )
-                        }
-                        if (visibleCount < uiState.records.size) {
-                            TextButton(onClick = { visibleCount += 20 }) { Text("Показать ещё") }
+                            uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                     }
                 }
-
-            }
-
-            recordToDelete?.let { rec ->
-                AlertDialog(
-                    onDismissRequest = { recordToDelete = null },
-                    title = { Text("Удалить запись?") },
-                    text = {
-                        AppDialogMessage(
-                            warning = UserFacingMessages.DELETE_RECORD_WARNING,
-                            body = "Ночь за ${rec.date} будет удалена.",
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                viewModel.deleteSleepRecord(rec.id)
-                                recordToDelete = null
-                            },
-                        ) {
-                            Text("Удалить", color = MaterialTheme.colorScheme.error)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { recordToDelete = null }) { Text("Отмена") }
-                    },
-                )
-            }
-
-            recordToEdit?.let { rec ->
-                val issue = sleepInputIssue(editDate, editStart, editEnd, editQuality)
-                AlertDialog(
-                    onDismissRequest = { if (!uiState.isSaving) recordToEdit = null },
-                    title = { Text("Редактировать сон") },
-                    text = {
-                        Column(
-                            modifier = Modifier.verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            DatePickerField(
-                                value = editDate,
-                                onValueChange = { editDate = it },
-                                label = "Дата засыпания",
-                            )
-                            SleepTimeDial(editStart, editEnd, { editStart = it }, { editEnd = it }, !uiState.isSaving)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                AppTextField(
-                                    editStart,
-                                    { editStart = it },
-                                    label = "Засыпание",
-                                    modifier = Modifier.weight(1f),
-                                )
-                                AppTextField(
-                                    editEnd,
-                                    { editEnd = it },
-                                    label = "Пробуждение",
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            AppTextField(editQuality, { editQuality = it }, label = "Качество 0–100")
-                            AppTextField(editNote, { editNote = it }, label = "Заметка")
-                            (issue ?: uiState.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            enabled = !uiState.isSaving && issue == null,
-                            onClick = {
-                                val q = editQuality.toIntOrNull()
-                                viewModel.updateSleepRecord(
-                                    id = rec.id,
-                                    sleepDate = editDate,
-                                    sleepStart = editStart,
-                                    sleepEnd = editEnd,
-                                    quality = q,
-                                    note = editNote,
-                                )
-                            },
-                        ) { Text("Сохранить") }
-                    },
-                    dismissButton = {
-                        TextButton(enabled = !uiState.isSaving, onClick = { recordToEdit = null }) { Text("Отмена") }
-                    },
-                )
             }
 
             FeatureGuideOverlay(
@@ -341,6 +352,7 @@ fun SleepScreen(
                 },
             )
         }
+    }
     }
 }
 

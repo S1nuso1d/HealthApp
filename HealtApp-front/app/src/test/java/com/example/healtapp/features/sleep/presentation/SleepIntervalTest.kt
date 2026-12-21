@@ -24,4 +24,20 @@ class SleepIntervalTest {
             assertNull(sleepInterval("2024-03-01", start, "07:00"))
         }
     }
+    @Test
+    fun draftClampsWakeTimeAndKeepsWakeDay() {
+        val now = java.time.LocalDateTime.of(2026, 12, 21, 7, 1)
+        val draft = sleepDraftForWakeDay(now.toLocalDate(), now = now)
+        assertEquals("2026-12-20", draft.day)
+        assertEquals("07:01", draft.end)
+        assertEquals("2026-12-21", sleepWakeDate(draft.day, draft.start, draft.end))
+    }
+
+    @Test
+    fun pastWakeDayDoesNotClamp() {
+        val now = java.time.LocalDateTime.of(2026, 12, 21, 7, 1)
+        val draft = sleepDraftForWakeDay(now.toLocalDate().minusDays(1), now = now)
+        assertEquals("2026-12-19", draft.day)
+        assertEquals("07:30", draft.end)
+    }
 }

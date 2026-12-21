@@ -241,17 +241,24 @@ class DashboardViewModel @Inject constructor(
         _uiState.update { it.copy(quickActionMessage = null) }
     }
 
-    fun addQuickWater() {
+    fun setWaterAmountSheetVisible(visible: Boolean) {
+        if (_uiState.value.isQuickWaterSaving) return
+        _uiState.update { it.copy(showWaterAmountSheet = visible, waterAmountError = null) }
+    }
+
+    fun addQuickWater(amount: Int = 250) {
+        if (amount !in 50..2000) return
         viewModelScope.launch {
             if (_uiState.value.isQuickWaterSaving) return@launch
-            _uiState.update { it.copy(isQuickWaterSaving = true) }
-            hydrationRepository.addHydration(250).fold(
+            _uiState.update { it.copy(isQuickWaterSaving = true, waterAmountError = null) }
+            hydrationRepository.addHydration(amount).fold(
                 onSuccess = {
                     _uiState.update { state ->
                         state.copy(
                             isQuickWaterSaving = false,
-                            waterMl = state.waterMl + 250,
-                            quickActionMessage = "+250 мл",
+                            waterMl = state.waterMl + amount,
+                            showWaterAmountSheet = false,
+                            quickActionMessage = "+$amount мл",
                         )
                     }
                     AppRefreshBus.notifyDataChanged()
@@ -260,7 +267,7 @@ class DashboardViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isQuickWaterSaving = false,
-                            quickActionMessage = UserFacingMessages.fromThrowable(
+                            waterAmountError = UserFacingMessages.fromThrowable(
                                 error,
                                 "Не удалось добавить воду",
                             ),
@@ -575,6 +582,10 @@ class DashboardViewModel @Inject constructor(
             moodCheckIn = previous.moodCheckIn,
             waterStreakDays = previous.waterStreakDays,
             stepsStreakDays = previous.stepsStreakDays,
+            isQuickWaterSaving = _uiState.value.isQuickWaterSaving,
+            showWaterAmountSheet = _uiState.value.showWaterAmountSheet,
+            waterAmountError = _uiState.value.waterAmountError,
+            quickActionMessage = _uiState.value.quickActionMessage,
             goalsCalendarMonth = calendarMonth,
             goalsCalendarDays = calendarDays,
             goalsCalendarLoading = calendarLoading,

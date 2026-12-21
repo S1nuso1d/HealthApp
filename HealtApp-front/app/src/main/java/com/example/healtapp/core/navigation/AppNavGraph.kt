@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,8 +140,15 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
         if (currentRoute != NavRoutes.Activity.route) hideBottomBar = false
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val rootBackground = screenBackgroundGradient()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(rootBackground))
+    ) {
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             if (
                 (needsTunnel || pendingSyncCount > 0) && currentRoute !in setOf(
@@ -186,11 +194,15 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
         // Экраны получают только оставшиеся после панелей системные отступы.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
+        CompositionLocalProvider(
+            com.example.healtapp.core.ui.components.LocalFloatingNavPadding provides
+                innerPadding.calculateBottomPadding()
+        ) {
         NavHost(
             navController = navController,
             startDestination = NavRoutes.Splash.route,
             modifier = Modifier
-                .padding(innerPadding)
+                .padding(top = innerPadding.calculateTopPadding())
                 // Нижняя навигация уже закрывает область системной панели, поэтому
                 // внутри экранов этот инсет не должен учитываться повторно.
                 .consumeWindowInsets(innerPadding),
@@ -511,6 +523,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
         }
     }
 
+        }
         AchievementUnlockOverlay(currentRoute = currentRoute)
         ClubNotificationOverlay(currentRoute = currentRoute)
     }

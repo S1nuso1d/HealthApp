@@ -12,6 +12,12 @@ def apply_lightweight_schema_patches() -> None:
     insp = inspect(engine)
     tables = set(insp.get_table_names())
 
+    if "sleep_records" in tables:
+        from app.db.sleep_overlap import install_sleep_overlap
+
+        with engine.begin() as conn:
+            install_sleep_overlap(conn)
+
     if "user_profiles" in tables:
         columns = {c["name"] for c in insp.get_columns("user_profiles")}
         if "has_avatar" not in columns:

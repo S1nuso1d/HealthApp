@@ -39,3 +39,10 @@ class SleepRecord(Base):
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User")
+from sqlalchemy import event
+from app.db.sleep_overlap import install_sleep_overlap
+
+
+@event.listens_for(SleepRecord.__table__, "after_create")
+def _install_sleep_overlap(target, connection, **kwargs):
+    install_sleep_overlap(connection)

@@ -93,6 +93,14 @@ fun DashboardClassicScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    com.example.healtapp.features.hydration.ui.components.WaterAmountWheelSheet(
+        visible = uiState.showWaterAmountSheet,
+        saving = uiState.isQuickWaterSaving,
+        error = uiState.waterAmountError,
+        onDismiss = { dashboardViewModel.setWaterAmountSheetVisible(false) },
+        onConfirm = dashboardViewModel::addQuickWater,
+    )
+
     Scaffold(containerColor = androidx.compose.ui.graphics.Color.Transparent) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             PullToRefreshContainer(
@@ -156,10 +164,9 @@ fun DashboardClassicScreen(
                         )
 
                         TodayMetricGrid(
-                            onAddWater = dashboardViewModel::addQuickWater,
                             uiState = uiState,
                             onOpenSleep = onOpenSleep,
-                            onOpenHydration = onOpenHydration,
+                            onOpenHydration = { dashboardViewModel.setWaterAmountSheetVisible(true) },
                             onOpenNutrition = onOpenNutrition,
                             onOpenActivity = onOpenActivity,
                         )

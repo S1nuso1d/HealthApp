@@ -46,9 +46,9 @@ class SleepViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        SleepUiState(
-            sleepDateInput = LocalDate.now().minusDays(1).toString(),
-        ),
+        sleepDraftForWakeDay(LocalDate.now()).let { draft ->
+            SleepUiState(sleepDateInput = draft.day, sleepStartInput = draft.start, sleepEndInput = draft.end)
+        },
     )
     val uiState: StateFlow<SleepUiState> = _uiState.asStateFlow()
 
@@ -270,31 +270,49 @@ class SleepViewModel @Inject constructor(
         _uiState.update { it.copy(snackMessage = null) }
     }
 
+    fun cancelSleepDraft() {
+        if (_uiState.value.isSaving) return
+        val draft = sleepDraftForWakeDay(LocalDate.now())
+        _uiState.update {
+            it.copy(
+                sleepDateInput = draft.day,
+                sleepStartInput = draft.start,
+                sleepEndInput = draft.end,
+                qualityInput = "50",
+                noteInput = "",
+                draftError = null,
+            )
+        }
+    }
+
     fun updateSleepDate(value: String) {
         val date = runCatching { LocalDate.parse(value.trim()) }.getOrNull() ?: return
         if (DateRules.isFuture(date)) {
             _uiState.update {
-                it.copy(error = UserFacingMessages.FUTURE_DATE_NOT_ALLOWED)
+                it.copy(draftError = UserFacingMessages.FUTURE_DATE_NOT_ALLOWED)
             }
             return
         }
-        _uiState.update { it.copy(sleepDateInput = value, error = null) }
+        _uiState.update {
+            val draft = sleepDraftForWakeDay(date, it.sleepStartInput, it.sleepEndInput)
+            it.copy(sleepDateInput = draft.day, sleepStartInput = draft.start, sleepEndInput = draft.end, draftError = null)
+        }
     }
 
     fun updateSleepStart(value: String) {
-        _uiState.update { it.copy(sleepStartInput = value, error = null) }
+        _uiState.update { it.copy(sleepStartInput = value, draftError = null) }
     }
 
     fun updateSleepEnd(value: String) {
-        _uiState.update { it.copy(sleepEndInput = value, error = null) }
+        _uiState.update { it.copy(sleepEndInput = value, draftError = null) }
     }
 
     fun updateQuality(value: String) {
-        _uiState.update { it.copy(qualityInput = value.filter { ch -> ch.isDigit() }.take(3), error = null) }
+        _uiState.update { it.copy(qualityInput = value.filter { ch -> ch.isDigit() }.take(3), draftError = null) }
     }
 
     fun updateNote(value: String) {
-        _uiState.update { it.copy(noteInput = value, error = null) }
+        _uiState.update { it.copy(noteInput = value, draftError = null) }
     }
 
     fun importFromHealthConnect() {
@@ -403,7 +421,7 @@ class SleepViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        error = throwable.message ?: "Не удалось загрузить сон",
+                        error = sleepErrorMessage(throwable, "Не удалось загрузить сон"),
                     )
                 }
             }
@@ -416,19 +434,19 @@ class SleepViewModel @Inject constructor(
             val current = _uiState.value
             if (DateRules.isFutureDateString(current.sleepDateInput)) {
                 _uiState.update {
-                    it.copy(error = UserFacingMessages.FUTURE_DATE_NOT_ALLOWED)
+                    it.copy(draftError = UserFacingMessages.FUTURE_DATE_NOT_ALLOWED)
                 }
                 return@launch
             }
             val quality = current.qualityInput.toIntOrNull()
             if (current.qualityInput.isNotBlank() && (quality == null || quality !in 0..100)) {
-                _uiState.update { it.copy(error = "Качество сна должно быть от 0 до 100") }
+                _uiState.update { it.copy(draftError = "Качество сна должно быть от 0 до 100") }
                 return@launch
             }
             val (sleepStartIso, sleepEndIso) = sleepInterval(
                 current.sleepDateInput, current.sleepStartInput, current.sleepEndInput,
             ) ?: run {
-                _uiState.update { it.copy(error = "Проверьте время сна и дату пробуждения") }
+                _uiState.update { it.copy(draftError = "Проверьте время сна и дату пробуждения") }
                 return@launch
             }
 
@@ -440,17 +458,19 @@ class SleepViewModel @Inject constructor(
                 source = "manual",
             )
 
-            _uiState.update { it.copy(isSaving = true, error = null) }
+            _uiState.update { it.copy(isSaving = true, draftError = null) }
 
             repository.addSleep(request)
                 .onSuccess {
+                    val draft = sleepDraftForWakeDay(LocalDate.now())
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            sleepDateInput = LocalDate.now().minusDays(1).toString(),
-                            sleepStartInput = "23:30",
-                            sleepEndInput = "07:30",
-                            qualityInput = "80",
+                            draftError = null,
+                            sleepDateInput = draft.day,
+                            sleepStartInput = draft.start,
+                            sleepEndInput = draft.end,
+                            qualityInput = "50",
                             noteInput = "",
                             snackMessage = "Сон сохранён",
                         )
@@ -462,7 +482,7 @@ class SleepViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            error = throwable.message ?: "Не удалось сохранить сон",
+                            draftError = sleepErrorMessage(throwable, "Не удалось сохранить сон", savingInterval = true),
                         )
                     }
                 }
@@ -515,7 +535,7 @@ class SleepViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            error = e.message ?: "Не удалось обновить запись",
+                            error = sleepErrorMessage(e, "Не удалось обновить запись", savingInterval = true),
                         )
                     }
                 }
@@ -523,6 +543,7 @@ class SleepViewModel @Inject constructor(
     }
 
     fun deleteSleepRecord(id: Int) {
+        if (_uiState.value.isSaving) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
             repository.deleteSleep(id)
@@ -535,10 +556,37 @@ class SleepViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            error = e.message ?: "Не удалось удалить запись",
+                            error = sleepErrorMessage(e, "Не удалось удалить запись"),
                         )
                     }
                 }
+        }
+    }
+
+    private fun sleepErrorMessage(
+        error: Throwable,
+        fallback: String,
+        savingInterval: Boolean = false,
+    ): String {
+        return when (error) {
+            is retrofit2.HttpException -> when (error.code()) {
+                400, 422 -> "Проверьте введённые данные сна."
+                401 -> "Сессия истекла. Войдите в аккаунт повторно."
+                403 -> "Недостаточно прав для выполнения операции."
+                404 -> "Запись сна не найдена."
+                409 -> if (savingInterval) {
+                    "На выбранное время уже записан сон. Измените интервал."
+                } else {
+                    "Не удалось выполнить операцию из-за конфликта данных."
+                }
+                in 500..599 -> "Сервер временно недоступен. Попробуйте позже."
+                else -> fallback
+            }
+
+            is java.io.IOException ->
+                "Не удалось подключиться к серверу. Проверьте соединение."
+
+            else -> fallback
         }
     }
 

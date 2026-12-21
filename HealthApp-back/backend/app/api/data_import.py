@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
 from app.db.database import get_db
+from app.db.sleep_overlap import DETAIL, is_sleep_overlap
 from app.models.activity import ActivityRecord
 from app.models.health_sample import HealthSample
 from app.models.hydration import HydrationRecord
@@ -39,6 +40,10 @@ router = APIRouter(prefix="/import", tags=["Import"])
 
 
 def _sleep_record_for_user(user_id: int, sleep_data: SleepCreate) -> SleepRecord:
+    from app.services.date_validation import ensure_datetime_not_future
+
+    ensure_datetime_not_future(sleep_data.sleep_start)
+    ensure_datetime_not_future(sleep_data.sleep_end)
     duration_hours = round(
         (sleep_data.sleep_end - sleep_data.sleep_start).total_seconds() / 3600,
         2,
@@ -277,6 +282,8 @@ def import_batch(
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
+        if is_sleep_overlap(exc):
+            raise HTTPException(status_code=409, detail=DETAIL) from exc
         logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -332,6 +339,8 @@ def import_csv(
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
+        if is_sleep_overlap(exc):
+            raise HTTPException(status_code=409, detail=DETAIL) from exc
         logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

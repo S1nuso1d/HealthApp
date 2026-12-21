@@ -78,8 +78,9 @@ fun MealNutritionSummaryCard(
                     Text(
                         when {
                             caloriesTarget <= 0 -> "Съедено"
-                            remaining < 0 -> "Сверх цели"
-                            else -> "Калорий осталось"
+                            remaining < 0 -> "Сверх дневной нормы"
+                            remaining == 0 -> "Цель достигнута"
+                            else -> "Остаток калорий"
                         },
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium,

@@ -66,7 +66,7 @@ fun SleepFormCard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "Дата в календаре; пробуждение на след. день — автоматически",
+                        text = "Выберите дату пробуждения и интервал сна",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -77,13 +77,11 @@ fun SleepFormCard(
                 sleepStart = sleepStart,
                 sleepEnd = sleepEnd,
                 quality = quality,
-                note = note,
                 isSaving = isSaving,
                 onSleepDateChange = onSleepDateChange,
                 onSleepStartChange = onSleepStartChange,
                 onSleepEndChange = onSleepEndChange,
                 onQualityChange = onQualityChange,
-                onNoteChange = onNoteChange,
                 onSaveClick = onSaveClick,
             )
         }

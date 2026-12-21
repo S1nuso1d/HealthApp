@@ -1,8 +1,7 @@
 package com.example.healtapp.features.sleep.ui.components
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,6 +9,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -18,10 +23,15 @@ import androidx.compose.ui.graphics.toArgb
 import com.example.healtapp.core.ui.theme.areaSleepColor
 import com.example.healtapp.features.sleep.presentation.parseSleepTime
 import com.example.healtapp.features.sleep.presentation.sleepInterval
+import com.example.healtapp.features.sleep.presentation.sleepWakeDate
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,104 +45,126 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.AppTextField
-import com.example.healtapp.core.ui.components.DatePickerField
-import com.example.healtapp.core.ui.theme.chipSelectedColor
-import com.example.healtapp.core.ui.theme.themedCardLavender
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.temporal.ChronoUnit
 import java.time.format.DateTimeFormatter
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val qualityPresets = listOf(60, 70, 80, 90)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SleepFormFields(
     sleepDate: String,
     sleepStart: String,
     sleepEnd: String,
     quality: String,
-    note: String,
     isSaving: Boolean,
     onSleepDateChange: (String) -> Unit,
     onSleepStartChange: (String) -> Unit,
     onSleepEndChange: (String) -> Unit,
     onQualityChange: (String) -> Unit,
-    onNoteChange: (String) -> Unit,
     onSaveClick: () -> Unit,
+    onCancelClick: (() -> Unit)? = null,
+    saveError: String? = null,
 ) {
-    DatePickerField(
-        value = sleepDate,
+    SleepDateSheetPicker(
+        value = sleepWakeDate(sleepDate, sleepStart, sleepEnd),
         onValueChange = onSleepDateChange,
-        label = "Дата засыпания",
+        enabled = !isSaving,
     )
     SleepTimeDial(
         enabled = !isSaving,
+        sleepDate = sleepDate,
         sleepStart = sleepStart,
         sleepEnd = sleepEnd,
         onSleepStartChange = onSleepStartChange,
         onSleepEndChange = onSleepEndChange,
     )
+    val qualityPercent = (quality.toIntOrNull() ?: 50).coerceIn(0, 100)
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        AppTextField(
-            enabled = !isSaving,
-            value = sleepStart,
-            onValueChange = onSleepStartChange,
-            label = "Засыпание",
-            modifier = Modifier.weight(1f),
+        Text(
+            text = "Качество сна",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        AppTextField(
-            enabled = !isSaving,
-            value = sleepEnd,
-            onValueChange = onSleepEndChange,
-            label = "Пробуждение",
-            modifier = Modifier.weight(1f),
+        Text(
+            text = "$qualityPercent%",
+            style = MaterialTheme.typography.titleMedium,
+            color = areaSleepColor(),
         )
     }
-
-    Text(
-        text = "Качество сна",
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Slider(
+        value = qualityPercent.toFloat(),
+        onValueChange = { onQualityChange(it.roundToInt().coerceIn(0, 100).toString()) },
+        valueRange = 0f..100f,
+        enabled = !isSaving,
+        modifier = Modifier.fillMaxWidth(),
+        colors = SliderDefaults.colors(
+            thumbColor = areaSleepColor(),
+            activeTrackColor = areaSleepColor(),
+            inactiveTrackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+        ),
     )
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        qualityPresets.forEach { preset ->
-            FilterChip(
-                selected = quality == preset.toString(),
-                onClick = { onQualityChange(preset.toString()) },
-                label = { Text("$preset") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = chipSelectedColor(themedCardLavender()),
-                ),
-            )
-        }
+        Text("0%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("100%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    AppTextField(
-        value = quality,
-        onValueChange = onQualityChange,
-        label = "Качество (0–100)",
-    )
-    AppTextField(
-        value = note,
-        onValueChange = onNoteChange,
-        label = "Заметка (необязательно)",
-    )
     val issue = sleepInputIssue(sleepDate, sleepStart, sleepEnd, quality)
     if (issue != null) Text(issue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-    AppButton(
-        text = if (isSaving) "Сохранение…" else "Сохранить ночь",
-        onClick = onSaveClick,
-        enabled = !isSaving && issue == null,
-    )
+    if (saveError != null && saveError != issue) {
+        Text(saveError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+    }
+    if (onCancelClick == null) {
+        AppButton(
+            text = if (isSaving) "Сохранение…" else "Сохранить ночь",
+            onClick = onSaveClick,
+            enabled = !isSaving && issue == null,
+        )
+    } else {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 6.dp,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+            ),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton(
+                    onClick = onCancelClick,
+                    enabled = !isSaving,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
+                    Text("Отмена", color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isSaving) 0.38f else 1f))
+                }
+                Surface(
+                    modifier = Modifier.size(width = 1.dp, height = 24.dp),
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                ) {}
+                TextButton(
+                    onClick = onSaveClick,
+                    enabled = !isSaving && issue == null,
+                    modifier = Modifier.weight(1f).height(56.dp),
+                ) {
+                    Text(
+                        if (isSaving) "Сохранение…" else "Сохранить",
+                        color = areaSleepColor().copy(alpha = if (isSaving || issue != null) 0.38f else 1f),
+                    )
+                }
+            }
+        }
+    }
 }
 
 private val sleepTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
@@ -152,6 +184,7 @@ internal fun SleepTimeDial(
     onSleepStartChange: (String) -> Unit,
     onSleepEndChange: (String) -> Unit,
     enabled: Boolean,
+    sleepDate: String,
 ) {
     val haptic = LocalHapticFeedback.current
     val start by rememberUpdatedState(parseSleepTime(sleepStart)?.toSecondOfDay()?.div(60))
@@ -162,53 +195,68 @@ internal fun SleepTimeDial(
     val until = end
     val duration = if (from != null && until != null) (until - from + 1440) % 1440 else 0
     val sleep = areaSleepColor()
-    val wake = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     val label = MaterialTheme.colorScheme.onSurfaceVariant
     val surface = MaterialTheme.colorScheme.surface
-    Box(Modifier.fillMaxWidth().height(246.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().pointerInput(enabled) {
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val dialSize = minOf(maxWidth, 312.dp)
+        Box(Modifier.size(dialSize), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().pointerInput(enabled, sleepDate) {
             if (!enabled) return@pointerInput
             awaitEachGesture {
                 val down = awaitFirstDown()
                 val center = Offset(size.width / 2f, size.height / 2f)
-                val radius = minOf(size.width, size.height) * 0.37f
+                val radius = minOf(size.width, size.height) * 0.39f
                 val bed = start ?: return@awaitEachGesture
                 val rise = end ?: return@awaitEachGesture
                 val d1 = down.position.distanceTo(pointForMinutes(center, bed, radius))
                 val d2 = down.position.distanceTo(pointForMinutes(center, rise, radius))
-                if (minOf(d1, d2) > 24.dp.toPx()) return@awaitEachGesture
+                if (minOf(d1, d2) > 28.dp.toPx()) return@awaitEachGesture
                 val movingStart = d1 < d2
-                var last = if (movingStart) bed else rise
+                val date = runCatching { LocalDate.parse(sleepDate) }.getOrNull() ?: return@awaitEachGesture
+                val absoluteRise = if (rise < bed) rise + 1440 else rise
+                var last = if (movingStart) bed else absoluteRise
+                var previousAngle = last % 1440
+                var desired = last
                 down.consume()
                 while (true) {
                     val move = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                     if (!move.pressed || move.isConsumed) break
                     move.consume()
                     if (move.position.distanceTo(center) < radius / 2) continue
-                    val next = minutesForPoint(center, move.position)
+                    val angle = minutesForPoint(center, move.position)
+                    val delta = (angle - previousAngle + 2160) % 1440 - 720
+                    previousAngle = angle
+                    val limit = ChronoUnit.MINUTES.between(date.atStartOfDay(), LocalDateTime.now()).coerceIn(-1L, 2879L).toInt()
+                    val bounds = sleepDragBounds(bed, absoluteRise, movingStart, limit) ?: continue
+                    desired = (desired + delta).coerceIn(bounds.first, bounds.last)
+                    val next = desired
                     if (next != last) {
-                        if (movingStart) changeStart(next.toClock()) else changeEnd(next.toClock())
+                        if (movingStart) changeStart((next % 1440).toClock()) else changeEnd((next % 1440).toClock())
                         if (next / 60 != last / 60) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         last = next
                     }
                 }
             }
         }) {
-            val radius = size.minDimension * 0.37f
-            val stroke = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
+            val radius = size.minDimension * 0.39f
+            val scale = (size.minDimension / 312.dp.toPx()).coerceAtMost(1f)
+            val stroke = Stroke(width = 28.dp.toPx() * scale, cap = StrokeCap.Round)
             drawCircle(track, radius, center, style = stroke)
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = label.toArgb()
                 textAlign = android.graphics.Paint.Align.CENTER
                 textSize = 12.dp.toPx()
             }
-            for (hour in 0 until 24) {
-                val tick = pointForMinutes(center, hour * 60, radius - 14.dp.toPx())
-                drawCircle(label, if (hour % 6 == 0) 2.dp.toPx() else 1.dp.toPx(), tick)
-                if (hour % 6 == 0) {
-                    val pos = pointForMinutes(center, hour * 60, radius + 22.dp.toPx())
-                    drawIntoCanvas { it.nativeCanvas.drawText(hour.toString(), pos.x, pos.y + 4.dp.toPx(), paint) }
+            for (tick in 0 until 144) {
+                val minute = tick * 10
+                val major = tick % 6 == 0
+                val outer = pointForMinutes(center, minute, radius - 18.dp.toPx() * scale)
+                val inner = pointForMinutes(center, minute, radius - (if (major) 24.dp else 21.dp).toPx() * scale)
+                drawLine(label.copy(alpha = if (major) 0.65f else 0.25f), inner, outer, 1.dp.toPx())
+                if (tick % 36 == 0) {
+                    val pos = pointForMinutes(center, minute, radius - 34.dp.toPx() * scale)
+                    drawIntoCanvas { it.nativeCanvas.drawText((minute / 60).toString(), pos.x, pos.y + 4.dp.toPx(), paint) }
                 }
             }
             if (from != null && until != null) {
@@ -217,20 +265,37 @@ internal fun SleepTimeDial(
                     Offset(center.x - radius, center.y - radius),
                     androidx.compose.ui.geometry.Size(radius * 2, radius * 2), style = stroke,
                 )
-                listOf(from to sleep, until to wake).forEach { (minute, color) ->
+                for (offset in 12 until duration - 11 step 12) {
+                    val dot = pointForMinutes(center, (from + offset) % 1440, radius)
+                    drawCircle(surface.copy(alpha = 0.8f), 1.4.dp.toPx() * scale, dot)
+                }
+                listOf(from, until).forEach { minute ->
                     val pos = pointForMinutes(center, minute, radius)
-                    drawCircle(surface, 14.dp.toPx(), pos)
-                    drawCircle(color, 11.dp.toPx(), pos)
-                    drawCircle(surface, 4.dp.toPx(), pos)
+                    drawCircle(surface, 10.dp.toPx(), pos)
+                    drawCircle(sleep, 7.dp.toPx(), pos)
+                    drawCircle(surface, 3.dp.toPx(), pos)
                 }
             }
         }
-        Text(
-            text = if (duration == 0) "—" else "${duration / 60} ч\n${duration % 60} мин",
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.Bedtime, contentDescription = "Засыпание", modifier = Modifier.size(18.dp), tint = label)
+                Text(sleepStart, style = MaterialTheme.typography.headlineSmall)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.Schedule, contentDescription = "Пробуждение", modifier = Modifier.size(18.dp), tint = label)
+                Text(sleepEnd, style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+        }
     }
+    Text(
+        text = if (duration == 0) "Продолжительность сна: —" else "Продолжительность сна: ${duration / 60} ч. ${duration % 60} мин.",
+        modifier = Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodyMedium,
+        color = sleep,
+    )
 }
 
 private fun Int.toClock(): String = LocalTime.of((this / 60) % 24, this % 60).format(sleepTimeFormatter)
@@ -245,7 +310,15 @@ private fun pointForMinutes(center: Offset, minutes: Int, radius: Float): Offset
 private fun minutesForPoint(center: Offset, point: Offset): Int {
     val degrees = Math.toDegrees(atan2((point.y - center.y).toDouble(), (point.x - center.x).toDouble())) + 90.0
     val normalized = (degrees + 360.0) % 360.0
-    return ((normalized / 360.0 * 96).roundToInt() * 15) % 1440
+    return (normalized / 360.0 * 1440).roundToInt() % 1440
 }
 
 private fun Offset.distanceTo(other: Offset): Float = (this - other).getDistance()
+
+// Absolute minutes from the selected bedtime date. Keep the opposite endpoint fixed.
+internal fun sleepDragBounds(bed: Int, wake: Int, movingStart: Boolean, now: Int): IntRange? {
+    val lower = if (movingStart) maxOf(0, wake - 1439) else bed + 1
+    val upper = if (movingStart) minOf(1439, wake - 1, now) else minOf(bed + 1439, now)
+    if (movingStart && wake > now) return null
+    return if (lower <= upper) lower..upper else null
+}

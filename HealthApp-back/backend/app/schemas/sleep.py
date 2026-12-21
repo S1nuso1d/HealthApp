@@ -75,6 +75,8 @@ class SleepCreate(BaseModel):
 
     @model_validator(mode="after")
     def validate_dates(self):
+        if (self.sleep_start.utcoffset() is None) != (self.sleep_end.utcoffset() is None):
+            raise ValueError("Начало и окончание сна должны использовать одинаковый формат часового пояса")
         if self.sleep_end <= self.sleep_start:
             raise ValueError("Время пробуждения должно быть позже времени засыпания")
         return self

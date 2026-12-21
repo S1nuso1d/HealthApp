@@ -1,5 +1,13 @@
 package com.example.healtapp.features.nutrition.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import com.example.healtapp.core.ui.theme.Dimens
+import com.example.healtapp.core.ui.theme.areaFoodColor
+import com.example.healtapp.core.ui.theme.areaWaterColor
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -115,12 +123,20 @@ fun NutritionHubScreen(
                 AppScreen(
                     title = title,
                     subtitle = subtitle,
-                    headerIcon = icon,
+                    headerLeading = {
+                        val accent = if (tab == 2) areaWaterColor() else areaFoodColor()
+                        Surface(shape = RoundedCornerShape(Dimens.RadiusS), color = accent.copy(alpha = 0.13f)) {
+                            Icon(icon, contentDescription = null,
+                                modifier = Modifier.size(36.dp).padding(8.dp), tint = accent)
+                        }
+                    },
                     scrollable = true,
                     scrollStateKey = "nutrition_hub_$tab",
                     extraBottomPadding = if (tab == 1) 72.dp else 0.dp,
                 ) {
-                    NutritionHubTabs(selected = tab, onSelect = { tab = it })
+                    if (tab != 0) {
+                        TextButton(onClick = { tab = 0 }) { Text("К питанию") }
+                    }
 
                     when (tab) {
                         0 -> Column(Modifier.fillMaxWidth()) {
@@ -161,16 +177,3 @@ fun NutritionHubScreen(
     }
 }
 
-@Composable
-private fun NutritionHubTabs(selected: Int, onSelect: (Int) -> Unit) {
-    RoundedSectionTabs(
-        tabs = listOfNotNull(
-            RoundedTabItem(0, "Питание", Icons.Filled.Restaurant),
-            if (selected == 1) RoundedTabItem(1, "Мои блюда", Icons.Filled.MenuBook) else null,
-            RoundedTabItem(2, "Вода", Icons.Filled.WaterDrop),
-            RoundedTabItem(3, "Голодание", Icons.Filled.Timer),
-        ),
-        selected = selected,
-        onSelect = onSelect,
-    )
-}

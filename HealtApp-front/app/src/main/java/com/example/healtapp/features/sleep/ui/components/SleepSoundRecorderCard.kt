@@ -83,15 +83,16 @@ fun SleepSoundRecorderCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(cardHeaderGradient(themedCardMint(), 0.45f))),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(com.example.healtapp.core.ui.theme.Dimens.RadiusS))
+                        .background(com.example.healtapp.core.ui.theme.areaSleepColor().copy(alpha = 0.13f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Filled.Mic,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                        tint = com.example.healtapp.core.ui.theme.areaSleepColor(),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
