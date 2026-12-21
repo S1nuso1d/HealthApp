@@ -8,7 +8,7 @@ import com.example.healtapp.data.network.dto.sleep.CreateSleepRequestDto
 import com.example.healtapp.data.network.dto.sleep.SleepDto
 import com.example.healtapp.features.activity.presentation.activityTitleFromApi
 import java.time.LocalDate
-import java.time.LocalTime
+import com.example.healtapp.features.sleep.presentation.sleepInterval
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
@@ -42,19 +42,16 @@ internal fun SleepDto.calendarRow() = CalendarRecord(
 )
 
 internal fun SleepDto.edited(values: List<String>): CreateSleepRequestDto {
-    val format = java.time.format.DateTimeFormatter.ofPattern("HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT)
-    val start = LocalTime.parse(values[0].trim(), format)
-    val end = LocalTime.parse(values[1].trim(), format)
-    require(start != end)
-    val wake = LocalDate.parse(sleep_end.take(10))
-    val bed = if (start > end) wake.minusDays(1) else wake
+    val interval = requireNotNull(sleepInterval(sleep_start.take(10), values[0], values[1]))
+    fun preserveTime(old: String, new: String): String =
+        if (old.take(16) == new.take(16)) old else new + old.offsetSuffix()
     val quality = values[2].takeIf { it.isNotBlank() }?.toInt()
     require(quality == null || quality in 0..100)
-    val unchanged = values[0] == sleep_start.drop(11).take(5) && values[1] == sleep_end.drop(11).take(5)
     return CreateSleepRequestDto(
-        sleep_start = if (unchanged) sleep_start else "${bed}T${start}:00${sleep_start.offsetSuffix()}",
-        sleep_end = if (unchanged) sleep_end else "${wake}T${end}:00${sleep_end.offsetSuffix()}",
+        sleep_start = preserveTime(sleep_start, interval.first),
+        sleep_end = preserveTime(sleep_end, interval.second),
         quality_score = quality, notes = values[3].ifBlank { null },
+        source = source ?: "manual",
         deep_sleep_minutes = deep_sleep_minutes,
         rem_sleep_minutes = rem_sleep_minutes,
         awakenings_count = awakenings_count,
