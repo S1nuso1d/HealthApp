@@ -1,201 +1,163 @@
-(function () {
-  const menuBtn = document.querySelector(".menu-btn");
-  const nav = document.querySelector(".nav");
-  if (menuBtn && nav) {
-    menuBtn.addEventListener("click", function () {
-      const open = nav.classList.toggle("is-open");
-      menuBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    });
-    nav.querySelectorAll("a").forEach(function (link) {
-      link.addEventListener("click", function () {
-        nav.classList.remove("is-open");
-        menuBtn.setAttribute("aria-expanded", "false");
-      });
-    });
+(() => {
+  const header = document.querySelector('.site-header');
+  const menu = document.querySelector('#site-nav');
+  const toggle = header.querySelector('.menu-btn');
+  const links = [...menu.querySelectorAll('a')];
+  const sections = links.map(link => document.querySelector(link.hash));
+
+  function setOpen(open) {
+    menu.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-label', open ? 'Закрыть меню' : 'Открыть меню');
   }
-
-  // Interactive prototype showcase: independent screen rotation for v1 and v2.
-  const versionTabs = Array.prototype.slice.call(document.querySelectorAll("[data-version]"));
-  const versionPanels = Array.prototype.slice.call(document.querySelectorAll("[data-version-panel]"));
-  let activeVersion = "v1";
-  const screenOrder = ["home", "sleep", "food", "move", "profile", "ai"];
-  const screenIndexes = { v1: 0, v2: 0 };
-
-  function showDemoScreen(panel, name) {
-    if (!panel) return;
-    panel.querySelectorAll("[data-demo-screen]").forEach(function (img) {
-      img.classList.toggle("is-on", img.dataset.demoScreen === name);
-    });
-    panel.querySelectorAll("[data-demo]").forEach(function (button) {
-      const active = button.dataset.demo === name;
-      button.classList.toggle("is-on", active);
-      button.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-    screenIndexes[panel.dataset.versionPanel] = Math.max(0, screenOrder.indexOf(name));
-  }
-
-  function activateVersion(version) {
-    activeVersion = version;
-    versionTabs.forEach(function (tab) {
-      const active = tab.dataset.version === version;
-      tab.classList.toggle("is-active", active);
-      tab.setAttribute("aria-pressed", active ? "true" : "false");
-    });
-    versionPanels.forEach(function (panel) {
-      panel.hidden = panel.dataset.versionPanel !== version;
-      panel.classList.toggle("is-active", !panel.hidden);
-    });
-  }
-
-  versionTabs.forEach(function (tab) {
-    tab.addEventListener("click", function () {
-      if (!tab.disabled) activateVersion(tab.dataset.version);
-    });
-  });
-
-  versionPanels.forEach(function (panel) {
-    panel.querySelectorAll("[data-demo]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        showDemoScreen(panel, button.dataset.demo);
-      });
-    });
-    panel.querySelectorAll(".demo-screen-shot").forEach(function (img) {
-      img.addEventListener("click", function () {
-        const lightbox = document.getElementById("demo-lightbox");
-        if (!lightbox) return;
-        const enlarged = lightbox.querySelector("img");
-        enlarged.src = img.src;
-        enlarged.alt = img.alt;
-        lightbox.hidden = false;
-        document.body.classList.add("lightbox-open");
-      });
-    });
-  });
-
-  const demoLightbox = document.getElementById("demo-lightbox");
-  if (demoLightbox) {
-    function closeDemoLightbox() {
-      demoLightbox.hidden = true;
-      const img = demoLightbox.querySelector("img");
-      if (img) img.removeAttribute("src");
-      document.body.classList.remove("lightbox-open");
+  toggle.addEventListener('click', () => setOpen(!menu.classList.contains('open')));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && menu.classList.contains('open')) {
+      setOpen(false);
+      toggle.focus();
     }
-    const closeButton = demoLightbox.querySelector(".demo-lightbox-close");
-    if (closeButton) closeButton.addEventListener("click", closeDemoLightbox);
-    demoLightbox.addEventListener("click", function (event) {
-      if (event.target === demoLightbox) closeDemoLightbox();
-    });
-    document.addEventListener("keydown", function (event) {
-      if (event.key === "Escape" && !demoLightbox.hidden) closeDemoLightbox();
+  });
+  for (const name of ['click', 'focusin']) {
+    document.addEventListener(name, event => {
+      if (!header.contains(event.target) && menu.classList.contains('open')) setOpen(false);
     });
   }
-
-  setInterval(function () {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) return;
-    const panel = document.querySelector('[data-version-panel="' + activeVersion + '"]');
-    if (!panel) return;
-    const phone = panel.querySelector(".demo-phone-frame");
-    if (phone && phone.matches(":hover")) return;
-    const next = (screenIndexes[activeVersion] + 1) % screenOrder.length;
-    showDemoScreen(panel, screenOrder[next]);
-  }, 5000);
-
-  // Reveal sections as they enter the viewport.
-  document.documentElement.classList.add("js-ready");
-  const revealTargets = document.querySelectorAll(".section-kicker, .section h2, .section > .wrap > .muted, .card, .scheme-card, .shot");
-  revealTargets.forEach(function (el, i) {
-    if (el.closest(".hero")) return;
-    el.classList.add("reveal");
-    if (i % 4 === 1) el.classList.add("reveal-delay-1");
-    if (i % 4 === 2) el.classList.add("reveal-delay-2");
-    if (i % 4 === 3) el.classList.add("reveal-delay-3");
+  matchMedia('(min-width:1060px)').addEventListener('change', () => setOpen(false));
+  header.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    setOpen(false);
+    const target = document.querySelector(link.hash);
+    target.tabIndex = -1;
+    target.focus({preventScroll:true});
   });
-  if ("IntersectionObserver" in window) {
-    const revealObserver = new IntersectionObserver(function (entries, observer) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("is-visible");
-          observer.unobserve(entry.target);
+
+  let active, queued;
+  function refresh() {
+    queued = false;
+    const current = sections.findLastIndex(section => section.getBoundingClientRect().top <= innerHeight * .35 + 60);
+    header.classList.toggle('scrolled', scrollY > 8);
+    if (current === active) return;
+    links[active]?.removeAttribute('aria-current');
+    links[current]?.setAttribute('aria-current', 'location');
+    active = current;
+  }
+  function schedule() {
+    if (!queued) requestAnimationFrame(refresh);
+    queued = true;
+  }
+  addEventListener('scroll', schedule, {passive:true});
+  addEventListener('resize', schedule);
+  refresh();
+
+  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const observer = new IntersectionObserver(entries => {
+      for (const {target, isIntersecting} of entries) {
+        if (!isIntersecting) continue;
+        target.classList.add('arrived');
+        observer.unobserve(target);
+      }
+    });
+    document.querySelectorAll('main section h2, .habit-grid article, .source-list > *, .assistant-story > div').forEach(el => observer.observe(el));
+  }
+})();
+
+// Keep the keyboard, swipe and enlarged views on the same screen.
+(() => {
+  const gallery = document.getElementById('gallery');
+  if (!gallery) return;
+  const versions = [...gallery.querySelectorAll('[data-version]')];
+  const choices = [...gallery.querySelectorAll('[data-demo]')];
+  const phone = gallery.querySelector('.demo-phone');
+  const dialog = gallery.querySelector('dialog');
+  const zoom = dialog.querySelector('img');
+  const video = dialog.querySelector('video');
+  const controls = dialog.querySelector('.demo-controls');
+  const caption = gallery.querySelector('.demo-caption');
+  const images = {
+    v2: ['healthapp-main-screen.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg'],
+    v1: ['home', 'sleep', 'nutrition', 'activity', 'profile', 'ai'].map(name => 'device-' + name + '.png')
+  };
+  let version = 'v2';
+  let index = 0;
+
+  function render(next) {
+    index = (next + choices.length) % choices.length;
+    const label = choices[index].textContent;
+    const src = 'assets/' + images[version][index];
+    choices.forEach((button, i) => button.setAttribute('aria-pressed', i === index));
+    versions.forEach(button => {
+      const active = button.dataset.version === version;
+      button.setAttribute('aria-pressed', active);
+      const screen = document.getElementById('demo-phone-' + button.dataset.version);
+      screen.hidden = !active;
+      if (active) {
+        screen.src = src;
+        screen.alt = 'HealthApp ' + version + ' — ' + label;
+        if (dialog.open) {
+          zoom.src = src;
+          zoom.alt = screen.alt;
         }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
-    revealTargets.forEach(function (el) {
-      if (!el.closest(".hero")) revealObserver.observe(el);
+      }
     });
-  } else {
-    revealTargets.forEach(function (el) { el.classList.add("is-visible"); });
+    caption.textContent = '0' + (index + 1) + ' / 06 · ' + label;
+    controls.querySelector('span').textContent = caption.textContent;
   }
 
-  // Slim page reading progress.
-  const progress = document.createElement("div");
-  progress.className = "page-progress";
-  progress.setAttribute("aria-hidden", "true");
-  document.body.appendChild(progress);
-  let progressTicking = false;
-  function updateProgress() {
-    const max = document.documentElement.scrollHeight - window.innerHeight;
-    const value = max > 0 ? (window.scrollY / max) * 100 : 0;
-    progress.style.width = Math.min(100, Math.max(0, value)) + "%";
-    progressTicking = false;
-  }
-  window.addEventListener("scroll", function () {
-    if (!progressTicking) {
-      window.requestAnimationFrame(updateProgress);
-      progressTicking = true;
-    }
-  }, { passive: true });
-  updateProgress();
-
-
-
-  // Custom compact video controls without browser fullscreen, volume or overflow menu.
-  document.querySelectorAll(".video-device").forEach(function (wrapper) {
-    const video = wrapper.querySelector("video");
-    const play = wrapper.querySelector(".video-play");
-    const seek = wrapper.querySelector(".video-seek");
-    const current = wrapper.querySelector(".video-current");
-    const duration = wrapper.querySelector(".video-duration");
-    if (!video || !play || !seek) return;
-    video.removeAttribute("controls");
-    video.disablePictureInPicture = true;
-    function fitPhoneToVideo() {
-      if (video.videoWidth && video.videoHeight) wrapper.style.aspectRatio = video.videoWidth + " / " + video.videoHeight;
-    }
-    video.addEventListener("loadedmetadata", fitPhoneToVideo);
-    fitPhoneToVideo();
-    video.controlsList = "nofullscreen noremoteplayback nodownload";
-    function timeLabel(value) {
-      if (!Number.isFinite(value)) return "0:00";
-      const mins = Math.floor(value / 60);
-      const secs = Math.floor(value % 60).toString().padStart(2, "0");
-      return mins + ":" + secs;
-    }
-    function syncVideo() {
-      const total = video.duration || 0;
-      seek.value = total ? Math.round((video.currentTime / total) * 1000) : 0;
-      if (current) current.textContent = timeLabel(video.currentTime);
-      if (duration) duration.textContent = timeLabel(total);
-      const playing = !video.paused && !video.ended;
-      play.innerHTML = playing ? '<span class="pause-icon">Ⅱ</span>' : '<span class="play-icon">▶</span>';
-      play.setAttribute("aria-label", playing ? "Пауза" : "Воспроизвести видео");
-    }
-    play.addEventListener("click", function () {
-      if (video.paused) video.play().catch(function () {});
-      else video.pause();
-    });
-    video.addEventListener("click", function () {
-      if (video.paused) video.play().catch(function () {});
-      else video.pause();
-    });
-    video.addEventListener("play", syncVideo);
-    video.addEventListener("pause", syncVideo);
-    video.addEventListener("timeupdate", syncVideo);
-    video.addEventListener("loadedmetadata", syncVideo);
-    video.addEventListener("ended", syncVideo);
-    seek.addEventListener("input", function () {
-      if (video.duration) video.currentTime = (Number(seek.value) / 1000) * video.duration;
-    });
-    syncVideo();
+  versions.forEach(button => button.addEventListener('click', () => {
+    version = button.dataset.version;
+    render(index);
+  }));
+  choices.forEach((button, i) => button.addEventListener('click', () => render(i)));
+  gallery.querySelectorAll('[data-step]').forEach(button => {
+    button.addEventListener('click', () => render(index + Number(button.dataset.step)));
   });
 
+  gallery.addEventListener('keydown', event => {
+    if (!video.hidden || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    render(index + (event.key === 'ArrowRight' ? 1 : -1));
+    if (choices.includes(event.target)) choices[index].focus();
+  });
+
+  for (const target of [phone, zoom]) {
+    let start;
+    target.addEventListener('touchstart', event => {
+      start = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    target.addEventListener('touchend', event => {
+      if (!start) return;
+      const dx = event.changedTouches[0].clientX - start.clientX;
+      const dy = event.changedTouches[0].clientY - start.clientY;
+      if (Math.abs(dx) > Math.max(38, Math.abs(dy) * 1.5)) {
+        event.preventDefault();
+        render(index + (dx < 0 ? 1 : -1));
+      }
+      start = null;
+    }, { passive: false });
+  }
+
+  function openViewer(playVideo) {
+    zoom.hidden = controls.hidden = playVideo;
+    video.hidden = !playVideo;
+    dialog.setAttribute('aria-label', playVideo ? 'Видеообзор HealthApp' : 'Просмотр экрана');
+    dialog.showModal();
+    if (playVideo) {
+      video.play().catch(() => video.focus());
+    } else {
+      render(index);
+    }
+  }
+
+  phone.addEventListener('click', () => openViewer(false));
+  gallery.querySelector('.demo-watch').addEventListener('click', () => openViewer(true));
+  dialog.querySelector('.demo-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    video.pause();
+    video.hidden = true;
+  });
 })();
