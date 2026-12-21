@@ -8,11 +8,16 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
+import retrofit2.Response
 
 interface SleepApi {
 
     @GET("sleep/history")
-    suspend fun getSleepHistory(): List<SleepDto>
+    suspend fun getSleepHistory(
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<List<SleepDto>>
 
     @POST("sleep/")
     suspend fun addSleep(

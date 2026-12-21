@@ -7,9 +7,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.network.dto.dataimport.ImportBatchResponseDto
-import com.example.healtapp.domain.repository.ActivityRepository
 import com.example.healtapp.domain.repository.ImportRepository
-import com.example.healtapp.features.activity.presentation.ActivityStepsHelper
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,7 +28,6 @@ import kotlinx.coroutines.sync.withLock
 class HealthConnectForegroundSync @Inject constructor(
     private val healthConnectReader: HealthConnectReader,
     private val importRepository: ImportRepository,
-    private val activityRepository: ActivityRepository,
 ) {
 
     private val started = AtomicBoolean(false)
@@ -100,23 +97,11 @@ class HealthConnectForegroundSync @Inject constructor(
                 IllegalStateException("Нет разрешений на чтение Health Connect. Откройте «Интеграции» и выдайте доступ."),
             )
         }
-        removeDuplicateWalkRecordsBeforeImport()
 
         val batch = healthConnectReader.buildImportPayload(DEFAULT_IMPORT_DAYS).getOrElse {
             return Result.failure(it)
         }
-        val result = importRepository.importBatch(batch)
-        result.onSuccess { removeDuplicateWalkRecordsBeforeImport() }
-        return result
-    }
-
-    /** Импорт каждые 10 мин создавал новую «ходьбу» на тот же день — удаляем дубли. */
-    private suspend fun removeDuplicateWalkRecordsBeforeImport() {
-        val history = activityRepository.getActivityHistory().getOrNull() ?: return
-        val toRemove = ActivityStepsHelper.walkDuplicateIdsToRemove(history)
-        toRemove.forEach { id ->
-            activityRepository.deleteActivity(id)
-        }
+        return importRepository.importBatch(batch)
     }
 
     private companion object {

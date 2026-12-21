@@ -8,6 +8,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -50,6 +53,7 @@ fun AppBottomNavigation(
     currentRoute: String?,
     onItemClick: (BottomNavItem) -> Unit,
     modifier: Modifier = Modifier,
+    white: Boolean = false,
 ) {
     val shape = RoundedCornerShape(32.dp)
     val haptics = rememberAppHaptics()
@@ -64,9 +68,10 @@ fun AppBottomNavigation(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(64.dp)
-                .shadow(elevation = 10.dp, shape = shape, clip = false)
+                .shadow(elevation = 6.dp, shape = shape, clip = false)
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.onBackground)
+                .background(if (white) Color.White else Color.Black)
+                .selectableGroup()
                 .padding(horizontal = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
@@ -75,6 +80,7 @@ fun AppBottomNavigation(
                 BottomNavItemCell(
                     item = item,
                     selected = item.route == currentRoute,
+                    barContent = if (white) Color.Black else Color.White,
                     onClick = {
                         if (item.route != currentRoute) haptics.tick()
                         onItemClick(item)
@@ -89,9 +95,9 @@ fun AppBottomNavigation(
 private fun RowScope.BottomNavItemCell(
     item: BottomNavItem,
     selected: Boolean,
+    barContent: Color,
     onClick: () -> Unit,
 ) {
-    val barContent = MaterialTheme.colorScheme.background
     // Выбранный пункт «забирает» больше места, но делит ширину панели пропорционально:
     // на узких экранах и при крупном шрифте подпись обрежется многоточием, а не вылезет.
     val cellWeight by animateFloatAsState(
@@ -117,7 +123,8 @@ private fun RowScope.BottomNavItemCell(
             .height(48.dp)
             .clip(RoundedCornerShape(24.dp))
             .background(barContent.copy(alpha = pillAlpha))
-            .clickable(
+            .selectable(
+                selected = selected,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Tab,

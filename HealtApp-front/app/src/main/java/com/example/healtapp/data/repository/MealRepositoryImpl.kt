@@ -70,6 +70,9 @@ class MealRepositoryImpl @Inject constructor(
             api.copyDay(CopyDayRequestDto(source_date = sourceDateIso, target_date = targetDateIso))
         }
 
+    override suspend fun myFoods(): Result<List<FoodCatalogItemDto>> =
+        runCatching { api.myFoods().items }
+
     override suspend fun searchFoodCatalog(query: String): Result<List<FoodCatalogItemDto>> =
         runCatching { api.searchFoodCatalog(query).items }
 

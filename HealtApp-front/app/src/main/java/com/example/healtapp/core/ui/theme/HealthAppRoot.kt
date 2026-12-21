@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import com.example.healtapp.data.preferences.ChartMetric
+import com.example.healtapp.data.preferences.ChartStyle
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -16,6 +20,8 @@ import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.navigation.AppNavGraph
 import com.example.healtapp.core.ui.components.UpdateRequiredDialog
 import com.example.healtapp.data.preferences.ThemePreferences
+
+internal val LocalChartStyles = compositionLocalOf<Map<ChartMetric, ChartStyle>> { emptyMap() }
 
 @Composable
 fun HealthAppRoot(themePreferences: ThemePreferences) {
@@ -36,7 +42,11 @@ fun HealthAppRoot(themePreferences: ThemePreferences) {
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            AppNavGraph()
+            val whiteBottomBar by themePreferences.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
+            val charts by themePreferences.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
+            CompositionLocalProvider(LocalChartStyles provides charts) {
+                AppNavGraph(whiteBottomBar = whiteBottomBar)
+            }
             if (updateRequired) {
                 UpdateRequiredDialog()
             }

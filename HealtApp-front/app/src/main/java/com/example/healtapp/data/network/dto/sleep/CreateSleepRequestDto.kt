@@ -5,5 +5,12 @@ data class CreateSleepRequestDto(
     val sleep_end: String,
     val quality_score: Int? = null,
     val notes: String? = null,
-    val source: String = "manual"
+    val source: String = "manual",
+    val deep_sleep_minutes: Int? = null,
+    val rem_sleep_minutes: Int? = null,
+    val awakenings_count: Int? = null,
+    val sleep_latency_minutes: Int? = null,
+    val awake_time_minutes: Int? = null,
+    val time_in_bed_minutes: Int? = null,
+    val day_type: String? = null,
 )

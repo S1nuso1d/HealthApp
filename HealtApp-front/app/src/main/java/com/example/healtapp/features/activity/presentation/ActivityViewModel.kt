@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -78,8 +79,11 @@ class ActivityViewModel @Inject constructor(
         _uiState.update { it.copy(snackMessage = null) }
     }
 
+    private var historyJob: kotlinx.coroutines.Job? = null
+
     fun loadAll() {
-        viewModelScope.launch {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
             val profile = profileRepository.getMyProfile().getOrNull()
@@ -100,15 +104,7 @@ class ActivityViewModel @Inject constructor(
                 return@launch
             }
 
-            var all = historyResult.getOrNull().orEmpty()
-            val duplicateIds = (
-                ActivityStepsHelper.walkDuplicateIdsToRemove(all) +
-                    ActivityStepsHelper.trainingDuplicateIdsToRemove(all)
-                ).distinct()
-            if (duplicateIds.isNotEmpty()) {
-                duplicateIds.forEach { id -> repository.deleteActivity(id) }
-                all = repository.getActivityHistory().getOrNull().orEmpty()
-            }
+            val all = historyResult.getOrNull().orEmpty()
 
             val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
             val stepsFromRecords = ActivityStepsHelper.stepsToday(all)
@@ -137,7 +133,8 @@ class ActivityViewModel @Inject constructor(
 
             val hcStepsByDay = runCatching { healthConnectReader.readStepsAggregatedForLastDays(7) }
                 .getOrDefault(emptyMap())
-            val weeklySteps = ActivityStepsHelper.weeklySteps(all, days = 30).map { day ->
+            ensureActive()
+            val weeklySteps = ActivityStepsHelper.weeklySteps(all, days = 7).map { day ->
                 val fromHc = hcStepsByDay[day.dateKey] ?: 0
                 val resolved = when (day.dateKey) {
                     todayKey -> stepsToday
@@ -153,6 +150,7 @@ class ActivityViewModel @Inject constructor(
                     stepsGoal = goal,
                     weeklySteps = weeklySteps,
                     healthConnectStepsToday = hcSteps,
+                    activityHistory = all,
                     trainingHistory = ActivityStepsHelper.trainingHistory(all),
                     healthConnectWorkouts = ActivityStepsHelper.syncedFromHealthConnect(all),
                     trainingMinutesToday = trainingMinutes,
@@ -494,14 +492,19 @@ class ActivityViewModel @Inject constructor(
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
             val start = ActivityStepsHelper.parseStartTime(activity.start_time)
             val end = start.plusMinutes(durationMinutes.toLong())
-            val slug = activityApiSlug(activityType.ifBlank { activityTitleFromApi(activity.activity_type) })
+            val slug = if (activityType.isBlank() || activityType == activityTitleFromApi(activity.activity_type)) {
+                activity.activity_type
+            } else activityApiSlug(activityType)
+            val originalOffset = runCatching { java.time.OffsetDateTime.parse(activity.start_time).offset.id }.getOrDefault("")
 
             val request = ActivityCreateRequestDto(
                 activity_type = slug,
-                start_time = start.format(formatter),
-                end_time = end.format(formatter),
+                start_time = activity.start_time,
+                end_time = if (durationMinutes == activity.duration_minutes) activity.end_time else end.format(formatter) + originalOffset,
                 duration_minutes = durationMinutes,
-                steps = null,
+                steps = activity.steps,
+                avg_power_w = activity.avg_power_w,
+                avg_speed_m_s = activity.avg_speed_m_s,
                 distance_km = distanceKm?.toFloatOrNull() ?: activity.distance_km,
                 calories_burned = calories?.toFloatOrNull() ?: activity.calories_burned,
                 intensity = intensity?.ifBlank { null } ?: activity.intensity,

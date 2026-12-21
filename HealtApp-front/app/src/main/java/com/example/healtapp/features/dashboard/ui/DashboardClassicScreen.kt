@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
@@ -15,19 +13,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.res.stringResource
-import com.example.healtapp.R
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.example.healtapp.core.ui.components.AppCard
@@ -40,6 +36,7 @@ import com.example.healtapp.core.ui.components.FeatureGuideOverlay
 import com.example.healtapp.core.ui.components.FeatureGuidePrefs
 import com.example.healtapp.core.ui.components.FeatureGuideScreen
 import com.example.healtapp.core.ui.components.PullToRefreshContainer
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.features.dashboard.presentation.DashboardUiState
 import com.example.healtapp.features.dashboard.presentation.DashboardViewModel
@@ -48,16 +45,13 @@ import com.example.healtapp.features.dashboard.ui.components.DashboardDayInsight
 import com.example.healtapp.features.dashboard.ui.components.DashboardGoalsCalendarBlock
 import com.example.healtapp.features.dashboard.ui.components.DashboardHabitExperimentCard
 import com.example.healtapp.features.dashboard.ui.components.TodayHeader
-import com.example.healtapp.features.daytag.TodayDayTagCard
 import com.example.healtapp.features.dashboard.ui.components.TodayMetricGrid
 import com.example.healtapp.features.dashboard.ui.components.DashboardMoodCheckInCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardQuickLinksRow
+import com.example.healtapp.features.dashboard.ui.components.DashboardRecommendationCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardSkeleton
-import com.example.healtapp.features.dashboard.ui.components.DashboardTodayFocusCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardVitalsStrip
 import kotlinx.coroutines.delay
-import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.LocalTime
 
 @Composable
@@ -80,13 +74,6 @@ fun DashboardClassicScreen(
     val isEvening = remember(uiState.tonightRisk?.isEvening) {
         LocalTime.now().hour >= 21 || uiState.tonightRisk?.isEvening == true
     }
-    val showWeekClosed = remember(uiState.weeklySummary?.hasAnyData) {
-        val today = LocalDate.now()
-        val endOfWeek = today.dayOfWeek == DayOfWeek.SUNDAY ||
-            (today.dayOfWeek == DayOfWeek.MONDAY && LocalTime.now().hour < 12)
-        endOfWeek && uiState.weeklySummary?.hasAnyData == true
-    }
-
     LaunchedEffect(Unit) {
         showGuide = FeatureGuidePrefs.shouldShow(context, FeatureGuideScreen.Dashboard)
     }
@@ -118,15 +105,12 @@ fun DashboardClassicScreen(
                 AppScreen(
                     scrollable = true,
                     scrollStateKey = "dashboard",
-                    contentPadding = PaddingValues(20.dp),
-                    extraBottomPadding = 16.dp,
+                    contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceM),
                 ) {
                     TodayHeader(
                         greeting = uiState.greetingText,
                         score = healthScore,
-                        caption = stringResource(
-                            if (isEvening) R.string.today_caption_evening else R.string.today_caption_day,
-                        ),
+                        isEvening = isEvening,
                     )
 
                     if (uiState.isOfflineCache) {
@@ -163,13 +147,15 @@ fun DashboardClassicScreen(
                             onSubmit = dashboardViewModel::submitMoodCheckIn,
                         )
 
-
-
                         uiState.quickActionMessage?.let { message ->
                             AppMessageBanner(text = message, type = AppMessageType.Success)
                         }
 
-                        Text("Ваше здоровье сегодня", style = MaterialTheme.typography.titleLarge)
+                        DashboardQuickLinksRow(
+                            onOpenAi = onOpenAiAssistant,
+                            onOpenWeeklyReview = onOpenWeeklyReview,
+                            onOpenInfluenceFactors = onOpenInfluenceFactors,
+                        )
 
                         TodayMetricGrid(
                             onAddWater = dashboardViewModel::addQuickWater,
@@ -180,23 +166,25 @@ fun DashboardClassicScreen(
                             onOpenActivity = onOpenActivity,
                         )
 
+                        val records by dashboardViewModel.calendarRecords.collectAsStateWithLifecycle()
                         DashboardGoalsCalendarBlock(
-                                yearMonth = uiState.goalsCalendarMonth,
-                                days = uiState.goalsCalendarDays,
-                                isLoading = uiState.goalsCalendarLoading,
-                                selectedDate = uiState.goalsCalendarSelectedDate,
-                                detailDate = uiState.goalsCalendarDetailDate,
-                                onPrevMonth = { dashboardViewModel.shiftGoalsCalendarMonth(-1) },
-                                onNextMonth = { dashboardViewModel.shiftGoalsCalendarMonth(1) },
-                                onDayClick = dashboardViewModel::onGoalsCalendarDayClick,
-                                onDismissDetail = dashboardViewModel::dismissGoalsCalendarDayDetail,
-                                cyclePhaseTitle = uiState.cyclePhaseTitle,
-                            )
-
-                        DashboardQuickLinksRow(
-                            onOpenAi = onOpenAiAssistant,
-                            onOpenWeeklyReview = onOpenWeeklyReview,
-                            onOpenInfluenceFactors = onOpenInfluenceFactors,
+                            calorieTarget = uiState.caloriesTarget,
+                            records = records,
+                            onSave = dashboardViewModel::saveCalendarRecord,
+                            onShowWeek = { month ->
+                                val delta = uiState.goalsCalendarMonth.until(month, java.time.temporal.ChronoUnit.MONTHS)
+                                if (delta != 0L) dashboardViewModel.shiftGoalsCalendarMonth(delta.toInt())
+                            },
+                            yearMonth = uiState.goalsCalendarMonth,
+                            days = uiState.goalsCalendarDays,
+                            isLoading = uiState.goalsCalendarLoading,
+                            selectedDate = uiState.goalsCalendarSelectedDate,
+                            detailDate = uiState.goalsCalendarDetailDate,
+                            onPrevMonth = { dashboardViewModel.shiftGoalsCalendarMonth(-1) },
+                            onNextMonth = { dashboardViewModel.shiftGoalsCalendarMonth(1) },
+                            onDayClick = dashboardViewModel::onGoalsCalendarDayClick,
+                            onDismissDetail = dashboardViewModel::dismissGoalsCalendarDayDetail,
+                            cyclePhaseTitle = uiState.cyclePhaseTitle,
                         )
 
                         DashboardVitalsStrip(
@@ -205,32 +193,30 @@ fun DashboardClassicScreen(
                                 onOpenVitals = onOpenHealthVitals,
                             )
 
-                        Text("Персонально для вас", style = MaterialTheme.typography.titleLarge)
-                        uiState.recommendations.forEach { recommendation ->
-                            com.example.healtapp.features.dashboard.ui.components.DashboardRecommendationCard(recommendation)
+                        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
+                            Text("Персонально для вас", style = MaterialTheme.typography.titleLarge)
+                            uiState.recommendations.forEach { recommendation ->
+                                DashboardRecommendationCard(recommendation, compact = true)
+                            }
+                            uiState.recommendationsError?.let {
+                                ErrorStateView(message = it, onRetry = { dashboardViewModel.refresh() })
+                            }
+                            if (uiState.recommendationsLoading) {
+                                androidx.compose.material3.LinearProgressIndicator()
+                            } else if (uiState.recommendations.isEmpty() && uiState.recommendationsError == null) {
+                                Text(
+                                    "Добавьте записи в дневники, чтобы получить рекомендации.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                         }
-                        uiState.recommendationsError?.let {
-                            ErrorStateView(message = it, onRetry = { dashboardViewModel.refresh() })
-                        }
-                        if (uiState.recommendationsLoading) {
-                            androidx.compose.material3.LinearProgressIndicator()
-                        } else if (uiState.recommendations.isEmpty() && uiState.recommendationsError == null) {
-                            Text("Добавьте записи в дневники, чтобы получить рекомендации.")
-                        }
-                        Text("Ваш план действий", style = MaterialTheme.typography.titleLarge)
-                        uiState.actionPlanItems.forEach { item ->
-                            androidx.compose.material3.TextButton(
-                                onClick = { dashboardViewModel.toggleActionPlanStatus(item) },
-                            ) { Text(item.title) }
-                        }
-                        DashboardTodayFocusCard(uiState = uiState, isEvening = isEvening)
                         DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
                             DashboardDayInsightCard(insight = insight)
                         }
 
                     }
 
-                    Spacer(Modifier.height(4.dp))
                 }
             }
 

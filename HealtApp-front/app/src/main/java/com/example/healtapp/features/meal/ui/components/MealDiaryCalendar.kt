@@ -74,6 +74,7 @@ data class MealDayBucket(
 fun MealDiaryCalendar(
     meals: List<MealDto>,
     photoTick: Int,
+    target: Int,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -106,7 +107,7 @@ fun MealDiaryCalendar(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = "Дневник по дням")
+
         AppCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
@@ -144,6 +145,7 @@ fun MealDiaryCalendar(
                             MealWeekDayCell(
                                 date = date,
                                 hasMeals = bucket != null,
+                                progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
                                 hasPhoto = hasPhoto,
                                 isToday = date == today,
                                 onClick = { detailDate = date },
@@ -207,6 +209,7 @@ fun MealDiaryCalendar(
                                     MealMonthDayCell(
                                         day = dayNum,
                                         hasMeals = bucket != null,
+                                        progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
                                         hasPhoto = hasPhoto,
                                         isToday = date == today,
                                         onClick = { detailDate = date },
@@ -244,9 +247,21 @@ fun MealDiaryCalendar(
 }
 
 @Composable
+private fun MealDayRing(progress: Float?, modifier: Modifier) {
+    if (progress == null) return
+    val color = com.example.healtapp.core.ui.theme.areaFoodColor()
+    androidx.compose.foundation.Canvas(modifier.padding(2.dp)) {
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(color.copy(alpha = 0.15f), style = stroke)
+        drawArc(color, -90f, 360f * progress.coerceIn(0f, 1f), false, style = stroke)
+    }
+}
+
+@Composable
 private fun MealWeekDayCell(
     date: LocalDate,
     hasMeals: Boolean,
+    progress: Float?,
     hasPhoto: Boolean,
     isToday: Boolean,
     onClick: () -> Unit,
@@ -267,7 +282,7 @@ private fun MealWeekDayCell(
         Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .background(fill)
                 .border(
@@ -277,6 +292,7 @@ private fun MealWeekDayCell(
                 ),
             contentAlignment = Alignment.Center,
         ) {
+            MealDayRing(progress, Modifier.matchParentSize())
             Text(
                 text = date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelMedium,
@@ -298,6 +314,7 @@ private fun MealWeekDayCell(
 private fun MealMonthDayCell(
     day: Int,
     hasMeals: Boolean,
+    progress: Float?,
     hasPhoto: Boolean,
     isToday: Boolean,
     onClick: () -> Unit,
@@ -321,6 +338,7 @@ private fun MealMonthDayCell(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
+        MealDayRing(progress, Modifier.matchParentSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = day.toString(),

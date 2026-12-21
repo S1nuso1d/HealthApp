@@ -8,6 +8,8 @@ import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
+import retrofit2.Response
 
 interface ActivityApi {
 
@@ -15,7 +17,10 @@ interface ActivityApi {
     suspend fun getTodayActivity(): ActivityDto?
 
     @GET("activity/history")
-    suspend fun getActivityHistory(): List<ActivityDto>
+    suspend fun getActivityHistory(
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<List<ActivityDto>>
 
     @POST("activity/")
     suspend fun createActivity(

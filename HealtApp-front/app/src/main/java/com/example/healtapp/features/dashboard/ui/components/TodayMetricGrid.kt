@@ -1,24 +1,42 @@
 package com.example.healtapp.features.dashboard.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.data.preferences.GentleMode
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.R
-import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.design.AnimatedProgressBar
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.areaFoodColor
@@ -54,11 +72,7 @@ fun TodayMetricGrid(
         stringResource(R.string.today_sleep_goal, String.format(ru, "%.1f", uiState.sleepTargetHours))
     }
 
-    val waterValue = stringResource(
-        R.string.today_water_value,
-        String.format(ru, "%.1f", uiState.waterMl / 1000f),
-        String.format(ru, "%.1f", uiState.waterTargetMl / 1000f),
-    )
+    val waterValue = "${numbers.format(uiState.waterMl)} мл"
     val waterLeft = (uiState.waterTargetMl - uiState.waterMl).coerceAtLeast(0)
     val waterDetail = if (waterLeft == 0) {
         stringResource(R.string.today_water_done)
@@ -66,29 +80,33 @@ fun TodayMetricGrid(
         stringResource(R.string.today_water_left, waterLeft)
     }
 
-    val stepsValue = stringResource(R.string.today_steps_value, numbers.format(uiState.stepsToday))
-    val stepsDetail = "Цель ${numbers.format(uiState.stepsGoal)} шагов"
+    val stepsValue = pluralStringResource(R.plurals.today_steps_value, uiState.stepsToday, numbers.format(uiState.stepsToday))
+    val stepsDetail = "Цель " + pluralStringResource(R.plurals.today_steps_value, uiState.stepsGoal, numbers.format(uiState.stepsGoal))
 
     val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
     // «Мягкий режим»: без калорий и полосы прогресса — только факт, что день отмечен
     val foodValue = if (gentle) {
         stringResource(if (uiState.caloriesToday > 0) R.string.gentle_food_logged else R.string.gentle_food_none)
     } else {
-        "${numbers.format(uiState.caloriesToday)} / ${numbers.format(uiState.caloriesTarget)} ккал"
+        "${numbers.format(uiState.caloriesToday)} ккал"
     }
     fun grams(value: Float?): String = value?.takeIf { it.isFinite() }?.let { numbers.format(it.roundToInt()) } ?: "—"
-    val foodDetail = if (gentle) "" else "Б: ${grams(uiState.proteinToday)}  Ж: ${grams(uiState.fatToday)}  У: ${grams(uiState.carbsToday)} г"
+    val hasMacros = listOf(uiState.proteinToday, uiState.fatToday, uiState.carbsToday)
+        .any { it != null && it.isFinite() && it > 0f }
+    val foodDetail = if (gentle || !hasMacros) "" else {
+        "Б:${grams(uiState.proteinToday)}  Ж:${grams(uiState.fatToday)}  У:${grams(uiState.carbsToday)} г"
+    }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
             TodayMetricTile(
                 label = stringResource(R.string.today_tile_sleep),
                 value = sleepValue,
                 detail = sleepDetail,
                 progress = share(uiState.sleepHours, uiState.sleepTargetHours),
                 accent = areaSleepColor(),
+                icon = Icons.Filled.Bedtime,
                 onClick = onOpenSleep,
-                delayMillis = 0,
                 modifier = Modifier.weight(1f),
             )
             TodayMetricTile(
@@ -97,22 +115,22 @@ fun TodayMetricGrid(
                 detail = waterDetail,
                 progress = share(uiState.waterMl.toFloat(), uiState.waterTargetMl.toFloat()),
                 accent = areaWaterColor(),
+                icon = Icons.Filled.WaterDrop,
                 onClick = onOpenHydration,
                 onAddWater = onAddWater,
                 actionEnabled = !uiState.isQuickWaterSaving,
-                delayMillis = 60,
                 modifier = Modifier.weight(1f),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
             TodayMetricTile(
                 label = stringResource(R.string.today_tile_move),
                 value = stepsValue,
                 detail = stepsDetail,
                 progress = share(uiState.stepsToday.toFloat(), uiState.stepsGoal.toFloat()),
                 accent = areaMoveColor(),
+                icon = Icons.AutoMirrored.Filled.DirectionsWalk,
                 onClick = onOpenActivity,
-                delayMillis = 120,
                 modifier = Modifier.weight(1f),
             )
             TodayMetricTile(
@@ -121,8 +139,8 @@ fun TodayMetricGrid(
                 detail = foodDetail,
                 progress = if (gentle) null else share(uiState.caloriesToday.toFloat(), uiState.caloriesTarget.toFloat()),
                 accent = areaFoodColor(),
+                icon = Icons.Filled.Restaurant,
                 onClick = onOpenNutrition,
-                delayMillis = 180,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -136,48 +154,52 @@ private fun TodayMetricTile(
     detail: String,
     progress: Float?,
     accent: Color,
+    icon: ImageVector,
     onClick: () -> Unit,
-    delayMillis: Int,
     onAddWater: (() -> Unit)? = null,
     actionEnabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(
-        modifier = modifier,
+    Surface(
+        modifier = modifier.fillMaxHeight(),
         onClick = onClick,
-        enterDelayMillis = delayMillis,
+        shape = RoundedCornerShape(Dimens.RadiusL),
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        if (onAddWater != null) {
-            androidx.compose.material3.TextButton(onClick = onAddWater, enabled = actionEnabled) { Text("+250 мл") }
+        Column(Modifier.padding(Dimens.SpaceM), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXs)) {
+            Box(Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouchTarget)) {
+                Surface(
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    shape = RoundedCornerShape(Dimens.RadiusS),
+                    color = accent.copy(alpha = 0.13f),
+                ) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(36.dp).padding(8.dp), tint = accent)
+                }
+                if (onAddWater != null) {
+                    IconButton(onClick = onAddWater, enabled = actionEnabled, modifier = Modifier.align(Alignment.CenterEnd)) {
+                        Icon(Icons.Filled.Add, contentDescription = "Добавить 250 мл воды")
+                    }
+                }
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.weight(1f, fill = true))
+            if (progress != null) {
+                AnimatedProgressBar(
+                    progress = progress,
+                    color = accent,
+                    height = 4.dp,
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f),
+                )
+            } else {
+                Spacer(Modifier.height(4.dp))
+            }
+            Text(
+                text = detail,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                minLines = 2,
+            )
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        if (progress != null) {
-            AnimatedProgressBar(progress = progress, color = accent)
-        } else {
-            // Чтобы плитки в ряду оставались одной высоты, резервируем место под полосу
-            Spacer(modifier = Modifier.height(6.dp))
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            // Пробел вместо пустой строки: сохраняет высоту строки подписи
-            text = detail.ifEmpty { " " },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

@@ -19,12 +19,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.theme.ThemeMode
+import com.example.healtapp.data.preferences.ChartMetric
+import com.example.healtapp.data.preferences.ChartStyle
 import com.example.healtapp.core.ui.theme.chipSelectedColor
 import com.example.healtapp.core.ui.theme.themedCardMint
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileThemeSelector(
+    charts: Map<ChartMetric, ChartStyle>,
+    onChartSelected: (ChartMetric, ChartStyle) -> Unit,
+    whiteBar: Boolean,
+    onBarSelected: (Boolean) -> Unit,
     selected: ThemeMode,
     onSelected: (ThemeMode) -> Unit,
 ) {
@@ -61,6 +67,24 @@ fun ProfileThemeSelector(
                 selected = selected == ThemeMode.SYSTEM,
                 onClick = { onSelected(ThemeMode.SYSTEM) },
             )
+        }
+        Text("Нижняя панель навигации", style = MaterialTheme.typography.titleMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeModeChip("Чёрная", Icons.Filled.DarkMode, !whiteBar) { onBarSelected(false) }
+            ThemeModeChip("Белая", Icons.Filled.LightMode, whiteBar) { onBarSelected(true) }
+        }
+        Text("Графики за неделю", style = MaterialTheme.typography.titleMedium)
+        ChartMetric.entries.forEach { metric ->
+            Text(metric.title, style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ChartStyle.entries.forEach { style ->
+                    FilterChip(
+                        selected = (charts[metric] ?: ChartStyle.BARS) == style,
+                        onClick = { onChartSelected(metric, style) },
+                        label = { Text(style.title) },
+                    )
+                }
+            }
         }
     }
 }

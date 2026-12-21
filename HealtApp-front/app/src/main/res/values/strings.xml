@@ -22,7 +22,12 @@
     <string name="today_water_value">%1$s из %2$s л</string>
     <string name="today_water_left">Ещё %1$d мл</string>
     <string name="today_water_done">Цель выполнена</string>
-    <string name="today_steps_value">%1$s шагов</string>
+    <plurals name="today_steps_value">
+        <item quantity="one">%1$s шаг</item>
+        <item quantity="few">%1$s шага</item>
+        <item quantity="many">%1$s шагов</item>
+        <item quantity="other">%1$s шагов</item>
+    </plurals>
     <string name="today_steps_detail">%1$d мин активности</string>
     <string name="today_kcal_value">%1$s ккал</string>
     <string name="today_food_detail">Кофеин %1$d мг</string>

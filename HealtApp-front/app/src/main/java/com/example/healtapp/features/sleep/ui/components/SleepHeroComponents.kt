@@ -56,6 +56,10 @@ import com.example.healtapp.core.ui.theme.chartBarGuideColor
 import com.example.healtapp.core.ui.theme.chartSweepGradient
 import com.example.healtapp.core.ui.theme.themedCardLavender
 import com.example.healtapp.features.sleep.presentation.DaySleep
+import com.example.healtapp.features.sleep.presentation.SleepRecordUi
+import com.example.healtapp.core.ui.components.WeeklyChart
+import com.example.healtapp.core.ui.components.WeeklyPoint
+import com.example.healtapp.data.preferences.ChartMetric
 import com.example.healtapp.features.sleep.presentation.SleepHelper
 import kotlin.math.roundToInt
 
@@ -157,138 +161,21 @@ fun WeeklySleepBarChart(
     days: List<DaySleep>,
     goalHours: Float,
     modifier: Modifier = Modifier,
+    records: List<SleepRecordUi> = emptyList(),
 ) {
-    if (days.isEmpty()) return
-    var selectedIndex by remember(days) {
-        mutableIntStateOf(days.indexOfLast { it.hours > 0 }.coerceAtLeast(0))
-    }
-    val selected = days.getOrNull(selectedIndex)
-    val maxHours = (days.maxOf { it.hours }.coerceAtLeast(goalHours)).coerceAtLeast(0.5f)
-    val goalLineColor = chartBarGuideColor()
-    val todayBarGradient = cardHeaderGradient(themedCardLavender(), 1f)
-    val defaultBarGradient = chartBarFillGradientSoft(themedCardLavender())
-
-    AppCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Динамика за неделю",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = selected?.let {
-                    "${it.label}: ${SleepHelper.formatHours(it.hours)} ч" +
-                        if (it.hours <= 0f) " — нет записи" else ""
-                } ?: "Нажмите столбик, чтобы увидеть день",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val valueSlotHeight = 18.dp
-            val barAreaHeight = 120.dp
-            val labelSlotHeight = 32.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(valueSlotHeight + barAreaHeight + labelSlotHeight),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(valueSlotHeight),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    days.forEach { day ->
-                        val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                        Text(
-                            text = if (day.hours > 0f) SleepHelper.formatHours(day.hours) else "",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isToday) {
-                                contentPrimaryColor()
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(barAreaHeight),
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val goalY = size.height * (1f - goalHours / maxHours).coerceIn(0f, 1f)
-                        drawLine(
-                            color = goalLineColor,
-                            start = Offset(0f, goalY),
-                            end = Offset(size.width, goalY),
-                            strokeWidth = 2.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        days.forEachIndexed { index, day ->
-                            val barFraction = if (day.hours > 0f) day.hours / maxHours else 0f
-                            val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                            val selectedBar = index == selectedIndex
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxSize()
-                                    .clickable { selectedIndex = index },
-                                contentAlignment = Alignment.BottomCenter,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 3.dp)
-                                        .fillMaxWidth(if (selectedBar) 0.8f else 0.65f)
-                                .height((barAreaHeight * barFraction.coerceIn(0f, 1f)).coerceAtLeast(if (barFraction > 0f) 4.dp else 0.dp))
-                                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                                        .background(
-                                            Brush.verticalGradient(
-                                                if (isToday || selectedBar) todayBarGradient else defaultBarGradient,
-                                            ),
-                                        ),
-                                )
-                            }
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(labelSlotHeight),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    days.forEach { day ->
-                        val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                        Text(
-                            text = day.label,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                            color = if (isToday) {
-                                contentPrimaryColor()
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
+    val points = days.takeLast(7).map { day ->
+        val hours = day.hours.takeIf { it > 0 }
+        val detail = if (hours == null) "Нет записи" else buildString {
+            append(SleepHelper.formatHours(hours)).append(" ч")
+            if (goalHours > 0f) append(" · ${(hours / goalHours * 100).toInt()}% цели")
+            records.filter { SleepHelper.wakeDateKey(it.sleepEndIso) == day.dateKey }.forEach {
+                append("\n${it.startTime} – ${it.endTime}")
+                if (it.hasQuality) append(" · Качество ${it.qualityScore}/100")
             }
         }
+        WeeklyPoint(day.dateKey, hours, hours?.let(SleepHelper::formatHours) ?: "—", detail)
     }
+    WeeklyChart(ChartMetric.SLEEP, points, goalHours, modifier) { "${SleepHelper.formatHours(it)} ч" }
 }
 
 @Composable

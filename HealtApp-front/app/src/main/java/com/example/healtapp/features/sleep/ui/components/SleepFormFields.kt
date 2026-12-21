@@ -7,7 +7,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.toArgb
+import com.example.healtapp.core.ui.theme.areaSleepColor
+import com.example.healtapp.features.sleep.presentation.parseSleepTime
+import com.example.healtapp.features.sleep.presentation.sleepInterval
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -15,11 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
@@ -64,6 +70,7 @@ fun SleepFormFields(
         label = "Дата засыпания",
     )
     SleepTimeDial(
+        enabled = !isSaving,
         sleepStart = sleepStart,
         sleepEnd = sleepEnd,
         onSleepStartChange = onSleepStartChange,
@@ -74,12 +81,14 @@ fun SleepFormFields(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AppTextField(
+            enabled = !isSaving,
             value = sleepStart,
             onValueChange = onSleepStartChange,
             label = "Засыпание",
             modifier = Modifier.weight(1f),
         )
         AppTextField(
+            enabled = !isSaving,
             value = sleepEnd,
             onValueChange = onSleepEndChange,
             label = "Пробуждение",
@@ -117,94 +126,112 @@ fun SleepFormFields(
         onValueChange = onNoteChange,
         label = "Заметка (необязательно)",
     )
+    val issue = sleepInputIssue(sleepDate, sleepStart, sleepEnd, quality)
+    if (issue != null) Text(issue, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     AppButton(
         text = if (isSaving) "Сохранение…" else "Сохранить ночь",
         onClick = onSaveClick,
-        enabled = !isSaving,
+        enabled = !isSaving && issue == null,
     )
 }
 
 private val sleepTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
+internal fun sleepInputIssue(day: String, start: String, end: String, quality: String): String? = when {
+    parseSleepTime(start) == null || parseSleepTime(end) == null -> "Введите время в формате ЧЧ:ММ"
+    start.trim() == end.trim() -> "Время засыпания и пробуждения должно отличаться"
+    sleepInterval(day, start, end) == null -> "Проверьте дату. Пробуждение не может быть в будущем"
+    quality.isNotBlank() && (quality.toIntOrNull() ?: -1) !in 0..100 -> "Укажите качество от 0 до 100"
+    else -> null
+}
+
 @Composable
-private fun SleepTimeDial(
+internal fun SleepTimeDial(
     sleepStart: String,
     sleepEnd: String,
     onSleepStartChange: (String) -> Unit,
     onSleepEndChange: (String) -> Unit,
+    enabled: Boolean,
 ) {
     val haptic = LocalHapticFeedback.current
-    var activeHandle by remember { mutableStateOf<SleepHandle?>(null) }
-    val startMinutes = sleepStart.toMinutes()
-    val endMinutes = sleepEnd.toMinutes()
-    val durationMinutes = ((endMinutes - startMinutes + 1440) % 1440).let { if (it == 0) 1440 else it }
-
-    Canvas(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(220.dp)
-            .pointerInput(sleepStart, sleepEnd) {
-                detectDragGestures(
-                    onDragStart = { position ->
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val startPoint = pointForMinutes(center, startMinutes, 82f)
-                        val endPoint = pointForMinutes(center, endMinutes, 82f)
-                        activeHandle = if (position.distanceTo(startPoint) <= position.distanceTo(endPoint)) SleepHandle.Start else SleepHandle.End
-                    },
-                    onDrag = { change, _ ->
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        val minutes = minutesForPoint(center, change.position)
-                        when (activeHandle) {
-                            SleepHandle.Start -> onSleepStartChange(minutes.toClock())
-                            SleepHandle.End -> onSleepEndChange(minutes.toClock())
-                            null -> Unit
-                        }
-                    },
-                    onDragEnd = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        activeHandle = null
-                    },
-                    onDragCancel = { activeHandle = null },
-                )
-            },
-    ) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val radius = size.minDimension * 0.37f
-        val stroke = Stroke(width = 14.dp.toPx(), cap = StrokeCap.Round)
-        drawCircle(color = Color(0xFFE7EAF2), radius = radius, center = center, style = stroke)
-        drawArc(
-            color = Color(0xFF8A96E8),
-            startAngle = startMinutes.toDialAngle(),
-            sweepAngle = durationMinutes / 1440f * 360f,
-            useCenter = false,
-            topLeft = Offset(center.x - radius, center.y - radius),
-            size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
-            style = stroke,
-        )
-        listOf(startMinutes to Color(0xFF5C6BC0), endMinutes to Color(0xFF26A69A)).forEach { (minutes, color) ->
-            val point = pointForMinutes(center, minutes, radius)
-            drawCircle(color = color, radius = 11.dp.toPx(), center = point)
-            drawCircle(color = Color.White, radius = 4.dp.toPx(), center = point)
-        }
-        drawIntoCanvas { canvas ->
-            canvas.nativeCanvas.apply {
+    val start by rememberUpdatedState(parseSleepTime(sleepStart)?.toSecondOfDay()?.div(60))
+    val end by rememberUpdatedState(parseSleepTime(sleepEnd)?.toSecondOfDay()?.div(60))
+    val changeStart by rememberUpdatedState(onSleepStartChange)
+    val changeEnd by rememberUpdatedState(onSleepEndChange)
+    val from = start
+    val until = end
+    val duration = if (from != null && until != null) (until - from + 1440) % 1440 else 0
+    val sleep = areaSleepColor()
+    val wake = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+    val label = MaterialTheme.colorScheme.onSurfaceVariant
+    val surface = MaterialTheme.colorScheme.surface
+    Box(Modifier.fillMaxWidth().height(246.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().pointerInput(enabled) {
+            if (!enabled) return@pointerInput
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val radius = minOf(size.width, size.height) * 0.37f
+                val bed = start ?: return@awaitEachGesture
+                val rise = end ?: return@awaitEachGesture
+                val d1 = down.position.distanceTo(pointForMinutes(center, bed, radius))
+                val d2 = down.position.distanceTo(pointForMinutes(center, rise, radius))
+                if (minOf(d1, d2) > 24.dp.toPx()) return@awaitEachGesture
+                val movingStart = d1 < d2
+                var last = if (movingStart) bed else rise
+                down.consume()
+                while (true) {
+                    val move = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                    if (!move.pressed || move.isConsumed) break
+                    move.consume()
+                    if (move.position.distanceTo(center) < radius / 2) continue
+                    val next = minutesForPoint(center, move.position)
+                    if (next != last) {
+                        if (movingStart) changeStart(next.toClock()) else changeEnd(next.toClock())
+                        if (next / 60 != last / 60) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        last = next
+                    }
+                }
+            }
+        }) {
+            val radius = size.minDimension * 0.37f
+            val stroke = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
+            drawCircle(track, radius, center, style = stroke)
             val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.DKGRAY
+                color = label.toArgb()
                 textAlign = android.graphics.Paint.Align.CENTER
-                textSize = 17.dp.toPx()
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textSize = 12.dp.toPx()
             }
-            drawText("${durationMinutes / 60} ч ${durationMinutes % 60} мин", center.x, center.y + 6.dp.toPx(), paint)
+            for (hour in 0 until 24) {
+                val tick = pointForMinutes(center, hour * 60, radius - 14.dp.toPx())
+                drawCircle(label, if (hour % 6 == 0) 2.dp.toPx() else 1.dp.toPx(), tick)
+                if (hour % 6 == 0) {
+                    val pos = pointForMinutes(center, hour * 60, radius + 22.dp.toPx())
+                    drawIntoCanvas { it.nativeCanvas.drawText(hour.toString(), pos.x, pos.y + 4.dp.toPx(), paint) }
+                }
+            }
+            if (from != null && until != null) {
+                if (duration > 0) drawArc(
+                    sleep, from.toDialAngle(), duration / 4f, false,
+                    Offset(center.x - radius, center.y - radius),
+                    androidx.compose.ui.geometry.Size(radius * 2, radius * 2), style = stroke,
+                )
+                listOf(from to sleep, until to wake).forEach { (minute, color) ->
+                    val pos = pointForMinutes(center, minute, radius)
+                    drawCircle(surface, 14.dp.toPx(), pos)
+                    drawCircle(color, 11.dp.toPx(), pos)
+                    drawCircle(surface, 4.dp.toPx(), pos)
+                }
             }
         }
+        Text(
+            text = if (duration == 0) "—" else "${duration / 60} ч\n${duration % 60} мин",
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium,
+        )
     }
 }
-
-private enum class SleepHandle { Start, End }
-
-private fun String.toMinutes(): Int = runCatching {
-    LocalTime.parse(this, sleepTimeFormatter).let { it.hour * 60 + it.minute }
-}.getOrDefault(0)
 
 private fun Int.toClock(): String = LocalTime.of((this / 60) % 24, this % 60).format(sleepTimeFormatter)
 
@@ -218,7 +245,7 @@ private fun pointForMinutes(center: Offset, minutes: Int, radius: Float): Offset
 private fun minutesForPoint(center: Offset, point: Offset): Int {
     val degrees = Math.toDegrees(atan2((point.y - center.y).toDouble(), (point.x - center.x).toDouble())) + 90.0
     val normalized = (degrees + 360.0) % 360.0
-    return ((normalized / 360.0 * 1440.0).roundToInt() / 15 * 15) % 1440
+    return ((normalized / 360.0 * 96).roundToInt() * 15) % 1440
 }
 
 private fun Offset.distanceTo(other: Offset): Float = (this - other).getDistance()

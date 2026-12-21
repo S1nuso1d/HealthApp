@@ -66,6 +66,9 @@ import com.example.healtapp.core.ui.theme.chartBarGuideColor
 import com.example.healtapp.core.ui.theme.chartSweepGradientWithSurface
 import com.example.healtapp.core.ui.theme.themedCardBlue
 import com.example.healtapp.features.activity.presentation.DaySteps
+import com.example.healtapp.core.ui.components.WeeklyChart
+import com.example.healtapp.core.ui.components.WeeklyPoint
+import com.example.healtapp.data.preferences.ChartMetric
 import kotlin.math.min
 
 fun formatStepsCount(steps: Int): String =
@@ -219,139 +222,14 @@ fun WeeklyStepsBarChart(
     goal: Int,
     modifier: Modifier = Modifier,
 ) {
-    if (days.isEmpty()) return
-    var selectedIndex by remember(days) {
-        mutableIntStateOf(days.indexOfLast { it.steps > 0 }.coerceAtLeast(0))
+    val points = days.takeLast(7).map { day ->
+        val count = day.steps.takeIf { it > 0 || day.recorded }
+        WeeklyPoint(
+            day.dateKey, count?.toFloat(), count?.let(::formatShortSteps) ?: "—",
+            count?.let { "Шаги · ${formatStepsCount(it)}" } ?: "Нет записи",
+        )
     }
-    val selected = days.getOrNull(selectedIndex)
-    val maxSteps = (days.maxOf { it.steps }.coerceAtLeast(goal)).coerceAtLeast(100)
-    val goalLineColor = chartBarGuideColor()
-    val todayBarGradient = cardHeaderGradient(themedCardBlue(), 1f)
-    val defaultBarGradient = chartBarFillGradientSoft(themedCardBlue())
-
-    AppCard(modifier = modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Динамика за неделю",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = selected?.let {
-                    "${it.label}: ${formatStepsCount(it.steps)} шагов"
-                } ?: "Нажмите столбик, чтобы увидеть день",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val valueSlotHeight = 18.dp
-            val barAreaHeight = 120.dp
-            val labelSlotHeight = 32.dp
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(valueSlotHeight + barAreaHeight + labelSlotHeight),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(valueSlotHeight),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    days.forEach { day ->
-                        val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                        Text(
-                            text = if (day.steps > 0) formatShortSteps(day.steps) else "",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isToday) {
-                                contentPrimaryColor()
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(barAreaHeight),
-                ) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val goalY = size.height * (1f - goal.toFloat() / maxSteps).coerceIn(0f, 1f)
-                        drawLine(
-                            color = goalLineColor,
-                            start = Offset(0f, goalY),
-                            end = Offset(size.width, goalY),
-                            strokeWidth = 2.dp.toPx(),
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)),
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.Bottom,
-                    ) {
-                        days.forEachIndexed { index, day ->
-                            val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                            val fraction = if (day.steps > 0) {
-                                (day.steps.toFloat() / maxSteps).coerceIn(0f, 1f)
-                            } else {
-                                0f
-                            }
-                            val selectedBar = index == selectedIndex
-                            val gradient = if (isToday || selectedBar) todayBarGradient else defaultBarGradient
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable { selectedIndex = index },
-                                contentAlignment = Alignment.BottomCenter,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(if (selectedBar) 0.75f else 0.6f)
-                                        .fillMaxHeight(fraction)
-                                        .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                        .background(Brush.verticalGradient(gradient)),
-                                )
-                            }
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(labelSlotHeight)
-                        .padding(top = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    days.forEach { day ->
-                        val isToday = day.dateKey == java.time.LocalDate.now().toString()
-                        Text(
-                            text = day.label,
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = MaterialTheme.typography.labelSmall.fontSize * 0.88f,
-                            ),
-                            color = if (isToday) {
-                                contentPrimaryColor()
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            fontWeight = if (isToday) FontWeight.Bold else FontWeight.Medium,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    WeeklyChart(ChartMetric.STEPS, points, goal.toFloat(), modifier) { formatStepsCount(it.toInt()) }
 }
 
 private fun formatShortSteps(steps: Int): String = when {

@@ -22,9 +22,7 @@ class ActivityRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getActivityHistory(): Result<List<ActivityDto>> {
-        return runCatching {
-            api.getActivityHistory()
-        }
+        return historyPages(ActivityDto::id, ActivityDto::user_id, api::getActivityHistory)
     }
 
     override suspend fun createActivity(

@@ -7,6 +7,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -24,12 +27,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextAlign
 
 /**
  * Главное кольцо дня: одна крупная цифра вместо россыпи показателей.
@@ -44,7 +45,6 @@ fun BalanceRing(
     modifier: Modifier = Modifier,
     diameter: Dp = 190.dp,
     strokeWidth: Dp = 16.dp,
-    labelAlpha: Float = 1f,
 ) {
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { started = true }
@@ -61,13 +61,12 @@ fun BalanceRing(
         label = "balance_number",
     )
 
-    val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val arcColor = MaterialTheme.colorScheme.primary
 
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(
-        modifier = modifier
-            .size(diameter)
-            .semantics(mergeDescendants = true) { contentDescription = description },
+        modifier = modifier.size(diameter).clearAndSetSemantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -98,14 +97,20 @@ fun BalanceRing(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = if (score == null) "—" else shown.toString(),
-                fontSize = if (diameter < 100.dp) 18.sp else 46.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.displayLarge.copy(
+                    fontSize = (56 / scale).sp,
+                    lineHeight = (60 / scale).sp,
+                    fontWeight = FontWeight.Bold,
+                ),
+                color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = label,
-                modifier = Modifier.alpha(labelAlpha),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = (14 / scale.coerceAtLeast(1.3f) * 1.3f).sp,
+                    lineHeight = (20 / scale).sp,
+                ),
+                textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

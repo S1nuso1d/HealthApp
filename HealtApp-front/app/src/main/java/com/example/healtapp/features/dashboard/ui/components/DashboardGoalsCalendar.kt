@@ -9,7 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.example.healtapp.features.dashboard.presentation.CalendarRecord
+import com.example.healtapp.features.dashboard.presentation.CalendarRecords
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -32,11 +36,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.example.healtapp.core.common.LocaleRu
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.data.network.dto.dashboard.GoalsCalendarDayDto
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -66,7 +73,11 @@ private val dayDetailTitleFormatter = DateTimeFormatter.ofPattern("d MMMM yyyy",
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DashboardGoalsCalendarBlock(
+internal fun DashboardGoalsCalendarBlock(
+    calorieTarget: Int,
+    records: CalendarRecords,
+    onSave: (CalendarRecord, List<String>) -> Unit,
+    onShowWeek: (YearMonth) -> Unit,
     yearMonth: YearMonth,
     days: List<GoalsCalendarDayDto>,
     isLoading: Boolean,
@@ -83,16 +94,54 @@ fun DashboardGoalsCalendarBlock(
     val canGoNextMonth = yearMonth.isBefore(currentMonth)
     val monthTitle = yearMonth.month.getDisplayName(TextStyle.FULL_STANDALONE, LocaleRu)
         .replaceFirstChar { it.uppercase() }
-    val byDate = days.associateBy { it.date }
+    val byDate = remember(days) { days.associateBy { it.date } }
+    // The server's nutrition_progress is energy burned, not food intake.
+    fun intake(day: GoalsCalendarDayDto?): Float? {
+        val kcal = day?.let { it.calories_consumed.takeIf { value -> value > 0 } ?: it.calories }
+        return if (kcal != null && kcal > 0 && calorieTarget > 0) kcal / calorieTarget else null
+    }
     val dayNumberColor = MaterialTheme.colorScheme.onSurface
     val mutedText = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.92f)
-    var showMonth by remember { mutableStateOf(false) }
+    var showMonth by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
-    val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    val thisMonday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    var monday by rememberSaveable { mutableStateOf(thisMonday.toEpochDay()) }
+    val weekStart = LocalDate.ofEpochDay(monday)
+    fun showWeek(start: LocalDate) {
+        monday = start.toEpochDay()
+        onShowWeek(YearMonth.from(minOf(today, start.plusDays(6))))
+    }
     val weekDates = (0L..6L).map { weekStart.plusDays(it) }
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeader(title = "Эта неделя")
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                when {
+                    showMonth -> "Календарь"
+                    weekStart == thisMonday -> "Эта неделя"
+                    else -> weekStart.format(DateTimeFormatter.ofPattern("d MMM yyyy", LocaleRu))
+                },
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.weight(1f),
+            )
+            if (!showMonth) {
+                IconButton(enabled = weekStart > LocalDate.of(2020, 1, 1), onClick = { showWeek(weekStart.minusWeeks(1)) }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Предыдущая неделя")
+                }
+                IconButton(enabled = weekStart < thisMonday, onClick = { showWeek(weekStart.plusWeeks(1)) }) {
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Следующая неделя")
+                }
+            }
+            TextButton(onClick = {
+                if (showMonth) {
+                    val anchor = selectedDate ?: minOf(yearMonth.atEndOfMonth(), today)
+                    showWeek(anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+                }
+                showMonth = !showMonth
+            }) {
+                Text(if (showMonth) "Неделя" else "Месяц")
+            }
+        }
         if (!cyclePhaseTitle.isNullOrBlank()) {
             Text(
                 text = cyclePhaseTitle,
@@ -101,41 +150,19 @@ fun DashboardGoalsCalendarBlock(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        AppCard {
+        AppCard(quiet = true) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = if (showMonth) "$monthTitle ${yearMonth.year}" else "Пн–вс",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = dayNumberColor,
-                    )
-                    Text(
-                        text = if (showMonth) "Неделя" else "Месяц",
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showMonth = !showMonth }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
                 if (!showMonth) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
                     ) {
                         weekDates.forEach { date ->
                             val dto = byDate[date.toString()]
                             WeekDayDot(
                                 date = date,
                                 dto = dto,
+                                foodProgress = intake(dto),
                                 selected = selectedDate == date,
                                 isToday = date == today,
                                 cycleMark = date == today && !cyclePhaseTitle.isNullOrBlank(),
@@ -153,7 +180,7 @@ fun DashboardGoalsCalendarBlock(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        IconButton(onClick = onPrevMonth) {
+                        IconButton(onClick = onPrevMonth, enabled = yearMonth > YearMonth.of(2020, 1)) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Предыдущий месяц")
                         }
                         Text(
@@ -200,10 +227,11 @@ fun DashboardGoalsCalendarBlock(
                                     GoalDayCell(
                                         day = dayNum,
                                         dto = dto,
+                                        foodProgress = intake(dto),
                                         selected = selectedDate == date,
-                                        dayNumberColor = dayNumberColor,
+                                        dayNumberColor = if (date > today) mutedText.copy(alpha = 0.45f) else dayNumberColor,
                                         onClick = { onDayClick(date) },
-                                        onDoubleClick = { onDayClick(date) },
+                                        enabled = date <= today,
                                         modifier = Modifier.weight(1f),
                                     )
                                 } else {
@@ -225,8 +253,10 @@ fun DashboardGoalsCalendarBlock(
             onDismissRequest = onDismissDetail,
             sheetState = sheetState,
         ) {
-            if (dto != null) {
-                GoalsDayDetailContent(date = date, dto = dto, onClose = onDismissDetail)
+            if (isLoading && dto == null && records.rows.isEmpty()) {
+                Text("Загружаем данные…", Modifier.padding(Dimens.SpaceL))
+            } else if (dto != null || records.rows.isNotEmpty()) {
+                GoalsDayDetailContent(date, dto ?: GoalsCalendarDayDto(date.toString()), records, onSave, onDismissDetail, intake(dto))
             } else {
                 GoalsDayDetailEmpty(date = date, onClose = onDismissDetail)
             }
@@ -238,6 +268,7 @@ fun DashboardGoalsCalendarBlock(
 private fun WeekDayDot(
     date: LocalDate,
     dto: GoalsCalendarDayDto?,
+    foodProgress: Float?,
     selected: Boolean,
     isToday: Boolean,
     cycleMark: Boolean,
@@ -248,10 +279,9 @@ private fun WeekDayDot(
     val hasData = dto?.has_any_data == true
     val label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, LocaleRu).take(2).replaceFirstChar { it.uppercase() }
     val fill = when {
-        allMet -> MaterialTheme.colorScheme.primary
-        selected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-        hasData -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+        selected || allMet -> MaterialTheme.colorScheme.primaryContainer
+        isToday -> MaterialTheme.colorScheme.surfaceVariant
+        else -> Color.Transparent
     }
     val ring = when {
         isToday -> MaterialTheme.colorScheme.primary
@@ -259,7 +289,7 @@ private fun WeekDayDot(
         else -> Color.Transparent
     }
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.heightIn(min = Dimens.MinTouchTarget).clickable(enabled = date <= LocalDate.now(), onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -270,17 +300,32 @@ private fun WeekDayDot(
         )
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(36.dp)
                 .clip(CircleShape)
                 .background(fill)
                 .border(1.dp, ring, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
+            if (hasData) {
+                GoalProgressRings(
+                    sleep = dto?.sleep_progress,
+                    water = dto?.hydration_progress,
+                    steps = dto?.activity_progress,
+                    nutrition = foodProgress,
+                    hasData = true,
+                    compact = true,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
             Text(
                 text = date.dayOfMonth.toString(),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
-                color = if (allMet) Color.White else MaterialTheme.colorScheme.onSurface,
+                color = when {
+                    date > LocalDate.now() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                    selected || allMet -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
             )
         }
         if (cycleMark) {
@@ -299,10 +344,11 @@ private fun WeekDayDot(
 private fun GoalDayCell(
     day: Int,
     dto: GoalsCalendarDayDto?,
+    foodProgress: Float?,
     selected: Boolean,
     dayNumberColor: Color,
     onClick: () -> Unit,
-    onDoubleClick: () -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val hasData = dto?.has_any_data == true
@@ -330,45 +376,19 @@ private fun GoalDayCell(
                 color = borderColor,
                 shape = RoundedCornerShape(10.dp),
             )
-            .combinedClickable(
-                onClick = onClick,
-                onDoubleClick = onDoubleClick,
-            )
-            .padding(horizontal = 2.dp, vertical = 4.dp),
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        GoalProgressRings(
-            sleep = dto?.sleep_progress,
-            water = dto?.hydration_progress,
-            steps = dto?.activity_progress,
-            nutrition = dto?.nutrition_progress,
-            hasData = hasData,
-            modifier = Modifier.matchParentSize(),
+        if (hasData) GoalProgressRings(
+            dto?.sleep_progress, dto?.hydration_progress, dto?.activity_progress, foodProgress,
+            hasData = true, compact = true, modifier = Modifier.matchParentSize(),
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .matchParentSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = day.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
-                color = dayNumberColor,
-            )
-            GoalMetricsStrip(
-                sleep = dto?.sleep_progress ?: 0f,
-                water = dto?.hydration_progress ?: 0f,
-                steps = dto?.activity_progress ?: 0f,
-                burned = dto?.nutrition_progress ?: 0f,
-                hasSleep = (dto?.sleep_hours ?: 0f) > 0f,
-                hasWater = (dto?.water_ml ?: 0) > 0,
-                hasSteps = (dto?.steps ?: 0) > 0,
-                hasBurned = (dto?.calories_burned ?: 0f) > 0f,
-            )
-        }
+        Text(
+            text = day.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = dayNumberColor,
+        )
         if (allMet) {
             Box(
                 modifier = Modifier
@@ -390,6 +410,7 @@ private fun GoalProgressRings(
     nutrition: Float?,
     hasData: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     val tracks = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (hasData) 0.32f else 0.18f)
     val metrics = listOf(
@@ -398,11 +419,12 @@ private fun GoalProgressRings(
         steps to areaMoveColor(),
         nutrition to areaFoodColor(),
     )
-    Canvas(modifier = modifier.padding(3.dp)) {
+    Canvas(modifier = modifier.padding(1.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val strokeWidth = 2.2.dp.toPx()
+        val strokeWidth = if (compact) size.minDimension * 0.033f else 2.2.dp.toPx()
+        val ringGap = if (compact) size.minDimension * 0.048f else 3.2.dp.toPx()
         metrics.forEachIndexed { index, (rawProgress, color) ->
-            val radius = size.minDimension / 2f - (index * 3.2.dp.toPx()) - strokeWidth
+            val radius = size.minDimension / 2f - index * ringGap - strokeWidth
             if (radius <= 0f) return@forEachIndexed
             drawCircle(color = tracks, radius = radius, center = center, style = Stroke(strokeWidth, cap = StrokeCap.Round))
             rawProgress?.takeIf { it > 0f }?.let { progress ->
@@ -415,60 +437,6 @@ private fun GoalProgressRings(
                     size = androidx.compose.ui.geometry.Size(radius * 2, radius * 2),
                     style = Stroke(strokeWidth, cap = StrokeCap.Round),
                 )
-            }
-        }
-    }
-}
-
-private data class GoalMetricSegment(
-    val progress: Float,
-    val color: Color,
-    val hasData: Boolean,
-)
-
-/** Четыре отдельные полоски под числом — не сливаются, как на дашборде. */
-@Composable
-private fun GoalMetricsStrip(
-    sleep: Float,
-    water: Float,
-    steps: Float,
-    burned: Float,
-    hasSleep: Boolean,
-    hasWater: Boolean,
-    hasSteps: Boolean,
-    hasBurned: Boolean,
-) {
-    val trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)
-    val segments = listOf(
-        GoalMetricSegment(sleep, areaSleepColor(), hasSleep),
-        GoalMetricSegment(water, areaWaterColor(), hasWater),
-        GoalMetricSegment(steps, areaMoveColor(), hasSteps),
-        GoalMetricSegment(burned, areaFoodColor(), hasBurned),
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 1.dp)
-            .height(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        segments.forEach { segment ->
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(trackColor),
-            ) {
-                if (segment.hasData) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(segment.progress.coerceIn(0.08f, 1f))
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(segment.color),
-                    )
-                }
             }
         }
     }
@@ -516,7 +484,10 @@ private fun GoalsDayDetailEmpty(
 private fun GoalsDayDetailContent(
     date: LocalDate,
     dto: GoalsCalendarDayDto,
+    records: CalendarRecords,
+    onSave: (CalendarRecord, List<String>) -> Unit,
     onClose: () -> Unit,
+    foodProgress: Float?,
 ) {
     val title = date.format(dayDetailTitleFormatter)
     val valueColor = MaterialTheme.colorScheme.onSurface
@@ -529,6 +500,7 @@ private fun GoalsDayDetailContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -540,14 +512,15 @@ private fun GoalsDayDetailContent(
             color = valueColor,
         )
 
-        if (!dto.has_any_data) {
+        if (records.date == date) CalendarRecordEditor(records, onSave)
+        if (!dto.has_any_data && records.rows.isEmpty()) {
             Text(
                 text = "За этот день нет записей в сводке.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
             )
         } else {
-            DetailMetricRow(
+            if (dto.sleep_hours > 0f) DetailMetricRow(
                 label = "Сон",
                 value = "${"%.1f".format(dto.sleep_hours)} ч",
                 progress = dto.sleep_progress,
@@ -555,7 +528,7 @@ private fun GoalsDayDetailContent(
                 valueColor = valueColor,
                 mutedColor = muted,
             )
-            DetailMetricRow(
+            if (dto.water_ml > 0) DetailMetricRow(
                 label = "Вода",
                 value = "${dto.water_ml} мл",
                 progress = dto.hydration_progress,
@@ -563,7 +536,7 @@ private fun GoalsDayDetailContent(
                 valueColor = valueColor,
                 mutedColor = muted,
             )
-            DetailMetricRow(
+            if (dto.steps > 0) DetailMetricRow(
                 label = "Шаги",
                 value = "%,d".format(dto.steps).replace(',', ' '),
                 progress = dto.activity_progress,
@@ -571,21 +544,22 @@ private fun GoalsDayDetailContent(
                 valueColor = valueColor,
                 mutedColor = muted,
             )
-            DetailMetricRow(
+            if (burned > 0f) DetailMetricRow(
                 label = "Сожжено",
                 value = "${burned.toInt()} ккал",
                 progress = dto.nutrition_progress,
+                color = areaMoveColor(),
+                valueColor = valueColor,
+                mutedColor = muted,
+            )
+            if (consumed > 0f) DetailMetricRow(
+                label = "Съедено",
+                value = "${consumed.toInt()} ккал",
+                progress = foodProgress ?: 0f,
                 color = areaFoodColor(),
                 valueColor = valueColor,
                 mutedColor = muted,
             )
-            if (consumed > 0f) {
-                Text(
-                    text = "Съедено: ${consumed.toInt()} ккал",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = muted,
-                )
-            }
             if (dto.protein_g > 0f || dto.fat_g > 0f || dto.carbs_g > 0f) {
                 Text(
                     text = "БЖУ: ${dto.protein_g.toInt()} / ${dto.fat_g.toInt()} / ${dto.carbs_g.toInt()} г",
@@ -661,6 +635,7 @@ private fun DetailMetricRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {

@@ -40,12 +40,6 @@ class HealthVitalsViewModel @Inject constructor(
         refresh()
     }
 
-    fun setChartPeriod(days: Int) {
-        val d = if (days >= 30) 30 else 7
-        _uiState.update { if (it.chartDays == d) it else it.copy(chartDays = d) }
-        refresh()
-    }
-
     fun refresh() {
         viewModelScope.launch {
             val days = _uiState.value.chartDays

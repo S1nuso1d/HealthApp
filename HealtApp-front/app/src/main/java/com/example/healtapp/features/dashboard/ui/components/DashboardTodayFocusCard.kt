@@ -1,5 +1,11 @@
 package com.example.healtapp.features.dashboard.ui.components
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.ui.semantics.Role
+import com.example.healtapp.features.dashboard.presentation.ActionPlanItemUi
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +51,7 @@ import com.example.healtapp.features.dashboard.presentation.TodayFocusItemUi
 fun DashboardTodayFocusCard(
     uiState: DashboardUiState,
     isEvening: Boolean,
+    onToggleAction: (ActionPlanItemUi) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val items = remember(
@@ -61,10 +68,27 @@ fun DashboardTodayFocusCard(
     ) { TodayFocusBuilder.build(uiState, isEvening, uiState.recoveryMode) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
-        SectionHeader(title = if (isEvening) "Вечерний план" else "Фокус утра")
-        if (items.isEmpty()) {
+        Text("Ваш план действий", style = MaterialTheme.typography.titleLarge)
+        if (uiState.actionPlanItems.isNotEmpty()) {
+            AppCard(quiet = true) {
+                uiState.actionPlanItems.forEach { action ->
+                    val done = action.status == "done"
+                    Row(
+                        modifier = Modifier.fillMaxWidth()
+                            .heightIn(min = Dimens.MinTouchTarget)
+                            .toggleable(value = done, role = Role.Checkbox, onValueChange = { onToggleAction(action) }),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
+                    ) {
+                        Checkbox(checked = done, onCheckedChange = null)
+                        Text(action.title, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        if (items.isEmpty() && uiState.actionPlanItems.isEmpty()) {
             Text(
-                "Вода, шаги, сон и самочувствие в пределах целей.",
+                "Пока нет действий на сегодня.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -83,7 +107,7 @@ private fun FocusInfoCard(item: TodayFocusItemUi) {
         animationSpec = AppMotion.tweenMedium(),
         label = "focus_progress",
     )
-    AppCard(highlight = item.primary) {
+    AppCard(quiet = true) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -92,16 +116,16 @@ private fun FocusInfoCard(item: TodayFocusItemUi) {
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (item.primary) 52.dp else 44.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Brush.linearGradient(heroBlockGradient())),
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(Dimens.RadiusS))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         focusIcon(item.category),
                         contentDescription = null,
-                        tint = heroContentColor(),
-                        modifier = Modifier.size(if (item.primary) 26.dp else 22.dp),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
                 Column(

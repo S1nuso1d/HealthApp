@@ -35,6 +35,7 @@ fun DashboardRecommendationCard(
     item: RecommendationUiItem,
     onClick: (() -> Unit)? = null,
     emphasized: Boolean = false,
+    compact: Boolean = false,
 ) {
     val priorityKind = RecommendationFormatting.priorityKind(item.priority)
     val priorityColor = when (priorityKind) {
@@ -43,14 +44,13 @@ fun DashboardRecommendationCard(
         RecommendationPriorityKind.LOW -> recommendationPriorityColorLow()
     }
 
-    AppCard(onClick = onClick) {
-    // "Главный совет дня" убран
+    AppCard(onClick = onClick, quiet = compact) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Box(
+            if (!compact) Box(
                 modifier = Modifier
                     .width(4.dp)
                     .height(if (emphasized) 100.dp else 88.dp)

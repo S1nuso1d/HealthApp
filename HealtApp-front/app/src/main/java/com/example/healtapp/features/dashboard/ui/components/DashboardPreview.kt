@@ -4,34 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.healtapp.features.dashboard.presentation.DashboardUiState
 
-@Preview(name = "Баланс дня · начало", showBackground = true, widthDp = 393, heightDp = 260)
+@Preview(name = "Баланс дня", showBackground = true, widthDp = 393)
+@Preview(name = "Узкий экран", showBackground = true, widthDp = 320, fontScale = 1.4f)
 @Composable
-private fun DashboardHeaderExpandedPreview() {
-    TodayHeader(
-        greeting = "Доброе утро",
-        score = 78,
-        caption = "Сводка сна, питания, воды и активности",
-    )
-}
-
-@Preview(name = "Баланс дня · середина", showBackground = true, widthDp = 393, heightDp = 180)
-@Composable
-private fun DashboardHeaderMidScrollPreview() {
-    TodayHeader(
-        greeting = "Доброе утро",
-        score = 78,
-        caption = "Сводка сна, питания, воды и активности",
-    )
-}
-
-@Preview(name = "Баланс дня · компактно", showBackground = true, widthDp = 393, heightDp = 100)
-@Composable
-private fun DashboardHeaderCollapsedPreview() {
-    TodayHeader(
-        greeting = "Доброе утро",
-        score = 78,
-        caption = "Сводка сна, питания, воды и активности",
-    )
+private fun DashboardHeaderPreview() {
+    com.example.healtapp.core.ui.theme.HealthAppTheme(darkTheme = false) {
+        TodayHeader(greeting = "Доброе утро", score = 78, isEvening = false)
+    }
 }
 
 @Preview(name = "Карточки здоровья", showBackground = true, widthDp = 393, heightDp = 360)

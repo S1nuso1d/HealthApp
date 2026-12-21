@@ -85,7 +85,7 @@ import com.example.healtapp.core.ui.components.GlobalPendingSyncBanner
 import com.example.healtapp.features.sync.GlobalPendingSyncViewModel
 
 @Composable
-fun AppNavGraph() {
+fun AppNavGraph(whiteBottomBar: Boolean) {
     val navController = rememberNavController()
     val syncViewModel: GlobalPendingSyncViewModel = hiltViewModel()
     val pendingSyncCount by syncViewModel.pendingCount.collectAsStateWithLifecycle()
@@ -141,20 +141,49 @@ fun AppNavGraph() {
 
     Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
+        topBar = {
+            if (
+                (needsTunnel || pendingSyncCount > 0) && currentRoute !in setOf(
+                    NavRoutes.Splash.route,
+                    NavRoutes.Login.route,
+                    NavRoutes.Register.route,
+                    NavRoutes.ForgotPassword.route,
+                    NavRoutes.Onboarding.route,
+                    NavRoutes.RegisterSetup.route,
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .statusBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    GlobalLanTunnelBanner(
+                        visible = needsTunnel,
+                        onTap = { navController.navigate(NavRoutes.ServerConnection.route) { launchSingleTop = true } },
+                    )
+                    GlobalPendingSyncBanner(
+                        count = pendingSyncCount,
+                        isFlushing = isSyncFlushing,
+                        onTap = { syncViewModel.flushNow() },
+                    )
+                }
+            }
+        },
         bottomBar = {
             if (currentRoute in bottomBarRoutes && !hideBottomBar) {
                 AppBottomNavigation(
                     items = AppDestinations.bottomNavItems,
                     currentRoute = currentRoute,
+                    white = whiteBottomBar,
                     onItemClick = { item ->
                         navController.navigateBottomTab(item.route)
                     },
                 )
             }
         },
-        // Инсеты системных панелей раздаёт не Scaffold, а сами экраны (AppScreen), иначе
-        // при edge-to-edge отступ под статус-бар применился бы дважды. От Scaffold нам
-        // нужна только высота нижней навигации.
+        // Экраны получают только оставшиеся после панелей системные отступы.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
         NavHost(
@@ -481,36 +510,6 @@ fun AppNavGraph() {
             }
         }
     }
-
-        if (
-            currentRoute !in setOf(
-                NavRoutes.Splash.route,
-                NavRoutes.Login.route,
-                NavRoutes.Register.route,
-                NavRoutes.ForgotPassword.route,
-                NavRoutes.Onboarding.route,
-                NavRoutes.RegisterSetup.route,
-            )
-        ) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                GlobalLanTunnelBanner(
-                    visible = needsTunnel,
-                    onTap = { navController.navigate(NavRoutes.ServerConnection.route) { launchSingleTop = true } },
-                )
-                GlobalPendingSyncBanner(
-                    count = pendingSyncCount,
-                    isFlushing = isSyncFlushing,
-                    onTap = { syncViewModel.flushNow() },
-                )
-            }
-        }
 
         AchievementUnlockOverlay(currentRoute = currentRoute)
         ClubNotificationOverlay(currentRoute = currentRoute)

@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -21,17 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppAppearOnce
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
-import com.example.healtapp.core.ui.theme.iconBadgeGradient
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.iconTintColor
-import com.example.healtapp.core.ui.theme.isAppDarkTheme
 
 @Composable
 fun ScreenHeader(
@@ -42,91 +39,81 @@ fun ScreenHeader(
     onLeadingClick: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null,
 ) {
-    val shape = RoundedCornerShape(32.dp)
-    val borderColor = MaterialTheme.colorScheme.outline.copy(
-        alpha = if (isAppDarkTheme()) 0.2f else 0.05f,
-    )
+    val shape = MaterialTheme.shapes.large
     AppAppearOnce {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surface)
-                .border(1.dp, borderColor, shape)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .border(Dimens.BorderWidth, MaterialTheme.colorScheme.outline, shape)
+                .padding(horizontal = Dimens.SpaceM, vertical = Dimens.SpaceM),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
         ) {
-        if (onBackClick != null) {
-            IconButton(onClick = onBackClick, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = iconTintColor(),
-                )
-            }
-        }
-        when {
-            leadingContent != null -> {
-                Box(
-                    modifier = Modifier
-                        .then(
-                            if (onLeadingClick != null) {
-                                Modifier.clickable(onClick = onLeadingClick)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
-                    leadingContent()
-                }
-            }
-            icon != null -> {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Brush.linearGradient(iconBadgeGradient())),
-                    contentAlignment = Alignment.Center,
-                ) {
+            if (onBackClick != null) {
+                IconButton(onClick = onBackClick, modifier = Modifier.size(Dimens.MinTouchTarget)) {
                     Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(26.dp),
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
                         tint = iconTintColor(),
                     )
                 }
             }
-        }
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-        ) {
-            val titleStyle = if (title.length > 22) {
-                MaterialTheme.typography.titleLarge
-            } else {
-                MaterialTheme.typography.headlineSmall
+            when {
+                leadingContent != null -> {
+                    Box(
+                        modifier = Modifier
+                            .then(
+                                if (onLeadingClick != null) {
+                                    Modifier.clickable(onClick = onLeadingClick)
+                                        .sizeIn(minWidth = Dimens.MinTouchTarget, minHeight = Dimens.MinTouchTarget)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        leadingContent()
+                    }
+                }
+                icon != null -> {
+                    Box(
+                        modifier = Modifier
+                            .size(Dimens.IconBadge)
+                            .clip(MaterialTheme.shapes.medium)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(24.dp),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
-            Text(
-                text = title,
-                style = titleStyle,
-                fontWeight = FontWeight.Bold,
-                color = contentPrimaryColor(),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+            ) {
                 Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = contentSecondaryColor(),
-                    modifier = Modifier.padding(top = 2.dp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = contentPrimaryColor(),
                 )
+                if (!subtitle.isNullOrBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentSecondaryColor(),
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
-        }
         }
     }
 }

@@ -405,10 +405,16 @@ fun ProfileScreen(
         ProfileFormSheet(
             visible = showThemeSheet,
             title = "Оформление",
-            subtitle = "Тема приложения",
+            subtitle = "Тема приложения и навигация",
             onDismiss = { showThemeSheet = false },
         ) {
+            val whiteBar by viewModel.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
+            val charts by viewModel.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
             ProfileThemeSelector(
+                charts = charts,
+                onChartSelected = viewModel::setChart,
+                whiteBar = whiteBar,
+                onBarSelected = viewModel::setWhiteBottomBar,
                 selected = uiState.themeMode,
                 onSelected = viewModel::setThemeMode,
             )

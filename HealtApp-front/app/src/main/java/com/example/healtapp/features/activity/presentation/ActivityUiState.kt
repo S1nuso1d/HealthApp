@@ -31,6 +31,7 @@ data class ActivityUiState(
     val quickPickTrainings: List<TrainingTypeDef> = emptyList(),
 
     val trainingHistory: List<ActivityDto> = emptyList(),
+    val activityHistory: List<ActivityDto> = emptyList(),
     val healthConnectWorkouts: List<ActivityDto> = emptyList(),
     val todayWalkRecordId: Int? = null,
 

@@ -16,14 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
-import com.example.healtapp.core.ui.theme.heroBlockGradient
-import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.features.dashboard.presentation.DayInsightUi
 
 @Composable
@@ -31,7 +28,7 @@ fun DashboardDayInsightCard(
     insight: DayInsightUi,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier = modifier) {
+    AppCard(modifier = modifier, quiet = true) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -41,13 +38,13 @@ fun DashboardDayInsightCard(
                     modifier = Modifier
                         .size(Dimens.IconBadge)
                         .clip(RoundedCornerShape(Dimens.RadiusS))
-                        .background(Brush.linearGradient(heroBlockGradient())),
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Filled.Insights,
                         contentDescription = null,
-                        tint = heroContentColor(),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(22.dp),
                     )
                 }

@@ -75,7 +75,10 @@ fun MealTabContent(
     snackbarHostState: SnackbarHostState,
     onOpenPlanner: () -> Unit = {},
     openFoodCamera: Boolean = false,
+    onManageDishes: () -> Unit,
 ) {
+    val water: com.example.healtapp.features.hydration.presentation.HydrationViewModel = hiltViewModel()
+    val hydration by water.uiState.collectAsStateWithLifecycle()
     val mealViewModel: MealViewModel = hiltViewModel()
     val mealUiState by mealViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -103,7 +106,7 @@ fun MealTabContent(
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) showBarcodeScanner = true
+        showBarcodeScanner = true
     }
     var coverPhotoTargetApi by remember { mutableStateOf<String?>(null) }
     var coverPhotosTick by remember { mutableStateOf(0) }
@@ -132,9 +135,11 @@ fun MealTabContent(
         }
     }
     var launchedFoodCamera by remember { mutableStateOf(false) }
+    var requestFoodPhoto by remember { mutableStateOf(false) }
     LaunchedEffect(openFoodCamera) {
         if (openFoodCamera && !launchedFoodCamera) {
             launchedFoodCamera = true
+            requestFoodPhoto = true
             activeSlotLabel = "Перекус"
             mealViewModel.focusMealSlot("Перекус")
             showSearchSheet = true
@@ -211,6 +216,11 @@ fun MealTabContent(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PendingSyncBadge(count = mealUiState.pendingSyncCount)
 
+        MealDiaryCalendar(
+            meals = mealUiState.mealHistory,
+            photoTick = coverPhotosTick,
+            target = mealUiState.caloriesTarget,
+        )
         MealNutritionSummaryCard(
             caloriesConsumed = mealUiState.dayCaloriesTotal,
             caloriesTarget = mealUiState.caloriesTarget,
@@ -233,6 +243,18 @@ fun MealTabContent(
             },
         )
 
+        com.example.healtapp.features.hydration.ui.components.NutritionWaterCard(
+            state = hydration,
+            onQuickAdd = { water.addWater(250) },
+            onChoose = { water.setAmountWheelVisible(true) },
+        )
+        com.example.healtapp.features.hydration.ui.components.WaterAmountWheelSheet(
+            visible = hydration.showAmountWheel,
+            saving = hydration.savingWater,
+            error = hydration.waterSaveError,
+            onDismiss = { water.setAmountWheelVisible(false) },
+            onConfirm = water::addWater,
+        )
         AppCard(onClick = onOpenPlanner) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -245,9 +267,9 @@ fun MealTabContent(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("ИИ план питания", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Персональный план питания", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Персональное меню на неделю и список покупок по вашим целям калорий.",
+                        "Посмотреть меню и список покупок",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -255,11 +277,7 @@ fun MealTabContent(
             }
         }
 
-        MealDiaryCalendar(
-            meals = mealUiState.mealHistory,
-            photoTick = coverPhotosTick,
-        )
-
+        SectionHeader(title = "Дневник питания")
         mealTypeOrder.forEach { (apiType, titleRu) ->
                 val block = todayMeals.filter { it.meal_type.equals(apiType, ignoreCase = true) }
                 val coverUri = remember(todayKey, apiType, coverPhotosTick) {
@@ -366,12 +384,20 @@ fun MealTabContent(
     MealSearchSheet(
         visible = showSearchSheet,
         mealSlotLabel = activeSlotLabel,
+        viewModel = mealViewModel,
+        requestPhoto = requestFoodPhoto,
+        onPhotoHandled = { requestFoodPhoto = false },
+        onManageDishes = {
+            showSearchSheet = false
+            mealViewModel.clearFoodSearch()
+            onManageDishes()
+        },
         uiState = mealUiState,
         savedDishes = matchingSavedDishes,
         onDismiss = {
             showSearchSheet = false
             mealViewModel.clearMealSearchSelection()
-            mealViewModel.updateFoodSearchQuery("")
+            mealViewModel.clearFoodSearch()
         },
         onQueryChange = mealViewModel::updateFoodSearchQuery,
         onSearchDebounced = mealViewModel::searchFoodByNameDebounced,
@@ -412,6 +438,7 @@ fun MealTabContent(
         visible = showBarcodeScanner,
         onDismiss = { showBarcodeScanner = false },
         onBarcode = { code ->
+            mealViewModel.clearFoodSearch()
             mealViewModel.searchFoodByBarcode(code)
             showBarcodeScanner = false
         },

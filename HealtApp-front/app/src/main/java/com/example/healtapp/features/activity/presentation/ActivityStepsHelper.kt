@@ -12,6 +12,7 @@ data class DaySteps(
     val dateKey: String,
     val label: String,
     val steps: Int,
+    val recorded: Boolean = steps > 0,
 )
 
 object ActivityStepsHelper {
@@ -54,6 +55,7 @@ object ActivityStepsHelper {
 
     fun weeklySteps(activities: List<ActivityDto>, days: Int = 7): List<DaySteps> {
         val today = LocalDate.now()
+        val recordedDates = activities.filter { it.steps != null }.map { activityDateKey(it.start_time) }.toSet()
         return (days - 1 downTo 0).map { offset ->
             val date = today.minusDays(offset.toLong())
             val key = date.toString()
@@ -66,9 +68,16 @@ object ActivityStepsHelper {
                 dateKey = key,
                 label = label,
                 steps = sumStepsForDate(activities, key),
+                recorded = key in recordedDates,
             )
         }
     }
+
+    // HealthConnectReader uses this interval for the daily step snapshot.
+    fun isDailySteps(row: ActivityDto): Boolean =
+        isWalkLikeApi(row.activity_type) && isHealthConnectSource(row) &&
+            row.start_time.drop(11).startsWith("00:01") && row.end_time.drop(11).startsWith("23:59") &&
+            row.start_time.take(10) == row.end_time.take(10) && row.steps != null
 
     fun trainingHistory(activities: List<ActivityDto>): List<ActivityDto> =
         activities.filter { !isWalkLikeApi(it.activity_type) }
@@ -100,50 +109,6 @@ object ActivityStepsHelper {
         return activities
             .filter { isWalkLikeApi(it.activity_type) && activityDateKey(it.start_time) == today }
             .maxByOrNull { it.steps ?: 0 }
-    }
-
-    /**
-     * Дубликаты тренировок HC: тот же тип в один день, близкое время (±2 ч) и длительность (±20%).
-     */
-    fun trainingDuplicateIdsToRemove(activities: List<ActivityDto>): List<Int> {
-        val toRemove = mutableListOf<Int>()
-        val trainings = activities.filter {
-            isHealthConnectSource(it) && !isWalkLikeApi(it.activity_type)
-        }
-        val grouped = trainings.groupBy { activityDateKey(it.start_time) + "|" + it.activity_type.lowercase() }
-        grouped.values.forEach { dayType ->
-            if (dayType.size <= 1) return@forEach
-            val sorted = dayType.sortedByDescending { it.calories_burned ?: 0f }
-            val keep = sorted.first()
-            sorted.drop(1).forEach { candidate ->
-                val keepStart = parseStartTime(keep.start_time)
-                val candStart = parseStartTime(candidate.start_time)
-                val minutesApart = kotlin.math.abs(
-                    java.time.Duration.between(keepStart, candStart).toMinutes(),
-                )
-                val durKeep = keep.duration_minutes.coerceAtLeast(1)
-                val durCand = candidate.duration_minutes.coerceAtLeast(1)
-                val durRatio = durCand.toFloat() / durKeep.toFloat()
-                if (minutesApart <= 120 && durRatio in 0.8f..1.25f) {
-                    toRemove.add(candidate.id)
-                }
-            }
-        }
-        return toRemove.distinct()
-    }
-
-    /** Оставляет одну запись «ходьба» на день с макс. шагами, остальные — id на удаление. */
-    fun walkDuplicateIdsToRemove(activities: List<ActivityDto>): List<Int> {
-        val toRemove = mutableListOf<Int>()
-        activities
-            .filter { isWalkLikeApi(it.activity_type) }
-            .groupBy { activityDateKey(it.start_time) }
-            .forEach { (_, dayWalks) ->
-                if (dayWalks.size <= 1) return@forEach
-                val keep = dayWalks.maxByOrNull { it.steps ?: 0 } ?: return@forEach
-                dayWalks.filter { it.id != keep.id }.forEach { toRemove.add(it.id) }
-            }
-        return toRemove
     }
 
     fun parseStartTime(raw: String): LocalDateTime {

@@ -62,6 +62,9 @@ interface MealApi {
     @DELETE("meal/{id}")
     suspend fun deleteMeal(@Path("id") id: Int): Map<String, String>
 
+    @GET("meal/foods/mine")
+    suspend fun myFoods(): FoodCatalogSearchResponseDto
+
     @GET("meal/foods/search")
     suspend fun searchFoodCatalog(@Query("q") query: String): FoodCatalogSearchResponseDto
 

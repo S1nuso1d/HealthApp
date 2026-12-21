@@ -2,7 +2,6 @@ package com.example.healtapp.core.ui.components
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -17,11 +16,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.iconTintColor
-import com.example.healtapp.core.ui.theme.isAppDarkTheme
 
 @Composable
 fun AppTextField(
@@ -68,7 +65,7 @@ fun AppTextField(
         },
         singleLine = singleLine,
         maxLines = maxLines,
-        shape = RoundedCornerShape(AppFormMetrics.FieldCornerRadius),
+        shape = MaterialTheme.shapes.medium,
         visualTransformation = if (isPassword) {
             PasswordVisualTransformation()
         } else {
@@ -94,13 +91,10 @@ fun appTextFieldColors() = TextFieldDefaults.colors(
     focusedTextColor = contentPrimaryColor(),
     unfocusedTextColor = contentPrimaryColor(),
     disabledTextColor = contentSecondaryColor(),
-    cursorColor = contentPrimaryColor(),
-    focusedIndicatorColor = if (isAppDarkTheme()) {
-        MaterialTheme.colorScheme.onSurface
-    } else {
-        MaterialTheme.colorScheme.primary
-    },
-    unfocusedIndicatorColor = MaterialTheme.colorScheme.outline,
-    focusedLabelColor = contentPrimaryColor(),
+    cursorColor = MaterialTheme.colorScheme.primary,
+    focusedIndicatorColor = MaterialTheme.colorScheme.primary,
+    unfocusedIndicatorColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
+    disabledIndicatorColor = MaterialTheme.colorScheme.outline,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
     unfocusedLabelColor = contentSecondaryColor(),
 )

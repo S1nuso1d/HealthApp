@@ -20,9 +20,7 @@ class SleepRepositoryImpl @Inject constructor(
 ) : SleepRepository {
 
     override suspend fun getSleepHistory(): Result<List<SleepDto>> {
-        return runCatching {
-            sleepApi.getSleepHistory()
-        }
+        return historyPages(SleepDto::id, SleepDto::user_id, sleepApi::getSleepHistory)
     }
 
     override suspend fun addSleep(request: CreateSleepRequestDto): Result<SleepDto> {

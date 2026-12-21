@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -16,7 +16,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppAppearOnce
 import com.example.healtapp.core.ui.animation.appPressScale
 import com.example.healtapp.core.ui.theme.Dimens
@@ -34,35 +33,29 @@ fun AppCard(
 ) {
     val outline = when {
         highlight -> MaterialTheme.colorScheme.primary.copy(alpha = if (isAppDarkTheme()) 0.55f else 0.38f)
-        quiet -> MaterialTheme.colorScheme.outline.copy(alpha = if (isAppDarkTheme()) 0.18f else 0.06f)
-        else -> MaterialTheme.colorScheme.outline.copy(alpha = if (isAppDarkTheme()) 0.45f else 0.14f)
+        quiet -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+        else -> MaterialTheme.colorScheme.outline
     }
     val card: @Composable () -> Unit = {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(Dimens.RadiusL),
+            shape = MaterialTheme.shapes.large,
             border = BorderStroke(
                 width = Dimens.BorderWidth,
                 color = outline,
             ),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(
-                    alpha = when {
-                        isAppDarkTheme() -> 1f
-                        quiet -> 0.88f
-                        else -> 0.97f
-                    },
-                ),
+                containerColor = MaterialTheme.colorScheme.surface,
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = Dimens.CardElevation),
         ) {
             val interaction = remember { MutableInteractionSource() }
             val columnModifier = Modifier
                 .fillMaxWidth()
-                .padding(Dimens.SpaceL)
                 .then(
                     if (onClick != null) {
                         Modifier
+                            .heightIn(min = Dimens.MinTouchTarget)
                             .appPressScale(interaction)
                             .clickable(
                                 interactionSource = interaction,
@@ -73,7 +66,7 @@ fun AppCard(
                         Modifier
                     },
                 )
-            Column(modifier = columnModifier, content = content)
+            Column(modifier = columnModifier.padding(Dimens.SpaceL), content = content)
         }
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import java.time.LocalDate
@@ -273,14 +274,14 @@ fun ActivityScreen(
                     historyContent = {
                         CollapsibleAppCard(
                             title = "История",
-                            subtitle = if (uiState.trainingHistory.isEmpty()) {
-                                "Пока нет ручных записей"
+                            subtitle = if (uiState.activityHistory.isEmpty()) {
+                                "Пока нет записей"
                             } else {
-                                "${uiState.trainingHistory.size} записей"
+                                "Записей · ${uiState.activityHistory.size}"
                             },
                             initiallyExpanded = false,
                         ) {
-                            if (uiState.trainingHistory.isEmpty() && !uiState.isLoading) {
+                            if (uiState.activityHistory.isEmpty() && !uiState.isLoading) {
                                 Text(
                                     text = "Добавьте тренировку — она появится здесь.",
                                     style = MaterialTheme.typography.bodyMedium,
@@ -288,7 +289,8 @@ fun ActivityScreen(
                                 )
                             } else {
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    uiState.trainingHistory.forEach { activity ->
+                                    var visibleCount by rememberSaveable { mutableStateOf(20) }
+                                    uiState.activityHistory.take(visibleCount).forEach { activity ->
                                         ActivityTrainingHistoryRow(
                                             activity = activity,
                                             onOpen = {
@@ -306,6 +308,9 @@ fun ActivityScreen(
                                             },
                                             onDelete = { activityToDelete = activity },
                                         )
+                                    }
+                                    if (visibleCount < uiState.activityHistory.size) {
+                                        TextButton(onClick = { visibleCount += 20 }) { Text("Показать ещё") }
                                     }
                                 }
                             }

@@ -89,34 +89,47 @@ class HydrationViewModel @Inject constructor(
         }
     }
 
+    fun setAmountWheelVisible(visible: Boolean) {
+        _uiState.update {
+            if (it.savingWater) it else it.copy(showAmountWheel = visible, waterSaveError = null)
+        }
+    }
+
     fun addWater(amount: Int) {
+        if (amount <= 0 || _uiState.value.savingWater) return
+        _uiState.update { it.copy(savingWater = true, waterSaveError = null, error = null) }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
-                isLoading = true,
-                error = null
-            )
-
             val result = repository.addHydration(amount)
-
-            result.onSuccess {
-                _uiState.update {
-                    it.copy(progressCelebrateToken = it.progressCelebrateToken + 1)
-                }
-                load()
-                AppRefreshBus.notifyDataChanged()
-            }.onFailure { _ ->
-                pendingSyncStore.enqueueHydration(amount)
-                val snap = widgetSnapshotStore.load() ?: WidgetSnapshot()
-                widgetSnapshotStore.save(snap.copy(waterMl = snap.waterMl + amount))
-                refreshAllWidgets(appContext)
+            result.onSuccess { record ->
+                // The repository already queues a write when the connection cannot be established.
+                val queued = record.source == "offline"
                 _uiState.update {
                     it.copy(
-                        isLoading = false,
-                        error = "Нет сети — ${amount} мл сохранены и отправятся позже",
-                        pendingSyncCount = run {
-                            val q = pendingSyncStore.load()
-                            q.hydration.size + q.meals.size
-                        },
+                        savingWater = false,
+                        showAmountWheel = false,
+                        progressCelebrateToken = it.progressCelebrateToken + 1,
+                        waterToday = if (queued) it.waterToday + amount else it.waterToday,
+                    )
+                }
+                if (queued) {
+                    val snap = widgetSnapshotStore.load() ?: WidgetSnapshot()
+                    widgetSnapshotStore.save(snap.copy(waterMl = _uiState.value.waterToday))
+                    refreshAllWidgets(appContext)
+                } else {
+                    AppRefreshBus.notifyDataChanged()
+                }
+            }.onFailure { failure ->
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                val message = if (failure is java.io.IOException) {
+                    "Нет подтверждения. Проверьте историю воды перед повторной отправкой."
+                } else {
+                    "Не удалось сохранить воду. Проверьте объём и повторите попытку."
+                }
+                _uiState.update {
+                    it.copy(
+                        savingWater = false,
+                        waterSaveError = message.takeIf { _ -> it.showAmountWheel },
+                        error = message.takeUnless { _ -> it.showAmountWheel },
                     )
                 }
             }

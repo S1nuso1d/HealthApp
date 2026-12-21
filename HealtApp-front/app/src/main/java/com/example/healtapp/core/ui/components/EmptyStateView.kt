@@ -14,7 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import com.example.healtapp.core.ui.theme.Dimens
+import androidx.compose.ui.text.style.TextAlign
 
 @Composable
 fun EmptyStateView(
@@ -26,7 +27,7 @@ fun EmptyStateView(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(vertical = 28.dp),
+            .padding(vertical = Dimens.SpaceXxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -35,13 +36,18 @@ fun EmptyStateView(
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(text = message, style = MaterialTheme.typography.bodyMedium)
+        Spacer(modifier = Modifier.height(Dimens.SpaceM))
+        Text(text = title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.height(Dimens.SpaceXs))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
 
         if (onAction != null) {
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(Dimens.SpaceL))
             AppButton(text = actionText, onClick = onAction, isSecondary = true)
         }
     }

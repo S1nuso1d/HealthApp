@@ -64,7 +64,7 @@ fun HydrationTabContent() {
     var editAmount by remember { mutableStateOf("") }
     var recordToDelete by remember { mutableStateOf<HydrationDto?>(null) }
     var customMlInput by remember { mutableStateOf("") }
-    var showAmountWheel by remember { mutableStateOf(false) }
+    val canAddWater = !uiState.isLoading && !uiState.savingWater
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PendingSyncBadge(count = uiState.pendingSyncCount)
@@ -100,8 +100,8 @@ fun HydrationTabContent() {
         SectionHeader(title = "Быстро добавить")
         AppButton(
             text = "Выбрать объём воды",
-            onClick = { showAmountWheel = true },
-            enabled = !uiState.isLoading,
+            onClick = { viewModel.setAmountWheelVisible(true) },
+            enabled = canAddWater,
             modifier = Modifier.fillMaxWidth(),
         )
         QuickAddWaterButtons(
@@ -111,7 +111,7 @@ fun HydrationTabContent() {
             onAddCustomButton = viewModel::addCustomQuickAmount,
             onRemoveCustomButton = viewModel::removeCustomQuickAmount,
             canAddMoreCustom = uiState.customQuickAmounts.size < HydrationPrefs.MAX_CUSTOM_BUTTONS,
-            enabled = !uiState.isLoading,
+            enabled = canAddWater,
         )
 
         SectionHeader(title = "Свой объём")
@@ -126,7 +126,7 @@ fun HydrationTabContent() {
                         customMlInput = ""
                     }
                 },
-                addEnabled = customMlInput.toIntOrNull()?.let { it > 0 } == true && !uiState.isLoading,
+                addEnabled = customMlInput.toIntOrNull()?.let { it > 0 } == true && canAddWater,
             )
         }
 
@@ -168,8 +168,10 @@ fun HydrationTabContent() {
     }
 
     WaterAmountWheelSheet(
-        visible = showAmountWheel,
-        onDismiss = { showAmountWheel = false },
+        visible = uiState.showAmountWheel,
+        saving = uiState.savingWater,
+        error = uiState.waterSaveError,
+        onDismiss = { viewModel.setAmountWheelVisible(false) },
         onConfirm = viewModel::addWater,
     )
 

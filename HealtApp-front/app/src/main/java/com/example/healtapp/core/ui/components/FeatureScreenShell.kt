@@ -10,10 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -68,7 +67,7 @@ fun FeatureScreenShell(
     icon: ImageVector,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    extraBottomPadding: Dp = 16.dp,
+    extraBottomPadding: Dp = 0.dp,
     scrollStateKey: String? = null,
     heroActions: @Composable RowScope.() -> Unit = {},
     heroFooter: @Composable (ColumnScope.() -> Unit)? = null,
@@ -94,13 +93,11 @@ fun FeatureScreenShell(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(scrollState)
-                    .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceL),
+                    .padding(horizontal = Dimens.ScreenPadding)
+                    .padding(top = Dimens.SpaceL, bottom = Dimens.SpaceL + extraBottomPadding.coerceAtLeast(0.dp)),
                 verticalArrangement = Arrangement.spacedBy(Dimens.SpaceL),
             ) {
                 content()
-                if (extraBottomPadding > 0.dp) {
-                    Spacer(Modifier.height(extraBottomPadding))
-                }
             }
         }
     }
@@ -137,14 +134,14 @@ fun FeatureHeroBar(
             }
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(Dimens.IconBadge)
+                    .clip(MaterialTheme.shapes.medium)
                     .background(heroIconBackdrop()),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = icon,
-                    contentDescription = "Назад",
+                    contentDescription = null,
                     tint = heroContentColor(),
                     modifier = Modifier.size(24.dp),
                 )
@@ -263,12 +260,12 @@ fun FeatureHighlightPanel(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(MaterialTheme.shapes.large)
             .background(Brush.linearGradient(subtleFillGradient()))
             .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
-                shape = RoundedCornerShape(24.dp),
+                width = Dimens.BorderWidth,
+                color = MaterialTheme.colorScheme.outline,
+                shape = MaterialTheme.shapes.large,
             )
             .padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -285,12 +282,12 @@ fun FeatureGlassCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surface)
             .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f),
-                shape = RoundedCornerShape(22.dp),
+                width = Dimens.BorderWidth,
+                color = MaterialTheme.colorScheme.outline,
+                shape = MaterialTheme.shapes.large,
             )
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -318,6 +315,7 @@ fun FeatureCollapsibleCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = Dimens.MinTouchTarget)
                 .appPressScale(interaction, pressedScale = 0.995f)
                 .clickable(interactionSource = interaction, indication = null) {
                     expanded = !expanded
@@ -364,6 +362,6 @@ fun FeatureCollapsibleCard(
 fun FeatureCardDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(vertical = 4.dp),
-        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f),
+        color = MaterialTheme.colorScheme.outline,
     )
 }

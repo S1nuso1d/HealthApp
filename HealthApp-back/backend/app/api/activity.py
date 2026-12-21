@@ -100,7 +100,7 @@ def get_activity_history(
     return page.apply(
         db.query(ActivityRecord)
         .filter(ActivityRecord.user_id == current_user.id)
-        .order_by(ActivityRecord.start_time.desc())
+        .order_by(ActivityRecord.start_time.desc(), ActivityRecord.id.desc())
     )
 
 

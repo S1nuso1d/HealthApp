@@ -100,7 +100,7 @@ def get_sleep_history(
     return page.apply(
         db.query(SleepRecord)
         .filter(SleepRecord.user_id == current_user.id)
-        .order_by(SleepRecord.sleep_start.desc())
+        .order_by(SleepRecord.sleep_start.desc(), SleepRecord.id.desc())
     )
 
 

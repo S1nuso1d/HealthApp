@@ -101,7 +101,11 @@ fun NutritionHubScreen(
                 isRefreshing = isRefreshing,
                 onRefresh = {
                     when (tab) {
-                        0, 1 -> mealViewModel.refresh()
+                        0 -> {
+                            mealViewModel.refresh()
+                            hydrationViewModel.load()
+                        }
+                        1 -> mealViewModel.refresh()
                         2 -> hydrationViewModel.load()
                         else -> Unit
                     }
@@ -124,6 +128,7 @@ fun NutritionHubScreen(
                                 snackbarHostState = snackbarHostState,
                                 onOpenPlanner = onOpenPlanner,
                                 openFoodCamera = openFoodCamera,
+                                onManageDishes = { tab = 1 },
                             )
                         }
                         1 -> Column(Modifier.fillMaxWidth()) {
@@ -159,9 +164,9 @@ fun NutritionHubScreen(
 @Composable
 private fun NutritionHubTabs(selected: Int, onSelect: (Int) -> Unit) {
     RoundedSectionTabs(
-        tabs = listOf(
+        tabs = listOfNotNull(
             RoundedTabItem(0, "Питание", Icons.Filled.Restaurant),
-            RoundedTabItem(1, "Мои блюда", Icons.Filled.MenuBook),
+            if (selected == 1) RoundedTabItem(1, "Мои блюда", Icons.Filled.MenuBook) else null,
             RoundedTabItem(2, "Вода", Icons.Filled.WaterDrop),
             RoundedTabItem(3, "Голодание", Icons.Filled.Timer),
         ),

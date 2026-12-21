@@ -10,6 +10,7 @@ import com.example.healtapp.data.network.dto.meal.SavedDishDto
 import java.io.File
 
 interface MealRepository {
+    suspend fun myFoods(): Result<List<FoodCatalogItemDto>>
     suspend fun getTodayMeal(): Result<MealDto?>
     suspend fun getMealHistory(): Result<List<MealDto>>
     suspend fun createMeal(request: MealCreateRequestDto): Result<MealDto>

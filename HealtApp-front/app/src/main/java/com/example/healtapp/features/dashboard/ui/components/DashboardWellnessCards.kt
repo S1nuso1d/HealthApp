@@ -113,9 +113,9 @@ fun DashboardMoodCheckInCard(
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var expanded by rememberSaveable(state.savedToday) { mutableStateOf(!state.savedToday) }
+    var expanded by rememberSaveable(state.savedToday) { mutableStateOf(false) }
 
-    AppCard(modifier = modifier) {
+    AppCard(modifier = modifier, quiet = true) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -134,16 +134,20 @@ fun DashboardMoodCheckInCard(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
-                        if (state.savedToday && !expanded) {
+                        if (!expanded) {
                             Text(
-                                "Сохранено ${moodEmojis.getOrNull(state.mood - 1) ?: ""} · энергия ${state.energy}/10 · стресс ${state.stress}/10",
+                                if (state.savedToday) {
+                                    "Сохранено ${moodEmojis.getOrNull(state.mood - 1) ?: ""} · энергия ${state.energy}/10 · стресс ${state.stress}/10"
+                                } else {
+                                    "Отметьте своё самочувствие"
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
                 }
-                if (state.savedToday) {
+                if (!state.isSaving) {
                     IconButton(onClick = { expanded = !expanded }) {
                         Icon(
                             if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -152,7 +156,7 @@ fun DashboardMoodCheckInCard(
                     }
                 }
             }
-            AnimatedVisibility(visible = expanded || !state.savedToday) {
+            AnimatedVisibility(visible = expanded) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Настроение", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -192,10 +196,7 @@ fun DashboardMoodCheckInCard(
                             state.savedToday -> "Обновить отметку"
                             else -> "Сохранить"
                         },
-                        onClick = {
-                            onSubmit()
-                            if (!state.savedToday) expanded = false
-                        },
+                        onClick = onSubmit,
                         enabled = !state.isSaving,
                     )
                 }
@@ -479,7 +480,7 @@ private fun DashboardQuickLinkCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier = modifier, onClick = onClick) {
+    AppCard(modifier = modifier, onClick = onClick, quiet = true) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -491,23 +492,22 @@ private fun DashboardQuickLinkCard(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(heroBlockGradient())),
+                    .background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     icon,
                     contentDescription = null,
-                    tint = heroContentColor(),
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(20.dp),
                 )
             }
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = contentPrimaryColor(),
-                maxLines = 1,
             )
         }
     }

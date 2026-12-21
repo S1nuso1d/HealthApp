@@ -33,6 +33,24 @@ async def search_foods(
     return FoodCatalogSearchResponse(items=items)
 
 
+@router.get("/foods/mine", response_model=FoodCatalogSearchResponse, summary="Мои продукты")
+def my_foods(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    rows = (
+        db.query(FoodCatalogItem)
+        .filter(
+            FoodCatalogItem.created_by_user_id == current_user.id,
+            FoodCatalogItem.source.in_(("user", "user_completed")),
+        )
+        .order_by(FoodCatalogItem.updated_at.desc(), FoodCatalogItem.id.desc())
+    )
+    base = _request_base(request)
+    return FoodCatalogSearchResponse(items=[food_catalog_service.item_to_out(row, base) for row in rows])
+
+
 @router.get("/foods/barcode/{code}", response_model=FoodCatalogItemOut, summary="Продукт по штрихкоду")
 async def food_by_barcode(
     code: str,

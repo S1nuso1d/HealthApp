@@ -30,6 +30,7 @@ fun AnimatedProgressBar(
     color: Color,
     modifier: Modifier = Modifier,
     height: Dp = 6.dp,
+    trackColor: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
 ) {
     var started by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { started = true }
@@ -46,7 +47,7 @@ fun AnimatedProgressBar(
             .fillMaxWidth()
             .height(height)
             .clip(shape)
-            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+            .background(trackColor)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(progress.coerceIn(0f, 1f), 0f..1f) },
     ) {
         Box(

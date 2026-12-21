@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -43,6 +45,7 @@ class MealViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val pendingSyncStore: PendingSyncStore,
     private val pendingSyncFlusher: PendingSyncFlusher,
+    private val favorites: com.example.healtapp.data.preferences.FoodFavorites,
 ) : ViewModel() {
 
     companion object {
@@ -136,10 +139,65 @@ class MealViewModel @Inject constructor(
         }
     }
 
+    private var searchJob: kotlinx.coroutines.Job? = null
+    private var libraryJob: kotlinx.coroutines.Job? = null
+    private var libraryUser: Int? = null
+
+    fun refreshFoodLibrary() {
+        libraryJob?.cancel()
+        libraryJob = viewModelScope.launch {
+            _uiState.update { it.copy(loadingLibrary = true, libraryError = null) }
+            val user = profileRepository.getMyProfile().getOrNull()?.user_id
+            ensureActive()
+            if (user != libraryUser) {
+                searchCache.clear()
+                _uiState.update { it.copy(favoriteFoods = emptyList(), myFoods = emptyList(), recentQueries = emptyList()) }
+                libraryUser = user
+            }
+            val saved = user?.let { runCatching { favorites.load(it) }.getOrNull() }
+            val foods = repository.myFoods()
+            ensureActive()
+            _uiState.update { it.copy(
+                myFoods = foods.getOrNull() ?: it.myFoods,
+                favoriteFoods = saved ?: it.favoriteFoods,
+                loadingLibrary = false,
+                libraryError = when {
+                    foods.isFailure -> "Не удалось загрузить мои продукты"
+                    saved == null -> "Избранное недоступно"
+                    else -> null
+                },
+            ) }
+        }
+    }
+
+    fun toggleFavorite(item: FoodCatalogItemDto) {
+        val user = libraryUser ?: return
+        viewModelScope.launch {
+            runCatching { favorites.toggle(user, item) }.onSuccess { updated ->
+                if (libraryUser == user) _uiState.update { it.copy(favoriteFoods = updated) }
+            }.onFailure { _uiState.update { it.copy(foodSearchError = "Не удалось обновить избранное") } }
+        }
+    }
+
+    fun selectRecentMeal(meal: MealDto) {
+        searchJob?.cancel()
+        clearMealSearchSelection()
+        _uiState.update { it.copy(
+            mealName = meal.name, calories = meal.calories?.toString().orEmpty(),
+            protein = meal.protein_g?.toString().orEmpty(), fat = meal.fat_g?.toString().orEmpty(),
+            carbs = meal.carbs_g?.toString().orEmpty(), caffeineMg = meal.caffeine_mg?.toString().orEmpty(),
+            isFoodSearchLoading = false, foodSearchError = null,
+        ) }
+    }
+
     fun focusMealSlot(displayType: String) {
+        searchJob?.cancel()
+        clearMealSearchSelection()
+        refreshFoodLibrary()
         _uiState.update {
             it.copy(
                 mealType = displayType,
+                isFoodSearchLoading = false,
                 mealName = "",
                 calories = "",
                 protein = "",
@@ -223,12 +281,15 @@ class MealViewModel @Inject constructor(
     }
 
     fun updateFoodSearchQuery(value: String) {
-        _uiState.update { it.copy(foodSearchQuery = value, foodSearchError = null) }
+        searchJob?.cancel()
+        _uiState.update { it.copy(foodSearchQuery = value, foodSearchError = null,
+            foodSearchResults = emptyList(), isFoodSearchLoading = false) }
     }
 
     fun clearFoodSearch() {
+        searchJob?.cancel()
         _uiState.update {
-            it.copy(foodSearchResults = emptyList(), foodSearchError = null, foodSearchQuery = "")
+            it.copy(foodSearchResults = emptyList(), foodSearchError = null, foodSearchQuery = "", isFoodSearchLoading = false)
         }
     }
 
@@ -238,7 +299,8 @@ class MealViewModel @Inject constructor(
             _uiState.update { it.copy(foodSearchResults = emptyList(), foodSearchError = null) }
             return
         }
-        viewModelScope.launch { executeFoodSearch(q, forceRefresh = false) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch { executeFoodSearch(q, forceRefresh = false) }
     }
 
     fun searchFoodByNameNow() {
@@ -247,11 +309,13 @@ class MealViewModel @Inject constructor(
             _uiState.update { it.copy(foodSearchError = "Введите минимум 2 символа") }
             return
         }
-        viewModelScope.launch { executeFoodSearch(q, forceRefresh = true) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch { executeFoodSearch(q, forceRefresh = true) }
     }
 
     private suspend fun executeFoodSearch(q: String, forceRefresh: Boolean) {
         val key = q.lowercase()
+        _uiState.update { state -> state.copy(recentQueries = (listOf(q) + state.recentQueries).distinct().take(6)) }
         if (!forceRefresh) {
             searchCache[key]?.let { cached ->
                 _uiState.update {
@@ -265,7 +329,10 @@ class MealViewModel @Inject constructor(
             }
         }
         _uiState.update { it.copy(isFoodSearchLoading = true, foodSearchError = null) }
-        repository.searchFoodCatalog(q)
+        val result = repository.searchFoodCatalog(q)
+        currentCoroutineContext().ensureActive()
+        if (_uiState.value.foodSearchQuery.trim() != q) return
+        result
             .onSuccess { hits ->
                 searchCache[key] = hits
                 _uiState.update {
@@ -315,10 +382,12 @@ class MealViewModel @Inject constructor(
             _uiState.update { it.copy(foodSearchError = "Введите штрихкод") }
             return
         }
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isFoodSearchLoading = true, foodSearchError = null) }
-            repository.getFoodByBarcode(code)
-                .onSuccess { item -> applyCatalogItem(item) }
+            val result = repository.getFoodByBarcode(code)
+            ensureActive()
+            result.onSuccess { item -> applyCatalogItem(item) }
                 .onFailure { e ->
                     _uiState.update {
                         it.copy(
@@ -332,8 +401,9 @@ class MealViewModel @Inject constructor(
     }
 
     private suspend fun searchFoodsFallbackQuery(query: String) {
-        repository.searchFoodCatalog(query)
-            .onSuccess { hits ->
+        val result = repository.searchFoodCatalog(query)
+        currentCoroutineContext().ensureActive()
+        result.onSuccess { hits ->
                 if (hits.isNotEmpty()) {
                     _uiState.update {
                         it.copy(
@@ -346,6 +416,7 @@ class MealViewModel @Inject constructor(
     }
 
     fun applyFoodFromSearch(item: FoodCatalogItemDto) {
+        searchJob?.cancel()
         applyCatalogItem(item)
     }
 
@@ -504,6 +575,7 @@ class MealViewModel @Inject constructor(
             )
                 .onSuccess { saved ->
                     applyCatalogItem(saved, forceComplete = true)
+                    refreshFoodLibrary()
                     _uiState.update {
                         it.copy(
                             isCatalogSaving = false,
@@ -582,6 +654,7 @@ class MealViewModel @Inject constructor(
     }
 
     fun addSelectedFoodToDiary(onSuccess: () -> Unit = {}) {
+        if (_uiState.value.isSaving) return
         val state = _uiState.value
         if (state.mealName.isBlank()) {
             _uiState.update { it.copy(error = "Сначала выберите продукт из списка или по штрихкоду") }
@@ -1233,10 +1306,12 @@ class MealViewModel @Inject constructor(
     }
 
     fun recognizeFoodFromPhoto(imageFile: java.io.File) {
-        viewModelScope.launch {
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
             _uiState.update { it.copy(isFoodSearchLoading = true, foodSearchError = null) }
-            aiRepository.recognizeFood(imageFile)
-                .onSuccess { response ->
+            val result = try { aiRepository.recognizeFood(imageFile) } finally { imageFile.delete() }
+            ensureActive()
+            result.onSuccess { response ->
                     val items = response.items
                     if (items.isEmpty()) {
                         _uiState.update {
@@ -1252,7 +1327,11 @@ class MealViewModel @Inject constructor(
                     } else {
                         items.joinToString(", ") { it.name }.take(50)
                     }
-                    val grams = items.sumOf { it.grams }.coerceAtLeast(1)
+                    val grams = items.sumOf { it.grams }
+                    if (grams <= 0) {
+                        _uiState.update { it.copy(isFoodSearchLoading = false, foodSearchError = "Не удалось определить массу порции") }
+                        return@onSuccess
+                    }
                     val scale = 100f / grams
                     applyCatalogItem(
                         FoodCatalogItemDto(
@@ -1266,6 +1345,7 @@ class MealViewModel @Inject constructor(
                         ),
                         forceComplete = true,
                     )
+                    updatePortionMultiplier(grams / 100f)
                     _uiState.update { it.copy(snackMessage = "Распознано: $name") }
                 }
                 .onFailure { e ->

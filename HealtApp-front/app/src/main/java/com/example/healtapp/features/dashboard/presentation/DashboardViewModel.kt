@@ -41,6 +41,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
 import javax.inject.Inject
 import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,7 +77,68 @@ class DashboardViewModel @Inject constructor(
     private val cycleRepository: CycleRepository,
 ) : ViewModel() {
 
-    private var lastCalendarMonth: YearMonth? = null
+    private var calendarJob: kotlinx.coroutines.Job? = null
+    private val _calendarRecords = MutableStateFlow(CalendarRecords())
+    internal val calendarRecords = _calendarRecords.asStateFlow()
+
+    private fun showRecords(date: LocalDate) {
+        val key = date.toString()
+        val rows = buildList {
+            cachedSleepList.filter { it.sleep_end.calendarDate() == key }.forEach { add(it.calendarRow()) }
+            cachedActivityHistory.filter { it.start_time.calendarDate() == key }.forEach { add(it.calendarRow()) }
+            cachedHydrationHistory.filter { it.record_time.calendarDate() == key }.forEach {
+                add(CalendarRecord(Diary.WATER, it.id, "Вода · ${it.record_time.drop(11).take(5)}",
+                    mapOf("Объём, мл" to it.amount_ml.toString()), it.source == "manual"))
+            }
+            cachedMealHistory.filter { it.meal_time.calendarDate() == key }.forEach { add(it.calendarRow()) }
+        }
+        _calendarRecords.update { it.copy(date = date, rows = rows) }
+    }
+
+    internal fun saveCalendarRecord(row: CalendarRecord, values: List<String>) {
+        val state = _calendarRecords.value
+        if (state.saving || !row.editable || row !in state.rows || row.id <= 0) return
+        if (state.date != _uiState.value.goalsCalendarDetailDate) return
+        _calendarRecords.update { it.copy(saving = true, message = null) }
+        viewModelScope.launch {
+            try {
+                val queued = when (row.kind) {
+                    Diary.SLEEP -> {
+                        val record = cachedSleepList.single { it.id == row.id && it.calendarRow() == row }
+                        sleepRepository.updateSleep(row.id, record.edited(values)).getOrThrow().user_id == 0
+                    }
+                    Diary.WATER -> {
+                        require(cachedHydrationHistory.any { it.id == row.id && it.source == "manual" &&
+                            it.record_time.calendarDate() == state.date.toString() })
+                        val amount = values.single().toInt().also { require(it > 0) }
+                        hydrationRepository.updateHydration(row.id, amount, null).getOrThrow().source == "offline"
+                    }
+                    Diary.ACTIVITY -> {
+                        val record = cachedActivityHistory.single { it.id == row.id && it.calendarRow() == row }
+                        activityRepository.updateActivity(row.id, record.edited(values)).getOrThrow().user_id == 0
+                    }
+                    Diary.MEAL -> {
+                        val record = cachedMealHistory.single { it.id == row.id && it.calendarRow() == row }
+                        mealRepository.updateMeal(row.id, record.edited(values)).getOrThrow().user_id == 0
+                    }
+                }
+                _calendarRecords.value = CalendarRecords()
+                dismissGoalsCalendarDayDetail()
+                if (queued) {
+                    _uiState.update { it.copy(quickActionMessage = "Изменения в очереди синхронизации") }
+                } else {
+                    AppRefreshBus.notifyDataChanged()
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val message = if (e is IllegalArgumentException || e is java.time.DateTimeException)
+                    "Проверьте значения и время в формате ЧЧ:ММ."
+                else "Не удалось сохранить запись. Обновите данные и повторите попытку."
+                _calendarRecords.update { it.copy(saving = false, message = message) }
+            }
+        }
+    }
     private var cachedActivityHistory: List<ActivityDto> = emptyList()
     private var cachedSleepList: List<com.example.healtapp.data.network.dto.sleep.SleepDto> = emptyList()
     private var cachedHydrationHistory: List<HydrationDto> = emptyList()
@@ -95,7 +157,6 @@ class DashboardViewModel @Inject constructor(
                 .debounce(900)
                 .collect {
                     loadDashboard(showFullLoading = false)
-                    loadGoalsCalendar(_uiState.value.goalsCalendarMonth)
                 }
         }
     }
@@ -103,12 +164,15 @@ class DashboardViewModel @Inject constructor(
     fun shiftGoalsCalendarMonth(delta: Int) {
         val currentMonth = java.time.YearMonth.now()
         val next = _uiState.value.goalsCalendarMonth.plusMonths(delta.toLong())
-        if (delta > 0 && next.isAfter(currentMonth)) return
+        if (next.isAfter(currentMonth) || next.year < 2020) return
         _uiState.update { it.copy(goalsCalendarMonth = next, goalsCalendarSelectedDate = null) }
         loadGoalsCalendar(next)
     }
 
     fun onGoalsCalendarDayClick(date: LocalDate) {
+        if (date.isAfter(LocalDate.now()) || _calendarRecords.value.saving) return
+        _calendarRecords.value = CalendarRecords()
+        showRecords(date)
         _uiState.update {
             it.copy(
                 goalsCalendarSelectedDate = date,
@@ -118,36 +182,40 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun dismissGoalsCalendarDayDetail() {
+        if (_calendarRecords.value.saving) return
         _uiState.update { it.copy(goalsCalendarDetailDate = null) }
     }
 
     private fun loadGoalsCalendar(month: YearMonth) {
-        viewModelScope.launch {
-            val monthChanged = lastCalendarMonth != month
-            if (monthChanged || _uiState.value.goalsCalendarDays.isEmpty()) {
-                _uiState.update { it.copy(goalsCalendarLoading = true, goalsCalendarMonth = month) }
-            }
-            lastCalendarMonth = month
+        calendarJob?.cancel()
+        calendarJob = viewModelScope.launch {
+            _uiState.update { it.copy(goalsCalendarLoading = true) }
             runCatching {
-                dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue)
-            }.onSuccess { resp ->
+                val current = dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue)
+                val previous = month.minusMonths(1)
+                val overlap = if (previous.year >= 2020 && month.atDay(1).dayOfWeek.value > 1) {
+                    runCatching { dashboardApi.getGoalsCalendar(previous.year, previous.monthValue).days }
+                        .getOrDefault(emptyList()).takeLast(6)
+                } else emptyList()
+                overlap + current.days
+            }.onSuccess { days ->
+                if (!isActive || _uiState.value.goalsCalendarMonth != month) return@launch
                 _uiState.update { state ->
                     applyLiveDashboardPatches(
                         state.copy(
-                            goalsCalendarDays = resp.days,
+                            goalsCalendarDays = days,
                             goalsCalendarLoading = false,
                         ),
                     )
                 }
             }.onFailure {
-                _uiState.update { it.copy(goalsCalendarLoading = false) }
+                if (isActive) _uiState.update { it.copy(goalsCalendarLoading = false, error = "Не удалось обновить календарь") }
             }
         }
     }
 
     fun refresh() {
         loadDashboard(showFullLoading = false)
-        loadGoalsCalendar(_uiState.value.goalsCalendarMonth)
     }
 
     fun refreshLiveSteps(showMessage: Boolean = false) {
@@ -734,6 +802,7 @@ class DashboardViewModel @Inject constructor(
         cachedSleepList = extras.sleepList
         cachedHydrationHistory = extras.hydrationHistory
         cachedMealHistory = extras.mealHistory
+        _uiState.value.goalsCalendarDetailDate?.let(::showRecords)
         val stepsToday = _uiState.value.stepsToday
         val weekly = WeeklySummaryCalculator.compute(
             sleeps = extras.sleepList,

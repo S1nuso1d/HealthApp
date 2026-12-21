@@ -45,6 +45,7 @@ import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.iconTintColor
 import com.example.healtapp.core.ui.theme.themedCardBlue
 import com.example.healtapp.data.network.dto.activity.ActivityDto
+import com.example.healtapp.features.activity.presentation.ActivityStepsHelper
 import com.example.healtapp.features.activity.live.WorkoutNotesCodec
 import com.example.healtapp.features.activity.presentation.activityTitleFromApi
 import com.example.healtapp.features.activity.presentation.trainingFormFieldsFor
@@ -176,10 +177,15 @@ fun ActivityTrainingHistoryRow(
     onOpen: (() -> Unit)? = null,
     showSourceBadge: Boolean = false,
 ) {
-    val title = activityTitleFromApi(activity.activity_type)
+    val snapshot = ActivityStepsHelper.isDailySteps(activity)
+    val title = if (snapshot) "Шаги за день" else activityTitleFromApi(activity.activity_type)
     val icon = trainingIconForSlug(activity.activity_type)
     val meta = buildString {
-        append("${activity.duration_minutes} мин")
+        if (!snapshot) append("${activity.duration_minutes} мин")
+        activity.steps?.let {
+            if (isNotEmpty()) append(" · ")
+            append("Шаги: ${formatStepsCount(it)}")
+        }
         activity.calories_burned?.let { append(" · ~${it.toInt()} ккал") }
         activity.distance_km?.let { d ->
             if (d > 0f) append(" · ${"%.1f".format(d)} км")
@@ -198,13 +204,6 @@ fun ActivityTrainingHistoryRow(
         ) {
             Box(
                 modifier = Modifier
-                    .width(4.dp)
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(brandingGradient())),
-            )
-            Box(
-                modifier = Modifier
                     .size(44.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(Brush.linearGradient(iconGrad)),
@@ -215,7 +214,7 @@ fun ActivityTrainingHistoryRow(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
+                    .then(if (!snapshot && onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
@@ -232,10 +231,14 @@ fun ActivityTrainingHistoryRow(
                 )
                 Text(
                     text = buildString {
-                        append(activity.start_time.take(16).replace('T', ' '))
-                        if (showSourceBadge || activity.source.contains("health", ignoreCase = true)) {
-                            append(" · Health Connect")
-                        }
+                        append(activity.start_time.take(if (snapshot) 10 else 16).replace('T', ' '))
+                        append(" · ")
+                        append(when {
+                            showSourceBadge || ActivityStepsHelper.isHealthConnectSource(activity) -> "Health Connect"
+                            activity.source == "manual" -> "Вручную"
+                            activity.source == "gps" -> "GPS"
+                            else -> activity.source.ifBlank { "Источник не указан" }
+                        })
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = contentSecondaryColor(),
@@ -250,7 +253,7 @@ fun ActivityTrainingHistoryRow(
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
+            if (!snapshot) Column(horizontalAlignment = Alignment.End) {
                 TextButton(onClick = onEdit, modifier = Modifier.padding(0.dp)) {
                     Text("Изм.")
                 }

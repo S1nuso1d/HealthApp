@@ -26,6 +26,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.example.healtapp.features.sleep.ui.components.SleepTimeDial
+import com.example.healtapp.features.sleep.ui.components.sleepInputIssue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -116,6 +121,8 @@ fun SleepScreen(
     var editQuality by remember { mutableStateOf("") }
     var editNote by remember { mutableStateOf("") }
 
+    LaunchedEffect(uiState.editRevision) { recordToEdit = null }
+
     LaunchedEffect(uiState.snackMessage) {
         uiState.snackMessage?.let {
             snackbarHostState.showSnackbar(it)
@@ -153,6 +160,7 @@ fun SleepScreen(
 
                     WeeklySleepBarChart(
                         days = uiState.weeklySleep,
+                        records = uiState.records,
                         goalHours = uiState.targetSleepHours,
                     )
                 }
@@ -217,7 +225,8 @@ fun SleepScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     } else {
-                        uiState.records.forEach { record ->
+                        var visibleCount by rememberSaveable { mutableStateOf(20) }
+                        uiState.records.take(visibleCount).forEach { record ->
                             SleepHistoryRow(
                                 record = record,
                                 onEdit = {
@@ -225,11 +234,14 @@ fun SleepScreen(
                                     editDate = record.date
                                     editStart = record.startTime
                                     editEnd = record.endTime
-                                    editQuality = record.qualityScore.toString()
+                                    editQuality = if (record.hasQuality) record.qualityScore.toString() else ""
                                     editNote = record.note
                                 },
                                 onDelete = { recordToDelete = record },
                             )
+                        }
+                        if (visibleCount < uiState.records.size) {
+                            TextButton(onClick = { visibleCount += 20 }) { Text("Показать ещё") }
                         }
                     }
                 }
@@ -263,16 +275,21 @@ fun SleepScreen(
             }
 
             recordToEdit?.let { rec ->
+                val issue = sleepInputIssue(editDate, editStart, editEnd, editQuality)
                 AlertDialog(
-                    onDismissRequest = { recordToEdit = null },
+                    onDismissRequest = { if (!uiState.isSaving) recordToEdit = null },
                     title = { Text("Редактировать сон") },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             DatePickerField(
                                 value = editDate,
                                 onValueChange = { editDate = it },
                                 label = "Дата засыпания",
                             )
+                            SleepTimeDial(editStart, editEnd, { editStart = it }, { editEnd = it }, !uiState.isSaving)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 AppTextField(
                                     editStart,
@@ -289,12 +306,14 @@ fun SleepScreen(
                             }
                             AppTextField(editQuality, { editQuality = it }, label = "Качество 0–100")
                             AppTextField(editNote, { editNote = it }, label = "Заметка")
+                            (issue ?: uiState.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         }
                     },
                     confirmButton = {
                         TextButton(
+                            enabled = !uiState.isSaving && issue == null,
                             onClick = {
-                                val q = editQuality.toIntOrNull() ?: rec.qualityScore
+                                val q = editQuality.toIntOrNull()
                                 viewModel.updateSleepRecord(
                                     id = rec.id,
                                     sleepDate = editDate,
@@ -303,12 +322,11 @@ fun SleepScreen(
                                     quality = q,
                                     note = editNote,
                                 )
-                                recordToEdit = null
                             },
                         ) { Text("Сохранить") }
                     },
                     dismissButton = {
-                        TextButton(onClick = { recordToEdit = null }) { Text("Отмена") }
+                        TextButton(enabled = !uiState.isSaving, onClick = { recordToEdit = null }) { Text("Отмена") }
                     },
                 )
             }

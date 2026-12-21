@@ -10,6 +10,7 @@ data class SleepRecordUi(
     val note: String = "",
     val sleepStartIso: String,
     val sleepEndIso: String,
+    val hasQuality: Boolean = qualityScore > 0,
 )
 
 data class SleepUiState(
@@ -33,6 +34,7 @@ data class SleepUiState(
 
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val editRevision: Int = 0,
     val error: String? = null,
     val snackMessage: String? = null,
 

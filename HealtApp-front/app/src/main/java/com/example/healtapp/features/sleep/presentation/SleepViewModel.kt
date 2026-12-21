@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -331,17 +332,23 @@ class SleepViewModel @Inject constructor(
         }
     }
 
+    private var historyJob: kotlinx.coroutines.Job? = null
+    private var originals = emptyMap<Int, com.example.healtapp.data.network.dto.sleep.SleepDto>()
+
     fun load() {
-        viewModelScope.launch {
+        historyJob?.cancel()
+        historyJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
             val sleepResult = repository.getSleepHistory()
             val profileResult = profileRepository.getMyProfile()
+            ensureActive()
 
             sleepResult.onSuccess { sleepList ->
                 val profile = profileResult.getOrNull()
                 val targetSleep = profile?.target_sleep_hours?.takeIf { it > 0f } ?: 8f
 
+                originals = sleepList.associateBy { it.id }
                 val records = sleepList.map { dto ->
                     val duration = dto.duration_hours.takeIf { it > 0f }
                         ?: SleepHelper.computeDurationHours(dto.sleep_start, dto.sleep_end)
@@ -355,13 +362,14 @@ class SleepViewModel @Inject constructor(
                         note = dto.notes.orEmpty(),
                         sleepStartIso = dto.sleep_start,
                         sleepEndIso = dto.sleep_end,
+                        hasQuality = dto.quality_score != null,
                     )
                 }.sortedByDescending { it.sleepEndIso }
 
                 val averageSleep = SleepHelper.averageHoursLast7(records)
                 val todaySleepHours = SleepHelper.todaySleepHours(records)
                 val lastNightHours = SleepHelper.lastNightHours(records)
-                val weekly = SleepHelper.weeklySleep(records, days = 30)
+                val weekly = SleepHelper.weeklySleep(records, days = 7)
 
                 val todayKey = LocalDate.now().toString()
                 val todayQualities = records
@@ -403,6 +411,7 @@ class SleepViewModel @Inject constructor(
     }
 
     fun saveSleepRecord() {
+        if (_uiState.value.isSaving) return
         viewModelScope.launch {
             val current = _uiState.value
             if (DateRules.isFutureDateString(current.sleepDateInput)) {
@@ -411,8 +420,17 @@ class SleepViewModel @Inject constructor(
                 }
                 return@launch
             }
-            val quality = current.qualityInput.toIntOrNull()?.coerceIn(0, 100) ?: 80
-            val (sleepStartIso, sleepEndIso) = buildSleepStartEndIso()
+            val quality = current.qualityInput.toIntOrNull()
+            if (current.qualityInput.isNotBlank() && (quality == null || quality !in 0..100)) {
+                _uiState.update { it.copy(error = "Качество сна должно быть от 0 до 100") }
+                return@launch
+            }
+            val (sleepStartIso, sleepEndIso) = sleepInterval(
+                current.sleepDateInput, current.sleepStartInput, current.sleepEndInput,
+            ) ?: run {
+                _uiState.update { it.copy(error = "Проверьте время сна и дату пробуждения") }
+                return@launch
+            }
 
             val request = CreateSleepRequestDto(
                 sleep_start = sleepStartIso,
@@ -456,28 +474,40 @@ class SleepViewModel @Inject constructor(
         sleepDate: String,
         sleepStart: String,
         sleepEnd: String,
-        quality: Int,
+        quality: Int?,
         note: String?,
     ) {
+        if (_uiState.value.isSaving) return
+        val original = originals[id]
+        val interval = sleepInterval(sleepDate, sleepStart, sleepEnd)
+        if (original == null || interval == null || (quality != null && quality !in 0..100)) {
+            _uiState.update { it.copy(error = "Проверьте время, дату и качество сна") }
+            return
+        }
+        fun preserveTime(old: String, new: String): String {
+            if (old.take(16) == new.take(16)) return old
+            val offset = runCatching { java.time.OffsetDateTime.parse(old).offset.id }.getOrDefault("")
+            return new + offset
+        }
         viewModelScope.launch {
-            if (DateRules.isFutureDateString(sleepDate)) {
-                _uiState.update {
-                    it.copy(error = UserFacingMessages.FUTURE_DATE_NOT_ALLOWED)
-                }
-                return@launch
-            }
-            val (startIso, endIso) = buildSleepStartEndIso(sleepDate, sleepStart, sleepEnd)
             _uiState.update { it.copy(isSaving = true, error = null) }
             val request = CreateSleepRequestDto(
-                sleep_start = startIso,
-                sleep_end = endIso,
-                quality_score = quality.coerceIn(0, 100),
+                sleep_start = preserveTime(original.sleep_start, interval.first),
+                sleep_end = preserveTime(original.sleep_end, interval.second),
+                quality_score = quality,
                 notes = note?.ifBlank { null },
-                source = "manual",
+                source = original.source ?: "manual",
+                deep_sleep_minutes = original.deep_sleep_minutes,
+                rem_sleep_minutes = original.rem_sleep_minutes,
+                awakenings_count = original.awakenings_count,
+                sleep_latency_minutes = original.sleep_latency_minutes,
+                awake_time_minutes = original.awake_time_minutes,
+                time_in_bed_minutes = original.time_in_bed_minutes,
+                day_type = original.day_type,
             )
             repository.updateSleep(id, request)
                 .onSuccess {
-                    _uiState.update { it.copy(isSaving = false, snackMessage = "Запись обновлена") }
+                    _uiState.update { it.copy(isSaving = false, editRevision = it.editRevision + 1, snackMessage = "Запись обновлена") }
                     load()
                     AppRefreshBus.notifyDataChanged()
                 }
@@ -511,31 +541,6 @@ class SleepViewModel @Inject constructor(
                 }
         }
     }
-
-    private fun buildSleepStartEndIso(): Pair<String, String> {
-        val state = _uiState.value
-        return buildSleepStartEndIso(state.sleepDateInput, state.sleepStartInput, state.sleepEndInput)
-    }
-
-    private fun buildSleepStartEndIso(
-        sleepDate: String,
-        sleepStart: String,
-        sleepEnd: String,
-    ): Pair<String, String> {
-        val day = runCatching { LocalDate.parse(sleepDate.trim()) }
-            .getOrElse { LocalDate.now().minusDays(1) }
-            .let(DateRules::clampToTodayOrPast)
-        val startTime = parseTime(sleepStart)
-        val endTime = parseTime(sleepEnd)
-        val startLdt = LocalDateTime.of(day, startTime)
-        val endDay = if (endTime.isAfter(startTime)) day else day.plusDays(1)
-        val endLdt = LocalDateTime.of(endDay, endTime)
-        val fmt = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-        return startLdt.format(fmt) to endLdt.format(fmt)
-    }
-
-    private fun parseTime(value: String): LocalTime =
-        runCatching { LocalTime.parse(value.trim()) }.getOrElse { LocalTime.of(23, 30) }
 
     private fun formatTimeForDisplay(iso: String): String {
         val trimmed = iso.trim()

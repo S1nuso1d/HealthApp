@@ -47,6 +47,11 @@ data class MealUiState(
     val dayCaffeineTotal: Float = 0f,
 
     val foodSearchQuery: String = "",
+    val myFoods: List<FoodCatalogItemDto> = emptyList(),
+    val favoriteFoods: List<FoodCatalogItemDto> = emptyList(),
+    val recentQueries: List<String> = emptyList(),
+    val libraryError: String? = null,
+    val loadingLibrary: Boolean = false,
     val foodSearchResults: List<FoodCatalogItemDto> = emptyList(),
     val isFoodSearchLoading: Boolean = false,
     val foodSearchError: String? = null,

@@ -15,6 +15,8 @@ import com.example.healtapp.data.network.api.ExportApi
 import com.example.healtapp.data.network.dto.profile.ProfileDto
 import com.example.healtapp.core.ui.theme.ThemeMode
 import com.example.healtapp.data.preferences.ThemePreferences
+import com.example.healtapp.data.preferences.ChartMetric
+import com.example.healtapp.data.preferences.ChartStyle
 import com.example.healtapp.core.common.UserFacingMessages
 import com.example.healtapp.data.preferences.TokenStorage
 import com.example.healtapp.domain.repository.AuthRepository
@@ -71,6 +73,17 @@ class ProfileEditViewModel @Inject constructor(
                 _uiState.update { it.copy(themeMode = mode) }
             }
         }
+    }
+
+    val whiteBottomBar = themePreferences.whiteBottomBar
+    val charts = themePreferences.charts
+
+    fun setChart(metric: ChartMetric, style: ChartStyle) {
+        viewModelScope.launch { themePreferences.setChart(metric, style) }
+    }
+
+    fun setWhiteBottomBar(white: Boolean) {
+        viewModelScope.launch { themePreferences.setWhiteBottomBar(white) }
     }
 
     fun setThemeMode(mode: ThemeMode) {

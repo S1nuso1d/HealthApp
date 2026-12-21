@@ -1,33 +1,25 @@
 package com.example.healtapp.features.meal.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalFocusManager
+import com.example.healtapp.features.meal.presentation.MealViewModel
+import com.example.healtapp.data.preferences.sameFood
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppMessageBanner
@@ -50,6 +42,10 @@ import kotlinx.coroutines.delay
 fun MealSearchSheet(
     visible: Boolean,
     mealSlotLabel: String,
+    viewModel: MealViewModel,
+    requestPhoto: Boolean,
+    onPhotoHandled: () -> Unit,
+    onManageDishes: () -> Unit,
     uiState: MealUiState,
     savedDishes: List<SavedDishDto> = emptyList(),
     onDismiss: () -> Unit,
@@ -82,174 +78,204 @@ fun MealSearchSheet(
     ) -> Unit = { _, _, _, _, _, _, _, _ -> },
 ) {
     if (!visible) return
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    LaunchedEffect(uiState.foodSearchQuery) {
-        delay(450)
-        onSearchDebounced()
+    var libraryTab by remember { mutableIntStateOf(0) }
+    var searching by remember { mutableStateOf(false) }
+    var filter by remember { mutableIntStateOf(0) }
+    var manual by remember { mutableStateOf(false) }
+    var camera by remember { mutableStateOf(requestPhoto) }
+    val selected = uiState.mealName.isNotBlank() || manual
+    val query = uiState.foodSearchQuery.trim()
+    val filters = listOf("Все", "Избранное", "Мои продукты")
+    val tabs = listOf("Избранное", "Мои продукты", "Мои блюда")
+    val slot = when (mealSlotLabel) {
+        "Перекус" -> "перекус"
+        else -> mealSlotLabel.lowercase()
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            MealSheetHeader(
-                title = "Добавить в $mealSlotLabel",
-                subtitle = "Поиск по каталогу или сканирование штрихкода",
-                icon = Icons.Filled.Restaurant,
-                onDismiss = onDismiss,
-            )
+    LaunchedEffect(requestPhoto) {
+        if (requestPhoto) {
+            camera = true
+            onPhotoHandled()
+        }
+    }
+    LaunchedEffect(searching, query, filter, selected) {
+        if (searching && !selected && filter == 0 && query.length >= 2) {
+            delay(450)
+            onSearchDebounced()
+        }
+    }
+    fun back() {
+        when {
+            uiState.isSaving -> Unit
+            selected -> {
+                manual = false
+                viewModel.clearMealSearchSelection()
+            }
+            searching -> {
+                searching = false
+                filter = 0
+                viewModel.clearFoodSearch()
+            }
+            else -> onDismiss()
+        }
+    }
 
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Dialog(onDismissRequest = ::back, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        BackHandler { back() }
+        val focus = LocalFocusManager.current
+        val requester = remember { FocusRequester() }
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = ::back) { Icon(Icons.Filled.Close, "Назад") }
+                    Text(
+                        if (searching && !selected) "Поиск продуктов" else "Добавить в $slot",
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                }
+                if (searching && !selected) FoodTabs(filters, filter) { index ->
+                    filter = index
+                    onQueryChange(uiState.foodSearchQuery)
+                }
+                val scroll = rememberScrollState()
+                LaunchedEffect(selected, searching, libraryTab, filter, query) { scroll.scrollTo(0) }
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (uiState.isFoodSearchLoading || uiState.loadingLibrary) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    uiState.foodSearchError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (selected) {
+                        val item = uiState.selectedCatalogItem
+                        if (item?.source == "ai_photo") {
+                            Text("Оценка по фото приблизительная. Проверьте название, порцию и КБЖУ.")
+                        }
+                        if (item == null || item.source == "ai_photo") {
+                            AppTextField(uiState.mealName, viewModel::updateMealName, "Название")
+                        } else {
+                            Text(item.name, style = MaterialTheme.typography.titleMedium)
+                            Text(item.macroSubtitle(), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (uiState.servingOptions.isNotEmpty()) {
+                            MealServingPicker(uiState.servingOptions, uiState.selectedServingIndex, uiState.portionMultiplier,
+                                onSelectServing, onMultiplierChange)
+                        }
+                        if (item == null || item.source == "ai_photo") {
+                            AppTextField(uiState.calories, viewModel::updateCalories, "Ккал за порцию")
+                            AppTextField(uiState.protein, viewModel::updateProtein, "Белки, г")
+                            AppTextField(uiState.fat, viewModel::updateFat, "Жиры, г")
+                            AppTextField(uiState.carbs, viewModel::updateCarbs, "Углеводы, г")
+                        } else {
+                            Text("За порцию: ${uiState.calories.ifBlank { "—" }} ккал")
+                            FavoriteButton(item, uiState, viewModel)
+                        }
+                        if (item?.needsCompletion == true) {
+                            AppButton("Дополнить БЖУ", onOpenMacroCompletion, isSecondary = true)
+                        }
+                        val numbers = listOf(uiState.calories, uiState.protein, uiState.fat, uiState.carbs)
+                        val valid = numbers.all { value -> value.isBlank() || value.toFloatOrNull()?.let { it.isFinite() && it >= 0 } == true }
+                        if (!valid) Text("Введите неотрицательные числа через точку", color = MaterialTheme.colorScheme.error)
+                        AppButton(
+                            text = if (uiState.isSaving) "Добавляем…" else "Добавить в $slot",
+                            onClick = onAddToDiary,
+                            enabled = valid && uiState.mealName.isNotBlank() && (!manual || uiState.calories.isNotBlank()) &&
+                                !uiState.isSaving && !uiState.isFoodSearchLoading,
+                        )
+                    } else {
+                        if (uiState.libraryError != null) {
+                            TextButton(onClick = viewModel::refreshFoodLibrary) { Text("${uiState.libraryError} · Повторить") }
+                        }
+                        val items = when {
+                            searching && filter == 0 -> uiState.foodSearchResults
+                            searching && filter == 1 || !searching && libraryTab == 0 -> uiState.favoriteFoods
+                            searching || libraryTab == 1 -> uiState.myFoods
+                            else -> emptyList()
+                        }.filter { !searching || filter == 0 || it.name.contains(query, true) || it.brand.orEmpty().contains(query, true) }
+                        if (searching && query.isEmpty() && filter == 0 && uiState.recentQueries.isNotEmpty()) {
+                            SectionHeader("Недавние запросы")
+                            uiState.recentQueries.forEach { term -> TextButton(onClick = { onQueryChange(term) }) { Text(term) } }
+                        }
+                        if (items.isNotEmpty()) SectionHeader(if (searching || uiState.foodSearchResults.isNotEmpty()) "Результаты" else tabs[libraryTab])
+                        items.forEach { item ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) { MealFoodCatalogHitRow(item) { onSelectFood(item) } }
+                                FavoriteButton(item, uiState, viewModel)
+                            }
+                        }
+                        if (items.isEmpty() && !uiState.loadingLibrary && !uiState.isFoodSearchLoading &&
+                            !(searching && filter == 0) && (searching || libraryTab != 2)) {
+                            Text(if (searching) "Нет совпадений" else if (libraryTab == 0) "Отметьте продукты сердцем в поиске" else "Своих продуктов пока нет")
+                        }
+                        if (!searching && libraryTab == 0) {
+                            val recent = uiState.mealHistory.distinctBy { it.name.lowercase() }.take(8)
+                            if (recent.isNotEmpty()) SectionHeader("Недавние продукты")
+                            recent.forEach { meal ->
+                                AppCard(onClick = { viewModel.selectRecentMeal(meal) }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(meal.name, style = MaterialTheme.typography.titleSmall)
+                                            Text(meal.calories?.let { "${it.toInt()} ккал за порцию" } ?: "Калорийность не указана",
+                                                style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Icon(Icons.Filled.Add, "Выбрать")
+                                    }
+                                }
+                            }
+                        }
+                        if (!searching && libraryTab == 2 || searching && filter == 0 && query.length >= 2 && savedDishes.isNotEmpty()) {
+                            SectionHeader("Мои блюда")
+                            savedDishes.forEach { dish ->
+                                AppCard(onClick = { onSelectSavedDish(dish) }) { Text(dish.name) }
+                            }
+                            AppButton("Создать или изменить блюдо", onManageDishes, isSecondary = true)
+                        } else {
+                            AppButton("Создать продукт", onOpenAddCustomFood, isSecondary = true)
+                            TextButton(onClick = { viewModel.clearFoodSearch(); manual = true }) { Text("Ввести калории вручную") }
+                        }
+                    }
+                }
+                if (!selected && searching) {
                     AppTextField(
                         value = uiState.foodSearchQuery,
                         onValueChange = onQueryChange,
                         label = "Название продукта",
                         leadingIcon = Icons.Filled.Search,
+                        imeAction = ImeAction.Search,
+                        keyboardActions = KeyboardActions(onSearch = {
+                            focus.clearFocus()
+                            if (filter == 0) onSearchNow()
+                        }),
+                        trailingIcon = { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, "Очистить") } },
+                        modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        AppButton(
-                            text = if (uiState.isFoodSearchLoading) "Ищем…" else "Найти",
-                            onClick = onSearchNow,
-                            enabled = !uiState.isFoodSearchLoading,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AppButton(
-                            text = "Штрихкод",
-                            onClick = onOpenBarcode,
-                            enabled = !uiState.isFoodSearchLoading,
-                            isSecondary = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    AppButton(
-                        text = "Свой продукт",
-                        onClick = onOpenAddCustomFood,
-                        isSecondary = true,
-                    )
-                }
-            }
-
-            uiState.foodSearchError?.let {
-                AppMessageBanner(text = it, type = AppMessageType.Error)
-            }
-            uiState.error?.let {
-                AppMessageBanner(text = it, type = AppMessageType.Error)
-            }
-
-            if (uiState.isFoodSearchLoading) {
-                CircularProgressIndicator(
-                    Modifier
-                        .size(32.dp)
-                        .align(Alignment.CenterHorizontally),
-                )
-            }
-
-            AnimatedVisibility(
-                visible = savedDishes.isNotEmpty(),
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(title = "Мои блюда", subtitle = "Готовые составные блюда")
-                    savedDishes.forEach { dish ->
-                        AppCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = dish.name,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                AppButton(
-                                    text = "Выбрать",
-                                    onClick = { onSelectSavedDish(dish) },
-                                    isSecondary = true,
-                                )
+                    LaunchedEffect(Unit) { requester.requestFocus() }
+                } else if (!selected) {
+                    FoodTabs(tabs, libraryTab) { libraryTab = it }
+                    Row(Modifier.fillMaxWidth()) {
+                        listOf("Поиск" to Icons.Filled.Search, "Штрихкод" to Icons.Filled.QrCodeScanner, "Камера" to Icons.Filled.PhotoCamera)
+                            .forEachIndexed { index, (title, icon) ->
+                                TextButton(modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp),
+                                    enabled = !uiState.isFoodSearchLoading, onClick = {
+                                        when (index) {
+                                            0 -> searching = true
+                                            1 -> onOpenBarcode()
+                                            else -> camera = true
+                                        }
+                                    }) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Icon(icon, null)
+                                        Text(title, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
                             }
-                        }
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = uiState.foodSearchResults.isNotEmpty(),
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionHeader(
-                        title = "Результаты",
-                        subtitle = "Open Food Facts и ваш каталог",
-                    )
-                    uiState.foodSearchResults.take(16).forEach { hit ->
-                        MealFoodCatalogHitRow(
-                            hit = hit,
-                            onClick = { onSelectFood(hit) },
-                        )
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = uiState.mealName.isNotBlank(),
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                AppCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            text = "Выбрано: ${uiState.mealName}",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        if (uiState.servingOptions.isNotEmpty()) {
-                            MealServingPicker(
-                                servings = uiState.servingOptions,
-                                selectedIndex = uiState.selectedServingIndex,
-                                portionMultiplier = uiState.portionMultiplier,
-                                onSelectServing = onSelectServing,
-                                onMultiplierChange = onMultiplierChange,
-                            )
-                        }
-                        if (uiState.selectedCatalogItem?.needsCompletion == true) {
-                            AppMessageBanner(
-                                text = "У продукта неполное КБЖУ — дополните и сохраните в каталог",
-                                type = AppMessageType.Warning,
-                            )
-                            AppButton(
-                                text = "Дополнить БЖУ",
-                                onClick = onOpenMacroCompletion,
-                                enabled = !uiState.isCatalogSaving,
-                                isSecondary = true,
-                            )
-                        }
-                        AppButton(
-                            text = if (uiState.isSaving) "Добавляем…" else "Добавить в $mealSlotLabel",
-                            onClick = onAddToDiary,
-                            enabled = !uiState.isSaving && !uiState.isFoodSearchLoading,
-                        )
                     }
                 }
             }
         }
+        if (camera) MealPhotoPrompt(onDismiss = { camera = false }, onPhoto = viewModel::recognizeFoodFromPhoto)
     }
 
     FoodMacroCompletionSheet(
@@ -268,4 +294,29 @@ fun MealSearchSheet(
         onDismiss = onDismissAddCustomFood,
         onSave = onSaveCustomFood,
     )
+}
+
+@Composable
+private fun FavoriteButton(item: FoodCatalogItemDto, state: MealUiState, viewModel: MealViewModel) {
+    val favorite = state.favoriteFoods.any { it.sameFood(item) }
+    IconButton(onClick = { viewModel.toggleFavorite(item) }, enabled = !state.loadingLibrary && state.libraryError != "Избранное недоступно") {
+        Icon(if (favorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+            if (favorite) "Убрать из избранного" else "В избранное")
+    }
+}
+
+@Composable
+private fun FoodTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { i, label ->
+            Column(Modifier.weight(1f)) {
+                TextButton(onClick = { onSelect(i) }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(2.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelMedium,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        color = if (i == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (i == index) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
 }
