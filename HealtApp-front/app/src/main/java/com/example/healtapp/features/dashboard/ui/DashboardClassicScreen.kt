@@ -40,8 +40,6 @@ import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.features.dashboard.presentation.DashboardUiState
 import com.example.healtapp.features.dashboard.presentation.DashboardViewModel
-import com.example.healtapp.features.dashboard.presentation.DayInsightBuilder
-import com.example.healtapp.features.dashboard.ui.components.DashboardDayInsightCard
 import com.example.healtapp.features.dashboard.ui.components.DashboardGoalsCalendarBlock
 import com.example.healtapp.features.dashboard.ui.components.DashboardHabitExperimentCard
 import com.example.healtapp.features.dashboard.ui.components.TodayHeader
@@ -210,9 +208,6 @@ fun DashboardClassicScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                        }
-                        DayInsightBuilder.insight(uiState, isEvening)?.let { insight ->
-                            DashboardDayInsightCard(insight = insight)
                         }
 
                     }
