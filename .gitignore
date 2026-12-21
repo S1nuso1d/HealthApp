@@ -62,3 +62,14 @@ tools/
 .serena/project.local.yml
 graphify-out/
 .h04-e2e/
+
+# Database backups and sidecar files
+*.db
+*.db.*
+*.db-*
+*.sqlite
+*.sqlite.*
+*.sqlite-*
+*.sqlite3
+*.sqlite3.*
+*.sqlite3-*
