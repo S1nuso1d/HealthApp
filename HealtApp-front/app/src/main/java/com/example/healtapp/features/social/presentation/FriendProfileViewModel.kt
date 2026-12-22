@@ -3,6 +3,7 @@ package com.example.healtapp.features.social.presentation
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.healtapp.core.common.UserFacingMessages
 import com.example.healtapp.data.preferences.TokenStorage
 import com.example.healtapp.data.network.dto.social.FriendAchievementDto
 import com.example.healtapp.data.network.dto.social.FriendActivityDto
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import retrofit2.HttpException
 
 data class FriendProfileUiState(
     val isLoading: Boolean = true,
@@ -73,9 +75,11 @@ class FriendProfileViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            error = e.message?.takeIf { msg ->
-                                msg.contains("403") || msg.contains("404") || msg.contains("недоступ")
-                            } ?: (e.message ?: "Профиль скрыт настройками приватности"),
+                            error = if (e is HttpException && (e.code() == 404 || e.code() == 403)) {
+                                "Профиль недоступен."
+                            } else {
+                                UserFacingMessages.fromThrowable(e, "Не удалось загрузить профиль.")
+                            },
                         )
                     }
                 }

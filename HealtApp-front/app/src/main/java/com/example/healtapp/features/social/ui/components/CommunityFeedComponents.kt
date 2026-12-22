@@ -782,7 +782,7 @@ private fun CommunityReactionRow(
                 IconButton(onClick = { showReactions = !showReactions }) {
                     Icon(
                         Icons.Outlined.FavoriteBorder,
-                        contentDescription = "Реакции",
+                        contentDescription = if (showReactions) "Скрыть выбор реакции" else "Открыть выбор реакции",
                         tint = if (myReaction != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

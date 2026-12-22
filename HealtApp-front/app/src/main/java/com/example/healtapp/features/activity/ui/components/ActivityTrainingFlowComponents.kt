@@ -373,7 +373,7 @@ private fun CatalogTypeCard(
                 IconButton(onClick = onToggleFavorite, modifier = Modifier.size(36.dp)) {
                     Icon(
                         if (isFavorite) Icons.Filled.Star else Icons.Filled.StarBorder,
-                        contentDescription = "Избранное",
+                        contentDescription = if (isFavorite) "Удалить из избранного: ${type.titleRu}" else "Добавить в избранное: ${type.titleRu}",
                         tint = if (isFavorite) MaterialTheme.colorScheme.primary else contentSecondaryColor(),
                     )
                 }

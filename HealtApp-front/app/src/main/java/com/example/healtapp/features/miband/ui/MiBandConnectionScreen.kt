@@ -8,9 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bluetooth
@@ -31,7 +29,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.FeatureCardDivider
 import com.example.healtapp.core.ui.components.FeatureGlassCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
@@ -62,13 +59,8 @@ fun MiBandConnectionScreen(
         subtitle = "Прямое подключение по Bluetooth Low Energy",
         icon = Icons.Filled.Watch,
         onBack = onBack,
-        heroFooter = {
-            Spacer(Modifier.height(10.dp))
-            FeatureHeroChip(
-                label = statusLabel,
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
+        compactHeader = true,
+        compactHeaderStatus = statusLabel,
     ) {
         uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
         uiState.message?.let { FeatureInlineNotice(text = it) }

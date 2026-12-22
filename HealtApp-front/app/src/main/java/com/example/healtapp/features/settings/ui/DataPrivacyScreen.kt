@@ -2,9 +2,6 @@ package com.example.healtapp.features.settings.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Policy
@@ -14,7 +11,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
@@ -26,7 +22,6 @@ import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.FeatureGlassCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
@@ -59,13 +54,8 @@ fun DataPrivacyScreen(
         subtitle = "Данные, аккаунт и удаление",
         icon = Icons.Filled.Policy,
         onBack = onBack,
-        heroFooter = {
-            Spacer(Modifier.height(10.dp))
-            FeatureHeroChip(
-                label = "Защита аккаунта",
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
+        compactHeader = true,
+        compactHeaderStatus = "Защита аккаунта",
     ) {
         SettingsCapabilityPanel(
             title = "Ваши данные под контролем",

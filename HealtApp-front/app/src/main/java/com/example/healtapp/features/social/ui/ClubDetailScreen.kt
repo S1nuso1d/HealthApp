@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.EmptyStateCard
+import com.example.healtapp.core.ui.components.ErrorStateView
 import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
@@ -219,6 +220,19 @@ fun ClubDetailScreen(
                         )
                         else -> ClubSettingsTab(club = club, viewModel = viewModel)
                     }
+                }
+            }
+            else -> {
+                FeatureScreenShell(
+                    title = "Клуб",
+                    subtitle = "",
+                    icon = Icons.Filled.Groups,
+                    onBack = onBack,
+                ) {
+                    ErrorStateView(
+                        message = "Клуб недоступен.",
+                        onRetry = { viewModel.loadClubDetail(clubId) },
+                    )
                 }
             }
         }

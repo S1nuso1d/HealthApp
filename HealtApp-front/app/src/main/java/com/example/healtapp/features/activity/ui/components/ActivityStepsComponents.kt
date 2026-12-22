@@ -128,8 +128,8 @@ fun ActivityStepsHeroCard(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         ActivityDailyMetric("${formatStepsCount(steps)} шаг.", Icons.AutoMirrored.Filled.DirectionsWalk, accent)
-                        ActivityDailyMetric("$minutes мин.", Icons.Filled.Timer, accent)
-                        if (!gentle) ActivityDailyMetric("$calories ккал", Icons.Filled.LocalFireDepartment, energyAccent)
+                        ActivityDailyMetric("$minutes мин. тренировок", Icons.Filled.Timer, accent)
+                        if (!gentle) ActivityDailyMetric("≈ $calories ккал", Icons.Filled.LocalFireDepartment, energyAccent)
                     }
                     ActivitySummaryRings(
                         stepsProgress = if (stepsGoal > 0) stepsToday / stepsGoal.toFloat() else null,
@@ -148,6 +148,14 @@ fun ActivityStepsHeroCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+
+        TextButton(onClick = onSyncHealthConnect, enabled = !isSaving) {
+            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Синхронизировать шаги", modifier = Modifier.padding(start = 8.dp))
+        }
+        TextButton(onClick = onSyncWorkoutsFromHealthConnect, enabled = !isSaving) {
+            Text("Импортировать тренировки")
         }
 
         healthConnectSteps?.let { hc ->

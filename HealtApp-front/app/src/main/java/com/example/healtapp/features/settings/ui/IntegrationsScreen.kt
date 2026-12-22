@@ -6,9 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restaurant
@@ -35,7 +32,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.FeatureCollapsibleCard
 import com.example.healtapp.core.ui.components.FeatureGlassCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
@@ -44,6 +40,7 @@ import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
+import com.example.healtapp.data.healthconnect.stepWriterLabel
 import com.example.healtapp.features.settings.presentation.IntegrationsViewModel
 import com.example.healtapp.features.settings.ui.components.SettingsCapabilityPanel
 import com.example.healtapp.features.settings.ui.components.SettingsInfoText
@@ -92,13 +89,8 @@ fun IntegrationsScreen(
         },
         icon = Icons.Filled.Sync,
         onBack = onBack,
-        heroFooter = {
-            Spacer(Modifier.height(10.dp))
-            FeatureHeroChip(
-                label = if (connectedCount > 0) "Настроено: $connectedCount" else "Настройте сервисы",
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
+        compactHeader = true,
+        compactHeaderStatus = if (connectedCount > 0) "Настроено: $connectedCount" else "Настройте сервисы",
     ) {
         uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
         uiState.message?.let { FeatureInlineNotice(text = it) }
@@ -129,7 +121,7 @@ fun IntegrationsScreen(
         ) {
             if (!uiState.healthConnectSupported) {
                 SettingsInfoText(
-                    text = "Health Connect сейчас недоступен: для Android 13 и ниже установи приложение Health Connect из Play Маркет; на Android 14+ модуль встроен в систему.",
+                    text = "Health Connect недоступен. Для Android 9–13 нужно приложение из Google Play; на Android 14 и новее Health Connect встроен в настройки. В рабочем профиле он не поддерживается.",
                 )
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -153,7 +145,7 @@ fun IntegrationsScreen(
                     if (uiState.healthConnectCanRequestPermissions) {
                         SettingsInfoText(
                             text = if (uiState.healthConnectPermissionsGranted) {
-                                "Доступ выдан. Импорт запускается вручную и включает только разрешённые показатели. Шаги отправляются отдельно на экране «Движение»."
+                                "Доступ выдан. Ручной импорт охватывает до 30 последних дней в пределах истории, которую разрешает Health Connect. Шаги отправляются отдельно на экране «Движение»."
                             } else {
                                 "Выбери показатели, которыми хочешь поделиться с HealthApp."
                             },
@@ -173,9 +165,9 @@ fun IntegrationsScreen(
                         )
                         if (uiState.healthConnectPermissionsGranted) {
                             AppButton(
-                                text = if (uiState.isBusy) "Синхронизация…" else "Импортировать всё разрешённое",
+                                text = if (uiState.isBusy) "Синхронизация…" else "Импортировать измерения и тренировки",
                                 enabled = !uiState.isBusy,
-                                onClick = { viewModel.syncFromHealthConnect(14) },
+                                onClick = { viewModel.syncFromHealthConnect(30) },
                             )
                         }
                     }
@@ -200,7 +192,7 @@ fun IntegrationsScreen(
                         StepSourceDiagnostics.PermissionRequired -> "Разрешите чтение шагов в разделе Health Connect выше."
                         StepSourceDiagnostics.Empty -> "За последние 7 дней источники шагов не найдены. Проверьте экспорт в приложении производителя."
                         StepSourceDiagnostics.Error -> "Не получилось проверить источники. Попробуйте ещё раз."
-                        is StepSourceDiagnostics.Observed -> "Приложения-источники шагов: " + state.packages.joinToString() +
+                        is StepSourceDiagnostics.Observed -> "Источники, участвовавшие в расчёте шагов: " + state.packages.joinToString(transform = ::stepWriterLabel) +
                             ". Это не подтверждает модель браслета или его текущее подключение."
                     },
                 )

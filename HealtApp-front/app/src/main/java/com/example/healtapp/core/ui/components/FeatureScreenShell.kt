@@ -71,6 +71,8 @@ fun FeatureScreenShell(
     scrollStateKey: String? = null,
     heroActions: @Composable RowScope.() -> Unit = {},
     heroFooter: @Composable (ColumnScope.() -> Unit)? = null,
+    compactHeader: Boolean = false,
+    compactHeaderStatus: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -80,14 +82,32 @@ fun FeatureScreenShell(
             .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            FeatureHeroBar(
-                title = title,
-                subtitle = subtitle,
-                icon = icon,
-                onBack = onBack,
-                actions = heroActions,
-                footer = heroFooter,
-            )
+            if (compactHeader) {
+                Column(
+                    modifier = Modifier.padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = Dimens.ScreenPadding),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+                ) {
+                    ScreenHeader(title = title, subtitle = subtitle, icon = icon, onBackClick = onBack)
+                    if (!compactHeaderStatus.isNullOrBlank()) {
+                        Text(
+                            text = compactHeaderStatus,
+                            modifier = Modifier.padding(horizontal = Dimens.SpaceM),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = contentSecondaryColor(),
+                        )
+                    }
+                }
+            } else {
+                FeatureHeroBar(
+                    title = title,
+                    subtitle = subtitle,
+                    icon = icon,
+                    onBack = onBack,
+                    actions = heroActions,
+                    footer = heroFooter,
+                )
+            }
             val scrollState = rememberSaveableScrollState(key = scrollStateKey ?: title)
             Column(
                 modifier = Modifier

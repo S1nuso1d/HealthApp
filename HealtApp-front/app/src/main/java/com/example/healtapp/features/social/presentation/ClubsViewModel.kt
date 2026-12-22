@@ -37,7 +37,7 @@ data class ClubsUiState(
 )
 
 data class ClubDetailUiState(
-    val isLoading: Boolean = false,
+    val isLoading: Boolean = true,
     val club: ClubResponseDto? = null,
     val members: List<ClubMemberResponseDto> = emptyList(),
     val posts: List<ClubPostResponseDto> = emptyList(),
