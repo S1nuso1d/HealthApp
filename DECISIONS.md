@@ -43,3 +43,5 @@ Every registered HTTP operation recorded a successful TestClient request; 169 al
 
 ## V5.1-IT5 — staged privacy-first product updates
 Approved nine HealthApp UX/product items implemented without main layout redesign. AI phrasing optional with per-request explicit shown aggregate confirmation and validated A/B output; never free-form invented data. M04 consent has one source of truth; random encrypted opaque ref prevents SQLite numeric ID reuse inheritance. Both services default off; stage read-only acceptance before issuing import flag. Incomplete nutrition is blocked rather than silently counting unknown as zero. Isolated Receptoria clone reproduces selected pre-existing dirty source in separate baseline commit, then M04 alone; original not changed. No deployment, working migration or real device linking without separate permission.
+
+- Iteration 6: keep diary data and its replay receipt in the same transaction, derive analytics afterwards; no global receipt retention redesign. Device pending water is not added into confirmed totals, preventing display of a duplicate during lost-response races. Real-stage flags for Receptoria remain off.

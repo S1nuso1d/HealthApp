@@ -104,3 +104,7 @@ Original checkout and working database are unchanged.
 - HealthApp 360 backend PASS/2 skipped and 111 Android PASS. Receptoria 128 PASS. Both final normal/QA assemblies and lint PASS (0 errors); QA SHA recorded in ITERATION_5_SELECTED_RU.md. Current installed QA and running server left unchanged awaiting deployment approval. No working DB migration.
 
 - 22.12.2026 approved QA deployment complete: exact APK SHA installed, isolated server updated, backup verified, original listener unchanged. Real HTTP smoke and partial physical device acceptance, test@test.com restored. See docs/audit/product-quality/ITERATION_5_QA_DEPLOY_RU.md for PASS/NOT_RUN/BLOCKED scope. Receptoria disabled; no working data migration.
+
+## Iteration 6 · H08/H02 × R16/M04.2
+- Atomic diary row/receipt (water, activity, sleep) with same-key replay after sleep owner lock and rollback on receipt failure. Android scoped durable pending water queue and confirmed vs pending display; offline cold start/retry behavior covered by targeted JVM tests. No Home changes.
+- R16 peer now returns full user-entered nutrition or null, version-bound; actual synthetic ASGI import verified including zero, scaling, owner isolation, exact-once retry, stale preview. 367 unique backend PASS/2 skipped, Android 114 PASS, assembleDebug/lint 0 errors. See docs/audit/product-quality/ITERATION_6_H08_R16_RU.md. Original QA still running, no deployment/migration.

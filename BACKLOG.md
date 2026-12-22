@@ -67,3 +67,10 @@
 - [ ] Existing privacy, HC/physical Band 8, offline water and working DB orphans/migration release blockers unchanged.
 
 - [x] Iteration 5 QA deployment with backup and smoke, user account restored. Remaining full on-device cases still open: OFF retry/search scroll, overnight dates, save recovery, notification permission, recommendation evidence, visual matrix. See ITERATION_5_QA_DEPLOY_RU.md.
+
+## Iteration 6
+- [x] Atomic receipt/row for activity, hydration and sleep, SQLite concurrency and failure tests.
+- [x] Nutrition water pending state persisted and separated from confirmed total; scoped regression, same key/body.
+- [x] M04.2 actual Receptoria peer returns complete owner-authored nutrition and synthetic import succeeds; no live enable.
+- [ ] Physical offline 250 ml from Nutrition, relaunch, real reconnect/retry; PostgreSQL concurrency, receipts retained only 14 days, derived analytics post-commit recovery.
+- [ ] Actual Receptoria Telegram/Android staging gate and R16 verified ingredient database/automatic calculation; original working DB migration and previous wearable/HC criteria remain open.

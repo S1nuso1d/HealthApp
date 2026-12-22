@@ -59,3 +59,8 @@
 - Shared reduced motion and error/loading accessibility, safe sheets; no Home reorganization.
 - Deterministic owner-scoped recommendation evidence/refusal; optional consented 4-field aggregate wording with only approved A/B choices and fallback.
 - M04 default-off integration and explicit owner confirmation/revocation; actual versioned recipe, portion preview and complete-data-only atomic diary import. No unknown-as-zero, no real HealthApp data sent to Receptoria, no production deployment.
+
+## 2026-12-22 Iteration 6
+- Atomically save water, activity, sleep and idempotent response; preserve sleep overlap policy.
+- Restore pending scoped water from device queue and visibly distinguish unconfirmed versus server totals.
+- Add actual R16 cross-service ASGI scenario with complete owner-entered nutrition and stale-version rejection.
