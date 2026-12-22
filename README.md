@@ -60,3 +60,8 @@ CI объединяет несколько уровней контроля:
 ## Перед production
 
 Не используй тестовые ключи. Создай отдельные секреты, настрой HTTPS, проверь PostgreSQL migrations на копии рабочей БД, разрешения Health Connect, политику конфиденциальности, согласия на обработку данных и процесс удаления аккаунта. Смотри [`docs/RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md).
+
+
+## HealthApp V5 QA
+
+[Запуск и обновление QA через PowerShell (Windows)](docs/LAUNCH_QA_RU.md).
