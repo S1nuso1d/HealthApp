@@ -7,3 +7,10 @@ Android → HealthApp FastAPI → storage; preserve existing Compose architectur
 - Catalog: use existing service and provider clients; preserve attribution, original basis and nullable nutrients, do not persist a provider's records unless its license allows it.
 - Wearables: source-provided Health Connect records first; do not infer a hardware model from writer-app package. Gadgetbridge can serve as separate optional writer; direct BLE experimental until tested.
 - Receptoria: the previously agreed M04 read-only integration remains separate from V5, no medical-data exchange with Telegram by default.
+
+## V5.1 refinements
+- HC raw records: SDK type and UUID + data origin + last modification mapped to the existing versioned import contract. The backend scopes writes to authenticated owner and source, canonicalizes UTC and keeps a stable identity; per-record savepoints reject collisions without destroying manual/legacy rows. Daily StepsDaily retains explicit local date and measured zero, not reconstructed workouts. Raw distance/energy samples are not attributed to every overlapping workout.
+- Manual snapshot reads up to 30 permitted days; absence is not deletion. No background/automatic ingestion until a durable owner/origin/device-scoped cursor and permission-loss strategy exist. Backend accepts explicit deletion tombstones only.
+- Migration guard uses SQLite backup API, integrity/FK preflight and disposable rehearsal, no direct mutation of active working DB. Owner lock shared across sleep writes; verified SQLite tests and one concurrent PostgreSQL transaction scenario, not full production certification.
+- Android catalog clients consume stable bounded pages; local typing never automatically fans out to external providers; explicit search retries the same failed page, and selected meal numeric snapshot is independent of later catalog data.
+- UI QA is opt-in debug-only separate application ID, forced local backend, no real data by default; route audit intent works only after actual authenticated login. Route launches test render, not the normal navigation sequence or full acceptance.

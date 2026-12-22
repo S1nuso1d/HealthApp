@@ -13,3 +13,17 @@
 - [ ] HA-V5-03 physical Mi Band model/firmware and writer verification; additional devices based on measured support.
 - [x] HA-V5-05 first slice: restored verified migration graph, scoped offline replay and new JWT session origins, safe logs and WebSocket header, backend/Android regression.
 - [ ] HA-V5-05 remaining: authorized real database upgrade, legacy queue recovery UX/scope migration, initial-to-queued idempotency reuse, PostgreSQL runtime and index/performance audit, device E2E.
+
+## V5.1 - completed / remaining
+- [x] Stable Health Connect SDK record upsert path, partial grants, 30-day manual history, UTC/date validation, known legacy collision policy, historical analytics regression.
+- [ ] Android persistent per-owner/device/origin change tokens, explicit deletions/reconciliation, permission expiry/history extension and background sync; do not infer deletions from absence in a snapshot.
+- [x] Wearable author-application labels and setup/compatibility matrix.
+- [x] Actual HC step/distance/calorie import and retry, live and calendar equality; real model/firmware not inferred.
+- [ ] Physical documented model/firmware and sleep/exercise support with available source records.
+- [x] Catalogue RU search ranking; Android pagination, retry/dedup, portion/source snapshot, backend end-to-end creation/update/delete tests; provider comparison.
+- [ ] Physical nutrition device flow and live Russian product coverage/429 tests; optional USDA/FatSecret only after terms and coverage accepted.
+- [x] Strict migration rehearsal, safe SQLite backup/restore procedure, shared owner-lock and isolated PostgreSQL race.
+- [ ] Resolve existing social FKs without data loss, then separately authorize working SQLite migration; full PostgreSQL production schema/runtime acceptance still pending.
+- [x] Inventory 35 routes, nested navigation, two source-backed accessibility fixes.
+- [ ] Complete physical UI acceptance of all states/themes, tiny/large font, dialogs, screenshots before/after, real device permissions; no visual acceptance inferred from source.
+- [ ] Publish only after explicit approval and closure of release blocking checks.
