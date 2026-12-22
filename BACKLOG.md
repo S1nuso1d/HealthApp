@@ -40,3 +40,10 @@
 - [ ] Extend Activity chart server observations across imported 30-day range, make workout record and idempotency receipt transactionally consistent, test actual timeout/replay on isolated Android.
 - [ ] Health Connect is device permission, not per-account consent: on account switch a granted device can still display live steps. Add explicit scoped source identity/consent before displaying or transferring measurements across account change; no automatic import; verify cross-account privacy on real device. Actual watched model/firmware and writer app needed for compatibility.
 - [ ] Product direction: fix missing-vs-absent exposure and robust statistics first; approve one observation→evidence→optional habit check prototype before implementation. Continue actual device, font/theme, full E2E and release gates.
+
+## Third manual QA iteration
+- [x] Unified five legacy screens and profile forms/appearance, removed duplicated health actions.
+- [x] Weekly deterministic results independent of optional LLM failure; previous food entries editable via calendar; compact recent explicit search and RU/world fallback.
+- [x] Passive Xiaomi Band 8 BLE discovery, clear permission/timeout/empty/error result; Android and backend regression.
+- [ ] Physical QA of all 11 screenshots, IME/narrow layout, themes, existing calendar history edit and non-destructive delete confirmation, search result count via live provider (currently intermittent 503).
+- [ ] Verify Band 8 visibility with Mi Fitness paired; explicit authorized authenticated compatibility tests only after discovery. No measurements/sync claimed.

@@ -34,3 +34,6 @@ Seven values: bronze=0, bronze_ii=60, silver=120, gold=280, platinum=500, sapphi
 
 ## V5.1-007 — second manual QA scope
 User approved larger week rings but not Dashboard recomposition, actual provided logo in authentication, compact Activity sync/removal of duplicate import, weight trend only meaningful, inline profile settings, removal of duplicated/unused UI transfer and stories, channel terminology. Historical data, routes/contracts/internal club identifiers, main/production and schema stay untouched. Keep privacy/account deletion/permissions because health data and app-store requirements. Product analytics concept is proposal only; do not implement new inference/LLM behavior until scoped approval.
+
+## V5.1-ThirdQA — honest partial results
+Do not fail real weekly analytics when optional AI fails. Keep existing food records and move access into calendar rather than removing data. External product lookup remains explicit, no fabricated results on provider outage. Xiaomi Band 8 BLE starts with passive discovery; do not infer compatibility or transfer measurements from a visible name, require separately verified authorized pairing.

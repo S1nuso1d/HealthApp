@@ -40,3 +40,9 @@
 - Inline Profile settings, no duplicate achievement row, meaningful weight trends only, isolated profile section updates preserve unrelated manual nutrition/goals. Hide legacy file-transfer UI while preserving policy, account controls and HC.
 - User-facing Clubs renamed Channels (wire/API identifiers and prior records unchanged), compact Friends & Channels headers, Community stories hidden without deleting data.
 - Proposed explainable cross-factor evidence and single voluntary habit experiment, not implemented.
+
+## Unreleased — third manual QA (22.12.2026)
+- Compact analytics/AI/notifications/planner headers; weekly review remains usable when AI brief is unavailable.
+- Profile forms and appearance use theme-aligned surfaces, safe top margins, visual previews; duplicate Health tab actions removed.
+- Nutrition previous records now accessed and edited in calendar; explicit catalog search uses bounded RU/world fallback; recent submitted queries use chips.
+- Band 8 experimental discovery stops within ten seconds without pairing or reading measurements.

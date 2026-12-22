@@ -82,3 +82,9 @@ Original checkout and working database are unchanged.
 - QA restart explicitly approved; backup quick_check passed, same disposable DB and session key, healthz healthy, original server 8001 same PID. Verified test account profile and four diary row counts unchanged. Latest QA install and physical continuation documented separately. Production, working DB and original checkout unchanged. No push.
 
 - Final normal Android 88 tests PASS; assembleDebug and lintDebug PASS (0 errors, 182 warnings, 14 hints). Separate QA Wi-Fi apk final installed, session preserved. Auth logo/week rings/activity controls/profile/social navigation physically smoke-tested; workout details/sync and full weight UI not run. No new HC permissions/import, cross-account live source concern recorded separately. Exact user device Xiaomi Smart Band 8/Mi Fitness, official native export not shown in user's menu, model-specific support remains pending. QA report docs/audit/product-quality/ITERATION_2_QA_RU.md.
+## Third manual QA iteration
+- Updated five legacy screens; profile theme-aligned bounded forms, visual appearance previews, duplicate health actions removed only from that page.
+- Weekly UI preserves deterministic results if AI is unavailable; historical nutrition records remain editable in calendar without duplicate Earlier section.
+- Local search scope and completed-query chips; explicit RU/world fallback with shared bounded request budget. Actual external gateway intermittent (200 with 20 raw entries once, 503 later); full client did not confirm live multiple items.
+- Bounded passive Band 8 discovery (no pairing or sync), not a physical compatibility claim.
+- Full backend 249 passed/2 skipped; catalog after timeout adjustment 12 passed; Android 92 passed, assembleDebug and lintDebug 0 errors. Device QA awaiting user approval.
