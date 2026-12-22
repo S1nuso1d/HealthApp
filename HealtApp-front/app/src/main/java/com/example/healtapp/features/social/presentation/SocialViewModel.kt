@@ -311,7 +311,7 @@ class SocialViewModel @Inject constructor(
     fun createClub(name: String, description: String?, rules: String?) {
         val trimmed = name.trim()
         if (trimmed.length < 3) {
-            _uiState.update { it.copy(error = "Название клуба — минимум 3 символа") }
+            _uiState.update { it.copy(error = "Название канала — минимум 3 символа") }
             return
         }
         viewModelScope.launch {
@@ -323,7 +323,7 @@ class SocialViewModel @Inject constructor(
                     rules = rules?.trim()?.takeIf { it.isNotBlank() },
                 ),
             ).onSuccess {
-                _uiState.update { it.copy(message = "Клуб «$trimmed» создан", isLoading = false) }
+                _uiState.update { it.copy(message = "Канал «$trimmed» создан", isLoading = false) }
                 refresh()
             }.onFailure { e ->
                 _uiState.update { it.copy(isLoading = false, error = e.message) }

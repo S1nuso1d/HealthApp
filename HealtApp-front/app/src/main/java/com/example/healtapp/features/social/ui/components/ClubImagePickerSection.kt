@@ -171,7 +171,7 @@ fun ClubImagePickerSection(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = "Фото клуба",
+            text = "Фото канала",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
@@ -185,7 +185,7 @@ fun ClubImagePickerSection(
 
         Box(contentAlignment = Alignment.BottomEnd) {
             ClubPickerAvatar(
-                name = clubName.ifBlank { "Клуб" },
+                name = clubName.ifBlank { "Канал" },
                 avatarUri = avatarUri,
                 existingAvatarUrl = existingAvatarUrl,
                 size = previewSize,
@@ -269,7 +269,7 @@ private fun ClubPickerAvatar(
                 contentScale = ContentScale.Crop,
             )
         }
-        name.isNotBlank() && name != "Клуб" -> {
+        name.isNotBlank() && name != "Канал" -> {
             PersonAvatar(
                 name = name,
                 size = size,

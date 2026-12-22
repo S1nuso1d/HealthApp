@@ -88,7 +88,7 @@ fun ClubDetailScreen(
         when {
             uiState.isLoading && club == null -> {
                 FeatureScreenShell(
-                    title = "Клуб",
+                    title = "Канал",
                     subtitle = "Загрузка…",
                     icon = Icons.Filled.Groups,
                     onBack = onBack,
@@ -117,7 +117,7 @@ fun ClubDetailScreen(
                             IconButton(onClick = { viewModel.leaveClub(clubId) { onBack() } }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.ExitToApp,
-                                    contentDescription = "Выйти из клуба",
+                                    contentDescription = "Выйти из канала",
                                     tint = heroContentColor(),
                                 )
                             }
@@ -147,7 +147,7 @@ fun ClubDetailScreen(
                         AppCard {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text(
-                                    text = "Открытый клуб",
+                                    text = "Открытый канал",
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
                                 )
@@ -157,7 +157,7 @@ fun ClubDetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 AppButton(
-                                    text = "Вступить в клуб",
+                                    text = "Вступить в канал",
                                     onClick = { viewModel.joinClub(clubId) },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -169,7 +169,7 @@ fun ClubDetailScreen(
                         AppCard {
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
-                                    text = "Правила клуба",
+                                    text = "Правила канала",
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.primary,
@@ -224,13 +224,13 @@ fun ClubDetailScreen(
             }
             else -> {
                 FeatureScreenShell(
-                    title = "Клуб",
+                    title = "Канал",
                     subtitle = "",
                     icon = Icons.Filled.Groups,
                     onBack = onBack,
                 ) {
                     ErrorStateView(
-                        message = "Клуб недоступен.",
+                        message = "Канал недоступен.",
                         onRetry = { viewModel.loadClubDetail(clubId) },
                     )
                 }
@@ -287,7 +287,7 @@ private fun BoxScope.ClubInviteFab(clubName: String) {
                 type = "text/plain"
                 putExtra(
                     android.content.Intent.EXTRA_TEXT,
-                    "Присоединяйся к клубу «$clubName» в HealthSync!",
+                    "Присоединяйся к каналу «$clubName» в HealthSync!",
                 )
             }
             context.startActivity(android.content.Intent.createChooser(intent, "Пригласить"))
@@ -306,7 +306,7 @@ private fun ClubFeedTab(
     viewModel: ClubsViewModel,
 ) {
     SectionHeader(
-        title = "Лента клуба",
+        title = "Лента канала",
         subtitle = if (isMember) {
             "Всего: ${posts.size} · нажмите +, чтобы опубликовать"
         } else {
@@ -320,7 +320,7 @@ private fun ClubFeedTab(
             text = if (isMember) {
                 "Начните обсуждение или поделитесь достижением — кнопка + внизу справа."
             } else {
-                "Пока нет публикаций в этом клубе."
+                "Пока нет публикаций в этом канале."
             },
             icon = Icons.Filled.Chat,
         )
@@ -510,7 +510,7 @@ private fun ClubMemberRow(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "Исключить из клуба",
+                                    "Исключить из канала",
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             },
@@ -549,7 +549,7 @@ private fun ClubSettingsTab(
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SectionHeader(
-            title = "Настройки клуба",
+            title = "Настройки канала",
             subtitle = "Обложка, название и правила сообщества",
         )
 

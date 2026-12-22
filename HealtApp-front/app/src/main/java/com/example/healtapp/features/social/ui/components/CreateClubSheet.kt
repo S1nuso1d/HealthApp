@@ -158,7 +158,7 @@ fun CreateClubSheet(
             }
             GradientFormPanel {
                 Text(
-                    text = "1. Название клуба",
+                    text = "1. Название канала",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -169,7 +169,7 @@ fun CreateClubSheet(
                 )
 
                 Text(
-                    text = "2. О чём клуб?",
+                    text = "2. О чём канал?",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -187,7 +187,7 @@ fun CreateClubSheet(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    text = "Необязательно — что важно соблюдать в клубе",
+                    text = "Необязательно — что важно соблюдать в канале",
                     style = MaterialTheme.typography.bodySmall,
                     color = contentSecondaryColor(),
                 )
@@ -203,7 +203,7 @@ fun CreateClubSheet(
             AppButton(
                 text = when {
                     !canCreate -> "Введите название (от 3 символов)"
-                    else -> "Создать клуб"
+                    else -> "Создать канал"
                 },
                 onClick = {
                     onConfirm(
@@ -247,7 +247,7 @@ private fun CreateClubSheetHeader(onDismiss: () -> Unit) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Новый клуб",
+                    text = "Новый канал",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                 )
@@ -287,7 +287,7 @@ private fun CreateClubImagePicker(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Text(
-            text = "Фото клуба",
+            text = "Фото канала",
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
@@ -301,7 +301,7 @@ private fun CreateClubImagePicker(
 
         Box(contentAlignment = Alignment.BottomEnd) {
             CreateClubAvatar(
-                name = clubName.ifBlank { "Клуб" },
+                name = clubName.ifBlank { "Канал" },
                 avatarUri = avatarUri,
                 size = 108.dp,
                 cornerRadius = 28.dp,
@@ -367,7 +367,7 @@ private fun CreateClubCommunityHero(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CreateClubAvatar(
-                name = clubName.ifBlank { "Клуб" },
+                name = clubName.ifBlank { "Канал" },
                 avatarUri = avatarUri,
                 size = 72.dp,
                 cornerRadius = 22.dp,
@@ -385,7 +385,7 @@ private fun CreateClubCommunityHero(
                 )
                 Text(
                     text = if (avatarUri != null) {
-                        "Ваша обложка уже на месте — клуб будет узнаваемым"
+                        "Ваша обложка уже на месте — канал будет узнаваемым"
                     } else {
                         "Обсуждения, опросы и обмен достижениями — всё в одном месте"
                     },
@@ -469,7 +469,7 @@ private fun CreateClubPreviewCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = description.ifBlank { "Описание клуба появится здесь" },
+                text = description.ifBlank { "Описание канала появится здесь" },
                 style = MaterialTheme.typography.bodySmall,
                 color = contentSecondaryColor(),
                 maxLines = 2,
@@ -508,7 +508,7 @@ private fun CreateClubAvatar(
                 ),
             contentScale = ContentScale.Crop,
         )
-    } else if (name.isNotBlank() && name != "Клуб") {
+    } else if (name.isNotBlank() && name != "Канал") {
         PersonAvatar(name = name, size = size, useGradient = true)
     } else {
         Box(

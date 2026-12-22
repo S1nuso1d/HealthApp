@@ -1364,7 +1364,7 @@ fun CommunityClubPostCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "Клуб · $typeLabel",
+                        text = "Канал · $typeLabel",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

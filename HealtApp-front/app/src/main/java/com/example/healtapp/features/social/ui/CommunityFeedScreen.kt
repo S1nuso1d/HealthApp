@@ -51,8 +51,6 @@ import com.example.healtapp.features.social.ui.components.CommunityCommentsSheet
 import com.example.healtapp.features.social.ui.components.CommunityComposeSheet
 import com.example.healtapp.features.social.ui.components.CommunityFeedPostCard
 import com.example.healtapp.features.social.ui.components.CommunityPostDeleteOverlay
-import com.example.healtapp.features.social.ui.components.CommunityStoryComposeSheet
-import com.example.healtapp.features.social.ui.components.CommunityStoriesRail
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -100,7 +98,7 @@ fun CommunityFeedScreen(
             tabs = listOf(
                 RoundedTabItem(0, "Лента"),
                 RoundedTabItem(1, "Друзья"),
-                RoundedTabItem(2, "Клубы"),
+                RoundedTabItem(2, "Каналы"),
             ),
             selected = 0,
             onSelect = { index ->
@@ -112,7 +110,7 @@ fun CommunityFeedScreen(
             },
         )
 
-        if (feedState == CommunityFeedState.Loading && uiState.stories.isEmpty()) {
+        if (feedState == CommunityFeedState.Loading) {
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 32.dp),
                 contentAlignment = Alignment.Center,
@@ -152,15 +150,6 @@ fun CommunityFeedScreen(
                         item(key = "empty_feed") {
                             CommunityEmptyFeedCard(onCreate = openComposer)
                         }
-                    }
-
-                    item(key = "stories") {
-                        CommunityStoriesRail(
-                            stories = uiState.stories,
-                            currentUser = currentUser,
-                            onAddStory = { viewModel.setShowStoryComposeSheet(true) },
-                            onOpenStory = viewModel::openStoryViewer,
-                        )
                     }
 
                     if (feedState == CommunityFeedState.Content) {
@@ -249,21 +238,6 @@ fun CommunityFeedScreen(
                 onDismiss = { viewModel.setShowComposeSheet(false) },
                 isLoading = uiState.isLoading,
                 currentUser = currentUser,
-            )
-        }
-    }
-
-    if (uiState.showStoryComposeSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val context = LocalContext.current
-        ModalBottomSheet(
-            onDismissRequest = { viewModel.setShowStoryComposeSheet(false) },
-            sheetState = sheetState,
-        ) {
-            CommunityStoryComposeSheet(
-                onPublish = { uri -> viewModel.publishStory(context, uri) },
-                onDismiss = { viewModel.setShowStoryComposeSheet(false) },
-                isLoading = uiState.isLoading,
             )
         }
     }

@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +36,6 @@ import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.RoundedSectionTabs
@@ -46,7 +43,6 @@ import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
-import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.data.network.dto.social.ClubResponseDto
 import com.example.healtapp.features.social.presentation.ClubsViewModel
 import com.example.healtapp.features.social.ui.components.ClubAvatar
@@ -75,40 +71,26 @@ fun ClubsScreen(
     }
 
     FeatureScreenShell(
-        title = "Клубы",
+        title = "Каналы",
         subtitle = "Сообщества по интересам и целям",
         icon = Icons.Filled.Groups,
         onBack = onBack,
-        heroActions = {
-            IconButton(onClick = { showCreateDialog = true }) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = "Создать клуб",
-                    tint = heroContentColor(),
-                )
-            }
-        },
-        heroFooter = if (!uiState.isLoading || uiState.clubs.isNotEmpty()) {
-            {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FeatureHeroChip(label = "Мои: ${myClubs.size}")
-                    FeatureHeroChip(label = "Всего: ${uiState.clubs.size}")
-                }
-            }
+        compactHeader = true,
+        compactHeaderStatus = if (!uiState.isLoading || uiState.clubs.isNotEmpty()) {
+            "Мои: ${myClubs.size} · Всего: ${uiState.clubs.size}"
         } else {
             null
         },
     ) {
+        AppButton(text = "Создать канал", onClick = { showCreateDialog = true })
+
         uiState.message?.let { FeatureInlineNotice(text = it) }
         uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
 
         RoundedSectionTabs(
             tabs = listOf(
-                RoundedTabItem(0, "Мои клубы", Icons.Filled.Groups),
-                RoundedTabItem(1, "Найти клуб", Icons.Filled.Search),
+                RoundedTabItem(0, "Мои каналы", Icons.Filled.Groups),
+                RoundedTabItem(1, "Найти канал", Icons.Filled.Search),
             ),
             selected = tab,
             onSelect = { tab = it },
@@ -149,12 +131,12 @@ private fun MyClubsTab(
     viewModel: ClubsViewModel,
 ) {
     SectionHeader(
-        title = "Мои клубы",
+        title = "Мои каналы",
         subtitle = if (clubs.isEmpty()) "Здесь появятся сообщества, в которых вы состоите" else "Всего: ${clubs.size}",
     )
     if (clubs.isEmpty()) {
         EmptyStateCard(
-            text = "Вы ещё не состоите в клубах. Перейдите во вкладку «Найти клуб» или создайте свой.",
+            text = "Вы ещё не состоите в каналах. Перейдите во вкладку «Найти канал» или создайте свой.",
             icon = Icons.Filled.Groups,
             title = "Пока пусто",
         )
@@ -179,7 +161,7 @@ private fun DiscoverClubsTab(
         AppCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Поиск клуба",
+                    text = "Поиск канала",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = contentPrimaryColor(),
@@ -200,7 +182,7 @@ private fun DiscoverClubsTab(
         }
 
         SectionHeader(
-            title = "Доступные клубы",
+            title = "Доступные каналы",
             subtitle = when {
                 searchQuery.isNotBlank() -> "Найдено: ${clubs.size}"
                 clubs.isEmpty() -> "Пока нет открытых сообществ"
@@ -210,9 +192,9 @@ private fun DiscoverClubsTab(
 
         if (clubs.isEmpty()) {
             EmptyStateCard(
-                title = if (searchQuery.isBlank()) "Клубов пока нет" else "Ничего не найдено",
+                title = if (searchQuery.isBlank()) "Каналов пока нет" else "Ничего не найдено",
                 text = if (searchQuery.isBlank()) {
-                    "Создайте первый клуб — для обсуждений, опросов и обмена достижениями."
+                    "Создайте первый канал — для обсуждений, опросов и обмена достижениями."
                 } else {
                     "Попробуйте другое название или сократите запрос."
                 },
@@ -304,7 +286,7 @@ private fun ClubMemberBadge() {
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
     ) {
         Text(
-            text = "В клубе",
+            text = "В канале",
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onPrimaryContainer,

@@ -1376,7 +1376,7 @@ def join_challenge(
     return {"status": "ok", "my_progress": p.progress}
 
 
-@router.get("/clubs", response_model=list[ClubResponse], summary="Получить список клубов")
+@router.get("/clubs", response_model=list[ClubResponse], summary="Получить список каналов")
 def get_clubs(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -1412,7 +1412,7 @@ def get_clubs(
     return results
 
 
-@router.post("/clubs", response_model=ClubResponse, summary="Создать клуб")
+@router.post("/clubs", response_model=ClubResponse, summary="Создать канал")
 def create_club(
     payload: ClubCreate,
     current_user: User = Depends(get_current_user),
@@ -1445,7 +1445,7 @@ def create_club(
     )
 
 
-@router.get("/clubs/{club_id}", response_model=ClubResponse, summary="Получить клуб")
+@router.get("/clubs/{club_id}", response_model=ClubResponse, summary="Получить канал")
 def get_club(
     club_id: int,
     current_user: User = Depends(get_current_user),
@@ -1453,7 +1453,7 @@ def get_club(
 ):
     c = db.query(Club).filter(Club.id == club_id).first()
     if not c:
-        raise HTTPException(status_code=404, detail="Клуб не найден")
+        raise HTTPException(status_code=404, detail="Канал не найден")
     
     m_count = db.query(ClubMember).filter(ClubMember.club_id == c.id).count()
     me = db.query(ClubMember).filter(ClubMember.club_id == c.id, ClubMember.user_id == current_user.id).first()
@@ -1469,7 +1469,7 @@ def get_club(
     )
 
 
-@router.post("/clubs/{club_id}/join", summary="Вступить в клуб")
+@router.post("/clubs/{club_id}/join", summary="Вступить в канал")
 def join_club(
     club_id: int,
     current_user: User = Depends(get_current_user),
@@ -1477,11 +1477,11 @@ def join_club(
 ):
     c = db.query(Club).filter(Club.id == club_id).first()
     if not c:
-        raise HTTPException(status_code=404, detail="Клуб не найден")
+        raise HTTPException(status_code=404, detail="Канал не найден")
 
     existing = db.query(ClubMember).filter(ClubMember.club_id == club_id, ClubMember.user_id == current_user.id).first()
     if existing:
-        return {"status": "ok", "message": "Уже в клубе"}
+        return {"status": "ok", "message": "Уже в канале"}
 
     m = ClubMember(club_id=club_id, user_id=current_user.id, role="member")
     db.add(m)
@@ -1489,7 +1489,7 @@ def join_club(
     return {"status": "ok"}
 
 
-@router.post("/clubs/{club_id}/leave", summary="Покинуть клуб")
+@router.post("/clubs/{club_id}/leave", summary="Покинуть канал")
 def leave_club(
     club_id: int,
     current_user: User = Depends(get_current_user),
@@ -1497,10 +1497,10 @@ def leave_club(
 ):
     m = db.query(ClubMember).filter(ClubMember.club_id == club_id, ClubMember.user_id == current_user.id).first()
     if not m:
-        return {"status": "ok", "message": "Не состоит в клубе"}
+        return {"status": "ok", "message": "Не состоит в канале"}
 
     club = db.query(Club).filter(Club.id == club_id).first()
-    club_name = club.name if club else "Клуб"
+    club_name = club.name if club else "Канал"
     was_sole_admin = False
     if m.role == "admin":
         admin_count = (
@@ -1520,7 +1520,7 @@ def leave_club(
     return {"status": "ok"}
 
 
-@router.get("/clubs/{club_id}/members", response_model=list[ClubMemberResponse], summary="Участники клуба")
+@router.get("/clubs/{club_id}/members", response_model=list[ClubMemberResponse], summary="Участники канала")
 def get_club_members(
     club_id: int,
     current_user: User = Depends(get_current_user),
@@ -1528,7 +1528,7 @@ def get_club_members(
 ):
     c = db.query(Club).filter(Club.id == club_id).first()
     if not c:
-        raise HTTPException(status_code=404, detail="Клуб не найден")
+        raise HTTPException(status_code=404, detail="Канал не найден")
     
     members = db.query(ClubMember).filter(ClubMember.club_id == club_id).all()
     out = []
@@ -1547,14 +1547,14 @@ def get_club_members(
 def _club_admin(db: Session, club_id: int, user_id: int) -> ClubMember:
     member = db.query(ClubMember).filter(ClubMember.club_id == club_id, ClubMember.user_id == user_id).first()
     if not member or member.role != "admin":
-        raise HTTPException(status_code=403, detail="Только администратор клуба может выполнить это действие")
+        raise HTTPException(status_code=403, detail="Только администратор канала может выполнить это действие")
     return member
 
 
 def _club_member(db: Session, club_id: int, user_id: int) -> ClubMember:
     member = db.query(ClubMember).filter(ClubMember.club_id == club_id, ClubMember.user_id == user_id).first()
     if not member:
-        raise HTTPException(status_code=403, detail="Вы не состоите в этом клубе")
+        raise HTTPException(status_code=403, detail="Вы не состоите в этом канале")
     return member
 
 
@@ -1596,12 +1596,12 @@ def _transfer_admin_if_sole_leaving(db: Session, club_id: int, club_name: str) -
         club_id=club_id,
         event_type="admin_transferred",
         title="Новый администратор",
-        message=f"Вы назначены администратором клуба «{club_name}» — прежний админ покинул сообщество",
+        message=f"Вы назначены администратором канала «{club_name}» — прежний админ покинул сообщество",
         club_name=club_name,
     )
 
 
-@router.put("/clubs/{club_id}", response_model=ClubResponse, summary="Обновить клуб")
+@router.put("/clubs/{club_id}", response_model=ClubResponse, summary="Обновить канал")
 def update_club(
     club_id: int,
     payload: ClubUpdate,
@@ -1611,7 +1611,7 @@ def update_club(
     _club_admin(db, club_id, current_user.id)
     club = db.query(Club).filter(Club.id == club_id).first()
     if not club:
-        raise HTTPException(status_code=404, detail="Клуб не найден")
+        raise HTTPException(status_code=404, detail="Канал не найден")
     data = payload.model_dump(exclude_unset=True)
     for key, value in data.items():
         setattr(club, key, value)
@@ -1651,10 +1651,10 @@ def update_club_member_role(
             .count()
         )
         if admin_count <= 1:
-            raise HTTPException(status_code=400, detail="В клубе должен остаться хотя бы один администратор")
+            raise HTTPException(status_code=400, detail="В канале должен остаться хотя бы один администратор")
 
     club = db.query(Club).filter(Club.id == club_id).first()
-    club_name = club.name if club else "Клуб"
+    club_name = club.name if club else "Канал"
     old_role = target.role
     target.role = payload.role
     if old_role != payload.role:
@@ -1665,7 +1665,7 @@ def update_club_member_role(
                 club_id=club_id,
                 event_type="promoted_admin",
                 title="Права администратора",
-                message=f"Вам выданы права администратора в клубе «{club_name}»",
+                message=f"Вам выданы права администратора в канале «{club_name}»",
                 club_name=club_name,
             )
         else:
@@ -1675,7 +1675,7 @@ def update_club_member_role(
                 club_id=club_id,
                 event_type="demoted_member",
                 title="Изменение роли",
-                message=f"В клубе «{club_name}» с вас сняты права администратора",
+                message=f"В канале «{club_name}» с вас сняты права администратора",
                 club_name=club_name,
             )
     db.commit()
@@ -1694,7 +1694,7 @@ def remove_club_member(
     if not target:
         raise HTTPException(status_code=404, detail="Участник не найден")
     if target.user_id == current_user.id:
-        raise HTTPException(status_code=400, detail="Нельзя исключить себя — используйте выход из клуба")
+        raise HTTPException(status_code=400, detail="Нельзя исключить себя — используйте выход из канала")
     if target.role == "admin":
         admin_count = (
             db.query(ClubMember)
@@ -1705,14 +1705,14 @@ def remove_club_member(
             raise HTTPException(status_code=400, detail="Сначала назначьте другого администратора")
 
     club = db.query(Club).filter(Club.id == club_id).first()
-    club_name = club.name if club else "Клуб"
+    club_name = club.name if club else "Канал"
     _create_club_notification(
         db,
         user_id=target.user_id,
         club_id=club_id,
         event_type="kicked",
-        title="Исключение из клуба",
-        message=f"Вас исключили из клуба «{club_name}»",
+        title="Исключение из канала",
+        message=f"Вас исключили из канала «{club_name}»",
         club_name=club_name,
     )
     db.delete(target)
@@ -1720,7 +1720,7 @@ def remove_club_member(
     return {"status": "ok"}
 
 
-@router.get("/clubs/notifications/recent", response_model=list[ClubNotificationResponse], summary="Недавние уведомления клубов")
+@router.get("/clubs/notifications/recent", response_model=list[ClubNotificationResponse], summary="Недавние уведомления каналов")
 def get_club_notifications_recent(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -1768,7 +1768,7 @@ def mark_club_notification_read(
     return {"status": "ok"}
 
 
-@router.get("/clubs/{club_id}/posts", response_model=list[ClubPostResponse], summary="Посты клуба")
+@router.get("/clubs/{club_id}/posts", response_model=list[ClubPostResponse], summary="Посты канала")
 def list_club_posts(
     club_id: int,
     current_user: User = Depends(get_current_user),
@@ -1776,7 +1776,7 @@ def list_club_posts(
 ):
     c = db.query(Club).filter(Club.id == club_id).first()
     if not c:
-        raise HTTPException(status_code=404, detail="Клуб не найден")
+        raise HTTPException(status_code=404, detail="Канал не найден")
     posts = db.query(ClubPost).filter(ClubPost.club_id == club_id).order_by(ClubPost.created_at.desc()).limit(100).all()
     out = []
     for p in posts:
@@ -1808,7 +1808,7 @@ def list_club_posts(
     return out
 
 
-@router.post("/clubs/{club_id}/posts", response_model=ClubPostResponse, summary="Создать пост в клубе")
+@router.post("/clubs/{club_id}/posts", response_model=ClubPostResponse, summary="Создать пост в канале")
 def create_club_post(
     club_id: int,
     payload: ClubPostCreate,
@@ -1849,7 +1849,7 @@ def create_club_post(
     )
 
 
-@router.post("/clubs/{club_id}/posts/{post_id}/vote", summary="Голос в опросе клуба")
+@router.post("/clubs/{club_id}/posts/{post_id}/vote", summary="Голос в опросе канала")
 def vote_club_poll(
     club_id: int,
     post_id: int,

@@ -80,7 +80,7 @@ fun ClubPostComposerSheet(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Обсуждение, достижение или опрос для клуба",
+                        text = "Обсуждение, достижение или опрос для канала",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -125,7 +125,7 @@ fun ClubNotificationBanner(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.title,
+                        text = if (item.event_type == "kicked") "Исключение из канала" else item.title,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -135,7 +135,7 @@ fun ClubNotificationBanner(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = item.message,
+                        text = channelNotificationMessage(item),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -150,4 +150,12 @@ private fun clubNotificationIcon(eventType: String): ImageVector = when (eventTy
     "promoted_admin", "admin_transferred" -> Icons.Filled.AdminPanelSettings
     "demoted_member" -> Icons.Filled.Shield
     else -> Icons.Filled.Groups
+}
+
+private fun channelNotificationMessage(item: ClubNotificationDto): String = when (item.event_type) {
+    "kicked" -> "Вас исключили из канала «${item.club_name}»"
+    "promoted_admin" -> "Вам выданы права администратора в канале «${item.club_name}»"
+    "demoted_member" -> "В канале «${item.club_name}» с вас сняты права администратора"
+    "admin_transferred" -> "Вы назначены администратором канала «${item.club_name}» — прежний администратор покинул канал"
+    else -> item.message
 }

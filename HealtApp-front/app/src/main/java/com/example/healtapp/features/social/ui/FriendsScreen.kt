@@ -9,21 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -48,7 +43,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
@@ -56,7 +50,6 @@ import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
-import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.core.ui.theme.subtleFillGradient
 import com.example.healtapp.data.network.dto.social.UserCardDto
 import com.example.healtapp.data.network.dto.social.WeeklyChallengeEntryDto
@@ -76,71 +69,53 @@ fun FriendsScreen(
     var showPrivacy by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize()) {
-        FeatureScreenShell(
-            title = "Друзья",
-            subtitle = "Заявки, челлендж и поиск",
-            icon = Icons.Filled.Group,
-            onBack = onBack,
-            heroActions = {
-                IconButton(onClick = { showPrivacy = true }) {
-                    Icon(
-                        Icons.Filled.Lock,
-                        contentDescription = "Приватность",
-                        tint = heroContentColor(),
-                    )
-                }
-            },
-            heroFooter = if (!uiState.isLoading || uiState.friends.isNotEmpty()) {
-                {
-                    Row(
-                        modifier = Modifier.padding(start = 12.dp, top = 10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        FeatureHeroChip(label = "Друзей: ${uiState.friends.size}")
-                        if (uiState.pending.isNotEmpty()) {
-                            FeatureHeroChip(label = "Заявок: ${uiState.pending.size}")
-                        }
-                    }
-                }
-            } else {
-                null
-            },
+    FeatureScreenShell(
+        title = "Друзья",
+        subtitle = "Заявки, челлендж и поиск",
+        icon = Icons.Filled.Group,
+        onBack = onBack,
+        compactHeader = true,
+        compactHeaderStatus = if (!uiState.isLoading || uiState.friends.isNotEmpty()) {
+            "Друзей: ${uiState.friends.size} · Заявок: ${uiState.pending.size}"
+        } else {
+            null
+        },
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (uiState.isLoading && uiState.friends.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
-                return@FeatureScreenShell
-            }
-
-            uiState.message?.let { FeatureInlineNotice(text = it) }
-            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
-
-            FriendsTab(
-                uiState = uiState,
-                onOpenFriend = onOpenFriend,
-                viewModel = viewModel,
+            AppButton(
+                text = "Найти друзей",
+                onClick = { showSearch = true },
+                modifier = Modifier.weight(1f),
+            )
+            AppButton(
+                text = "Приватность",
+                onClick = { showPrivacy = true },
+                isSecondary = true,
+                modifier = Modifier.weight(1f),
             )
         }
 
-        FloatingActionButton(
-            onClick = { showSearch = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .padding(end = 20.dp, bottom = 72.dp),
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = CircleShape,
-        ) {
-            Icon(Icons.Filled.Search, contentDescription = "Найти друзей")
+        if (uiState.isLoading && uiState.friends.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularProgressIndicator()
+            }
+            return@FeatureScreenShell
         }
+
+        uiState.message?.let { FeatureInlineNotice(text = it) }
+        uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+
+        FriendsTab(
+            uiState = uiState,
+            onOpenFriend = onOpenFriend,
+            viewModel = viewModel,
+        )
     }
 
     if (showPrivacy) {

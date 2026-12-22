@@ -79,7 +79,7 @@ class ClubsViewModel @Inject constructor(
     fun createClub(name: String, description: String?, rules: String?, avatarUri: Uri? = null) {
         val trimmed = name.trim()
         if (trimmed.length < 3) {
-            _clubsState.update { it.copy(error = "Название клуба — минимум 3 символа") }
+            _clubsState.update { it.copy(error = "Название канала — минимум 3 символа") }
             return
         }
         viewModelScope.launch {
@@ -100,7 +100,7 @@ class ClubsViewModel @Inject constructor(
                     avatar_url = avatarUrl,
                 ),
             ).onSuccess {
-                _clubsState.update { state -> state.copy(isLoading = false, message = "Клуб «$trimmed» создан") }
+                _clubsState.update { state -> state.copy(isLoading = false, message = "Канал «$trimmed» создан") }
                 refreshClubs()
             }.onFailure { e ->
                 _clubsState.update { it.copy(isLoading = false, error = e.message) }
@@ -200,7 +200,7 @@ class ClubsViewModel @Inject constructor(
                 loadClubDetail(clubId)
                 refreshClubs()
                 AppRefreshBus.notifyDataChanged()
-                _detailState.update { it.copy(message = "Настройки клуба сохранены") }
+                _detailState.update { it.copy(message = "Настройки канала сохранены") }
             }.onFailure { e -> _detailState.update { it.copy(isLoading = false, error = e.message) } }
         }
     }
