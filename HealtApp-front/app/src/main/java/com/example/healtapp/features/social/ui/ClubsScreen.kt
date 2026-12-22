@@ -1,49 +1,51 @@
 package com.example.healtapp.features.social.ui
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.navigation.NavRoutes
-import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.components.AppScreen
 import com.example.healtapp.core.ui.components.AppTextField
-import com.example.healtapp.core.ui.components.EmptyStateCard
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
-import com.example.healtapp.core.ui.components.FeatureScreenShell
-import com.example.healtapp.core.ui.components.RoundedSectionTabs
-import com.example.healtapp.core.ui.components.RoundedTabItem
-import com.example.healtapp.core.ui.components.SectionHeader
-import com.example.healtapp.core.ui.theme.contentPrimaryColor
-import com.example.healtapp.core.ui.theme.contentSecondaryColor
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.data.network.dto.social.ClubResponseDto
 import com.example.healtapp.features.social.presentation.ClubsViewModel
 import com.example.healtapp.features.social.ui.components.ClubAvatar
@@ -58,63 +60,111 @@ fun ClubsScreen(
     whiteBottomBar: Boolean = false,
 ) {
     val uiState by viewModel.clubsState.collectAsStateWithLifecycle()
-    var tab by remember { mutableIntStateOf(0) }
     var showCreateDialog by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-
-    val myClubs = uiState.clubs.filter { it.is_member }
-    val otherClubs = uiState.clubs.filter { !it.is_member }
-    val filteredOther = if (searchQuery.isBlank()) {
-        otherClubs
-    } else {
-        otherClubs.filter {
-            it.name.contains(searchQuery, ignoreCase = true) ||
-                it.description.orEmpty().contains(searchQuery, ignoreCase = true)
-        }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    val query = searchQuery.trim()
+    val (myChannels, availableChannels) = remember(uiState.clubs, query) {
+        uiState.clubs.filter { club ->
+            query.isEmpty() || club.name.contains(query, ignoreCase = true) ||
+                club.description.orEmpty().contains(query, ignoreCase = true)
+        }.partition(ClubResponseDto::is_member)
     }
 
     SocialBottomNavigationLayout(NavRoutes.Clubs.route, onSelectSocialTab, whiteBottomBar) {
-        FeatureScreenShell(
-            title = "Каналы",
-            subtitle = "Сообщества по интересам и целям",
-            icon = Icons.Filled.Groups,
-            onBack = onBack,
-            compactHeader = true,
-            compactHeaderStatus = if (!uiState.isLoading || uiState.clubs.isNotEmpty()) {
-                "Мои: ${myClubs.size} · Всего: ${uiState.clubs.size}"
-            } else {
-                null
-            },
-        ) {
-            AppButton(text = "Создать канал", onClick = { showCreateDialog = true })
-
-            uiState.message?.let { FeatureInlineNotice(text = it) }
-            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
-
-            RoundedSectionTabs(
-                tabs = listOf(
-                    RoundedTabItem(0, "Мои каналы", Icons.Filled.Groups),
-                    RoundedTabItem(1, "Найти канал", Icons.Filled.Search),
-                ),
-                selected = tab,
-                onSelect = { tab = it },
+        AppScreen(scrollable = false, contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS)) {
+            SocialSectionHeader(
+                title = "Каналы",
+                onBack = onBack,
+                actionIcon = Icons.Outlined.AddCircleOutline,
+                actionDescription = "Создать канал",
+                onAction = { showCreateDialog = true },
             )
-
-            if (uiState.isLoading && uiState.clubs.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center,
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val columns = (maxWidth / 76.dp).toInt().coerceIn(1, 4)
+                val memberRows = remember(myChannels, columns) { myChannels.chunked(columns) }
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+                    contentPadding = PaddingValues(bottom = Dimens.SpaceM),
                 ) {
-                    CircularProgressIndicator()
+                    item("search") {
+                        AppTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            label = "Поиск каналов",
+                            leadingIcon = Icons.Filled.Search,
+                            imeAction = ImeAction.Search,
+                            trailingIcon = if (searchQuery.isNotEmpty()) {
+                                {
+                                    IconButton(onClick = { searchQuery = "" }) {
+                                        Icon(Icons.Filled.Close, contentDescription = "Очистить поиск")
+                                    }
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
+                    uiState.message?.let { message ->
+                        item("message") { FeatureInlineNotice(text = message) }
+                    }
+                    uiState.error?.let { error ->
+                        item("error") {
+                            Column {
+                                FeatureInlineNotice(text = error, isError = true)
+                                TextButton(onClick = viewModel::refreshClubs) { Text("Повторить") }
+                            }
+                        }
+                    }
+                    when {
+                        uiState.isLoading && uiState.clubs.isEmpty() -> item("loading") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                                contentAlignment = Alignment.Center,
+                            ) { CircularProgressIndicator() }
+                        }
+                        uiState.error != null && uiState.clubs.isEmpty() -> Unit
+                        query.isNotEmpty() && myChannels.isEmpty() && availableChannels.isEmpty() -> item("no_results") {
+                            ChannelDirectoryHint("Ничего не найдено. Попробуйте изменить запрос.")
+                        }
+                        else -> {
+                            if (query.isEmpty() || myChannels.isNotEmpty()) {
+                                item("my_header") { ChannelDirectoryHeading("Мои каналы") }
+                                if (myChannels.isEmpty()) {
+                                    item("my_empty") { ChannelDirectoryHint("Вы пока не вступили ни в один канал.") }
+                                }
+                                items(memberRows, key = { "members_${it.first().id}" }) { row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+                                    ) {
+                                        row.forEach { club ->
+                                            ChannelGridCell(
+                                                club = club,
+                                                onOpen = { onOpenClub(club.id) },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                                    }
+                                }
+                            }
+                            if (query.isEmpty() || availableChannels.isNotEmpty()) {
+                                item("available_header") { ChannelDirectoryHeading("Для вас") }
+                                if (availableChannels.isEmpty()) {
+                                    item("available_empty") { ChannelDirectoryHint("Других доступных каналов пока нет.") }
+                                }
+                                items(availableChannels, key = { "available_${it.id}" }) { club ->
+                                    AvailableChannelRow(
+                                        club = club,
+                                        onOpen = { onOpenClub(club.id) },
+                                        onJoin = { viewModel.joinClub(club.id) },
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                return@FeatureScreenShell
-            }
-
-            when (tab) {
-                0 -> MyClubsTab(myClubs, onOpenClub, viewModel)
-                else -> DiscoverClubsTab(filteredOther, searchQuery, { searchQuery = it }, onOpenClub, viewModel)
             }
         }
     }
@@ -130,172 +180,78 @@ fun ClubsScreen(
 }
 
 @Composable
-private fun MyClubsTab(
-    clubs: List<ClubResponseDto>,
-    onOpenClub: (Int) -> Unit,
-    viewModel: ClubsViewModel,
-) {
-    SectionHeader(
-        title = "Мои каналы",
-        subtitle = if (clubs.isEmpty()) "Здесь появятся сообщества, в которых вы состоите" else "Всего: ${clubs.size}",
+private fun ChannelDirectoryHeading(title: String) {
+    Text(
+        text = title,
+        modifier = Modifier.padding(top = Dimens.SpaceS),
+        style = MaterialTheme.typography.titleLarge,
     )
-    if (clubs.isEmpty()) {
-        EmptyStateCard(
-            text = "Вы ещё не состоите в каналах. Перейдите во вкладку «Найти канал» или создайте свой.",
-            icon = Icons.Filled.Groups,
-            title = "Пока пусто",
-        )
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            clubs.forEach { club ->
-                ClubListCard(club = club, onOpen = { onOpenClub(club.id) }, onJoin = { viewModel.joinClub(club.id) })
-            }
-        }
-    }
 }
 
 @Composable
-private fun DiscoverClubsTab(
-    clubs: List<ClubResponseDto>,
-    searchQuery: String,
-    onSearchChange: (String) -> Unit,
-    onOpenClub: (Int) -> Unit,
-    viewModel: ClubsViewModel,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        AppCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Поиск канала",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentPrimaryColor(),
-                )
-                Text(
-                    text = "Введите название или тему — список ниже обновится сразу",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                AppTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchChange,
-                    label = "Название или тема",
-                    leadingIcon = Icons.Filled.Search,
-                    imeAction = ImeAction.Search,
-                )
-            }
-        }
-
-        SectionHeader(
-            title = "Доступные каналы",
-            subtitle = when {
-                searchQuery.isNotBlank() -> "Найдено: ${clubs.size}"
-                clubs.isEmpty() -> "Пока нет открытых сообществ"
-                else -> "Можно вступить · ${clubs.size}"
-            },
-        )
-
-        if (clubs.isEmpty()) {
-            EmptyStateCard(
-                title = if (searchQuery.isBlank()) "Каналов пока нет" else "Ничего не найдено",
-                text = if (searchQuery.isBlank()) {
-                    "Создайте первый канал — для обсуждений, опросов и обмена достижениями."
-                } else {
-                    "Попробуйте другое название или сократите запрос."
-                },
-                icon = Icons.Filled.Groups,
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                clubs.forEach { club ->
-                    ClubListCard(
-                        club = club,
-                        onOpen = { onOpenClub(club.id) },
-                        onJoin = { viewModel.joinClub(club.id) },
-                    )
-                }
-            }
-        }
-    }
+private fun ChannelDirectoryHint(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
-private fun ClubListCard(
-    club: ClubResponseDto,
-    onOpen: () -> Unit,
-    onJoin: () -> Unit,
-) {
-    AppCard(onClick = onOpen) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ClubAvatar(club = club)
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = club.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = contentPrimaryColor(),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                club.description?.takeIf { it.isNotBlank() }?.let { description ->
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = contentSecondaryColor(),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Groups,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        text = "${club.members_count} участников",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            if (club.is_member) {
-                ClubMemberBadge()
-            } else {
-                AppButton(
-                    text = "Вступить",
-                    onClick = onJoin,
-                    isSecondary = true,
-                    modifier = Modifier.width(112.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClubMemberBadge() {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+private fun ChannelGridCell(club: ClubResponseDto, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClickLabel = "Открыть канал", onClick = onOpen)
+            .padding(vertical = Dimens.SpaceS),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        ClubAvatar(club = club, size = 56.dp)
         Text(
-            text = "В канале",
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            text = club.name,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onPrimaryContainer,
-            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+@Composable
+private fun AvailableChannelRow(club: ClubResponseDto, onOpen: () -> Unit, onJoin: () -> Unit) {
+    Column {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClickLabel = "Открыть канал", onClick = onOpen)
+                    .padding(vertical = Dimens.SpaceS),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+            ) {
+                ClubAvatar(club = club, size = 44.dp)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(club.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    club.description?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(
+                        "Участники: ${club.members_count}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            TextButton(onClick = onJoin, modifier = Modifier.heightIn(min = 48.dp)) { Text("Вступить") }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }

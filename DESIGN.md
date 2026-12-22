@@ -42,3 +42,8 @@ UI-00 и UI-01 используют текущие `HealthAppTheme`, `AppTypogra
 
 ## Новогоднее оформление (22.12.2026)
 Пользователь выбирает режим в Профиле → Персонализация. Master off по умолчанию; независимые шапочка и гирлянда. Палитры разноцветная/тёплая/холодная, постоянный свет/плавное мерцание/волна, живой preview. Верхняя полоска 30 dp Главной не накрывает контент; маленькая шапочка на аватаре собственного профиля. При выключении сохраняется оригинальная композиция. Системное уменьшение анимации даёт статичный свет; нет резкого мигания, фоновая анимация выключена.
+
+## Iteration 16 — social directory refinement (22.12.2026)
+- Shared flat social toolbar: Back, section title, one right action (create post/channel or Privacy). Same theme and 48dp touch targets; no outer header card. Existing bottom navigation and festive strip unchanged.
+- Friends: search entry opens existing real debounced search sheet; real incoming requests first, responsive actions below identity; compact friend rows with avatar and profile/overflow removal; weekly challenge after the directory only when data exists. Privacy opens existing sheet. No contacts import, invented recommendations, birthdays, call or chat controls.
+- Channels: one scrollable directory with actual search by name/description across memberships and available channels, responsive avatar grid for memberships and flat discovery list with real open/join actions and creation sheet. No fabricated visit history, unread counts or recommendations.

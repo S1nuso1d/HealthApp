@@ -9,7 +9,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +17,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,7 +50,6 @@ import com.example.healtapp.core.ui.components.PullToRefreshContainer
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppScreen
-import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.features.social.presentation.CommunityTimelineItem
 import com.example.healtapp.features.social.presentation.SocialViewModel
@@ -98,19 +95,13 @@ fun CommunityFeedScreen(
             scrollable = false,
             contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.weight(1f)) {
-                    ScreenHeader(title = "Лента", onBackClick = onBack)
-                }
-
-                FilledTonalIconButton(onClick = openComposer) {
-                    Icon(Icons.Filled.Add, contentDescription = "Создать публикацию")
-                }
-            }
+            SocialSectionHeader(
+                title = "Лента",
+                onBack = onBack,
+                actionIcon = Icons.Outlined.AddCircleOutline,
+                actionDescription = "Создать публикацию",
+                onAction = openComposer,
+            )
 
             PullToRefreshContainer(
                 isRefreshing = uiState.isRefreshing,

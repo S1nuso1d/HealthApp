@@ -6,24 +6,37 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,13 +52,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.navigation.NavRoutes
 import com.example.healtapp.core.ui.components.AppButton
+import com.example.healtapp.core.ui.components.AppScreen
 import com.example.healtapp.core.ui.components.EmptyStateCard
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
-import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
@@ -54,7 +68,7 @@ import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.subtleFillGradient
 import com.example.healtapp.data.network.dto.social.UserCardDto
 import com.example.healtapp.data.network.dto.social.WeeklyChallengeEntryDto
-import androidx.compose.foundation.layout.width
+import com.example.healtapp.features.social.presentation.SocialUiState
 import com.example.healtapp.features.social.presentation.SocialViewModel
 import com.example.healtapp.features.social.ui.components.SocialUserAvatar
 import kotlinx.coroutines.delay
@@ -73,53 +87,42 @@ fun FriendsScreen(
     var showSearch by remember { mutableStateOf(false) }
 
     SocialBottomNavigationLayout(NavRoutes.Friends.route, onSelectSocialTab, whiteBottomBar) {
-        FeatureScreenShell(
-            title = "Друзья",
-            subtitle = "Заявки, челлендж и поиск",
-            icon = Icons.Filled.Group,
-            onBack = onBack,
-            compactHeader = true,
-            compactHeaderStatus = if (!uiState.isLoading || uiState.friends.isNotEmpty()) {
-                "Друзей: ${uiState.friends.size} · Заявок: ${uiState.pending.size}"
-            } else {
-                null
-            },
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                AppButton(
-                    text = "Найти друзей",
-                    onClick = { showSearch = true },
-                    modifier = Modifier.weight(1f),
-                )
-                AppButton(
-                    text = "Приватность",
-                    onClick = { showPrivacy = true },
-                    isSecondary = true,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-
-            if (uiState.isLoading && uiState.friends.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center,
+        AppScreen(scrollable = false, contentPadding = PaddingValues(top = 8.dp, bottom = 8.dp)) {
+            Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    CircularProgressIndicator()
+                    SocialSectionHeader(
+                        title = "Друзья",
+                        onBack = onBack,
+                        actionIcon = Icons.Filled.Lock,
+                        actionDescription = "Приватность",
+                        onAction = { showPrivacy = true },
+                    )
+                    FriendSearchEntry(onClick = { showSearch = true })
                 }
-                return@FeatureScreenShell
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    uiState.message?.let { message -> item(key = "message") { FeatureInlineNotice(text = message) } }
+                    uiState.error?.let { error -> item(key = "error") { FeatureInlineNotice(text = error, isError = true) } }
+                    if (uiState.isLoading && uiState.friends.isEmpty() && uiState.pending.isEmpty()) {
+                        item(key = "loading") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    } else {
+                        friendItems(uiState, onOpenFriend, viewModel)
+                    }
+                }
             }
-
-            uiState.message?.let { FeatureInlineNotice(text = it) }
-            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
-
-            FriendsTab(
-                uiState = uiState,
-                onOpenFriend = onOpenFriend,
-                viewModel = viewModel,
-            )
         }
     }
 
@@ -160,77 +163,77 @@ fun FriendsScreen(
 }
 
 @Composable
-private fun FriendsTab(
-    uiState: com.example.healtapp.features.social.presentation.SocialUiState,
+private fun FriendSearchEntry(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClickLabel = "Открыть поиск", onClick = onClick),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+    ) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text("Поиск друзей", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private fun LazyListScope.friendItems(
+    uiState: SocialUiState,
     onOpenFriend: (Int) -> Unit,
     viewModel: SocialViewModel,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        if (uiState.weeklyChallenge.isNotEmpty()) {
-            FeatureSectionTitle(
-                title = "Челлендж недели",
-                subtitle = "Кто больше шагов с понедельника",
-            )
-            WeeklyChallengeCard(entries = uiState.weeklyChallenge, onOpenFriend = onOpenFriend)
+    if (uiState.pending.isNotEmpty()) {
+        item(key = "requests_header") {
+            FeatureSectionTitle(title = "Входящие заявки", subtitle = "Всего: ${uiState.pending.size}")
         }
-        if (uiState.pending.isNotEmpty()) {
-            FeatureSectionTitle(
-                title = "Новые заявки",
-                subtitle = "Хотят добавить вас в друзья",
-            )
-            uiState.pending.forEach { p ->
-                SocialListCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
+        items(uiState.pending, key = { "request_${it.friendship_id}" }) { p ->
+            SocialListCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FriendIdentity(
+                        user = UserCardDto(user_id = p.user_id, display_name = p.display_name, has_avatar = p.has_avatar),
+                        onOpen = { onOpenFriend(p.user_id) },
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton(
+                            text = "Принять",
+                            onClick = { viewModel.acceptFriend(p.friendship_id) },
                             modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SocialUserAvatar(
-                                user = UserCardDto(
-                                    user_id = p.user_id,
-                                    display_name = p.display_name,
-                                    nickname = null,
-                                    goal = null,
-                                    has_avatar = p.has_avatar,
-                                    is_self = false,
-                                ),
-                            )
-                            Text(p.display_name, fontWeight = FontWeight.SemiBold, color = contentPrimaryColor())
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppButton(
-                                text = "Принять",
-                                onClick = { viewModel.acceptFriend(p.friendship_id) },
-                                modifier = Modifier.width(112.dp),
-                            )
-                            AppButton(
-                                text = "Отклонить",
-                                onClick = { viewModel.declineFriend(p.friendship_id) },
-                                isSecondary = true,
-                                modifier = Modifier.width(112.dp),
-                            )
-                        }
+                        )
+                        AppButton(
+                            text = "Отклонить",
+                            onClick = { viewModel.declineFriend(p.friendship_id) },
+                            isSecondary = true,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
         }
-        FeatureSectionTitle(
-            title = "Мои друзья",
-            subtitle = "Всего: ${uiState.friends.size}",
-        )
-        if (uiState.friends.isEmpty()) {
-            EmptyStateCard(
-                text = "У вас пока нет друзей. Нажмите кнопку поиска внизу справа, чтобы найти знакомых.",
-                icon = Icons.Filled.Group,
-            )
-        } else {
-            uiState.friends.forEach { f ->
-                UserRow(user = f, onOpen = onOpenFriend, onRemove = { viewModel.removeFriend(f.user_id) })
+    }
+    item(key = "friends_header") {
+        FeatureSectionTitle(title = "Мои друзья", subtitle = "Всего: ${uiState.friends.size}")
+    }
+    if (uiState.friends.isEmpty()) {
+        item(key = "friends_empty") {
+            EmptyStateCard(text = "У вас пока нет друзей. Найдите знакомых через поиск.", icon = Icons.Filled.Group)
+        }
+    } else {
+        items(uiState.friends, key = { "friend_${it.user_id}" }) { friend ->
+            UserRow(user = friend, onOpen = onOpenFriend, onRemove = { viewModel.removeFriend(friend.user_id) })
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+        }
+    }
+    if (uiState.weeklyChallenge.isNotEmpty()) {
+        item(key = "weekly_challenge") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FeatureSectionTitle(title = "Челлендж недели", subtitle = "Кто больше шагов с понедельника")
+                WeeklyChallengeCard(entries = uiState.weeklyChallenge, onOpenFriend = onOpenFriend)
             }
         }
     }
@@ -252,7 +255,7 @@ private fun SearchTab(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
+            .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -354,7 +357,7 @@ private fun SearchUserRow(
                 onClick = onAdd,
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(48.dp),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     Icon(
@@ -431,6 +434,7 @@ private fun WeeklyChallengeCard(
             ) {
                 Text(
                     "${entry.rank}. ${entry.display_name}",
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = if (entry.is_me) FontWeight.Bold else FontWeight.Normal,
                     color = contentPrimaryColor(),
@@ -446,56 +450,51 @@ private fun WeeklyChallengeCard(
 }
 
 @Composable
-private fun UserRow(
-    user: UserCardDto,
-    onOpen: (Int) -> Unit,
-    onRemove: (() -> Unit)? = null,
-) {
-    SocialListCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onOpen(user.user_id) },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SocialUserAvatar(user = user, size = 44.dp)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        user.display_name,
-                        fontWeight = FontWeight.SemiBold,
-                        color = contentPrimaryColor(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    user.nickname?.let {
-                        Text(
-                            "@$it",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = contentSecondaryColor(),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    formatUserAge(user.age)?.let { ageText ->
-                        Text(
-                            ageText,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
+private fun UserRow(user: UserCardDto, onOpen: (Int) -> Unit, onRemove: () -> Unit) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FriendIdentity(user = user, onOpen = { onOpen(user.user_id) }, modifier = Modifier.weight(1f))
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "Действия с другом")
             }
-            if (onRemove != null) {
-                TextButton(onClick = onRemove) {
-                    Text("Удалить", color = MaterialTheme.colorScheme.error)
-                }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Удалить из друзей", color = MaterialTheme.colorScheme.error) },
+                    onClick = {
+                        menuOpen = false
+                        onRemove()
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FriendIdentity(user: UserCardDto, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 52.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClickLabel = "Открыть профиль", onClick = onOpen)
+            .padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        SocialUserAvatar(user = user, size = 40.dp)
+        Column(Modifier.weight(1f)) {
+            Text(user.display_name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val nickname = user.nickname?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+            val details = listOfNotNull(nickname, formatUserAge(user.age)).joinToString(" · ")
+            if (details.isNotEmpty()) {
+                Text(
+                    details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }

@@ -91,3 +91,8 @@
 - Replaced splash placeholder with existing HealthApp brand. Added interactive custom color dialog from plus tile, saved custom seed independent of presets. 138 Android tests PASS; exact QA installed and launched.
 
 - Refined palette, real social bottom navigation/story strip/full-screen photo composer, stable first-frame appearance and less layout-intensive shared transitions. 140 tests passed and exact QA installed; performance benchmark pending.
+
+## Iteration 16 — social directory refinement (22.12.2026)
+- Shared flat social toolbar: Back, section title, one right action (create post/channel or Privacy). Same theme and 48dp touch targets; no outer header card. Existing bottom navigation and festive strip unchanged.
+- Friends: search entry opens existing real debounced search sheet; real incoming requests first, responsive actions below identity; compact friend rows with avatar and profile/overflow removal; weekly challenge after the directory only when data exists. Privacy opens existing sheet. No contacts import, invented recommendations, birthdays, call or chat controls.
+- Channels: one scrollable directory with actual search by name/description across memberships and available channels, responsive avatar grid for memberships and flat discovery list with real open/join actions and creation sheet. No fabricated visit history, unread counts or recommendations.

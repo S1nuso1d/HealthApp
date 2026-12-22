@@ -109,3 +109,5 @@
 
 - [x] Iteration 15 shared draw-layer entrance/stable first appearance; compact palette and all three social root tabs, real story strip and full-screen composer. 140 unit tests + partial physical smoke PASS.
 - [ ] Controlled identical-route frame timing/startup benchmark, all screen/swipe/gesture/large-font/dark/reduced-motion visual matrix, individual story viewer and actual composer upload with synthetic media, media owner ACL. Consider session-scoped shared social tab state to avoid refetch during rapid switches; optional persistent multi-draft and video support separately.
+
+- [x] Iteration 16 social directory refinement: shared compact toolbar, real friends and channels directories, existing privacy/search and create actions retained.
