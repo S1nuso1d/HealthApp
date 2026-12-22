@@ -10,8 +10,6 @@ import com.example.healtapp.core.common.AgeUtils
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.common.Constants
 import com.example.healtapp.core.common.NutritionTargetsCalculator
-import com.example.healtapp.core.export.HealthReportExporter
-import com.example.healtapp.data.network.api.ExportApi
 import com.example.healtapp.data.network.dto.profile.ProfileDto
 import com.example.healtapp.core.ui.theme.ThemeMode
 import com.example.healtapp.data.preferences.ThemePreferences
@@ -49,7 +47,6 @@ class ProfileEditViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
     private val weightHistoryStore: WeightHistoryStore,
     private val healthConnectManager: HealthConnectManager,
-    private val exportApi: ExportApi,
 ) : ViewModel() {
 
     companion object {
@@ -238,22 +235,6 @@ class ProfileEditViewModel @Inject constructor(
                     error = UserFacingMessages.fromThrowable(t, "Не удалось удалить фото"),
                 )
             }
-        }
-    }
-
-    fun exportHealthReport() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isExportingReport = true, error = null) }
-            runCatching {
-                val report = exportApi.getReport(30)
-                val csv = runCatching { exportApi.getCsv(90).bytes() }.getOrNull()
-                HealthReportExporter.shareReport(appContext, report, csv)
-            }.onFailure { t ->
-                _uiState.update {
-                    it.copy(error = UserFacingMessages.fromThrowable(t, "Не удалось сформировать отчёт"))
-                }
-            }
-            _uiState.update { it.copy(isExportingReport = false) }
         }
     }
 

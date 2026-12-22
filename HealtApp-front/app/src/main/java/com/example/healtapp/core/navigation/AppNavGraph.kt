@@ -359,7 +359,6 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     onRootRequestHandled = { profileRootRequested = false },
                     onOpenDataPrivacy = { navController.navigateFeature(NavRoutes.DataPrivacy.route) },
                     onOpenIntegrations = { navController.navigateFeature(NavRoutes.Integrations.route) },
-                    onOpenMiBandBle = { navController.navigateFeature(NavRoutes.MiBandBle.route) },
                     onOpenNotifications = { navController.navigateFeature(NavRoutes.Notifications.route) },
                     onOpenAchievements = { navController.navigateFeature(NavRoutes.Achievements.route) },
                     onOpenCommunity = { navController.navigateFeature(NavRoutes.Timeline.route) },
@@ -368,7 +367,6 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     onOpenPills = { navController.navigateFeature(NavRoutes.Pills.route) },
                     onOpenCycle = { navController.navigateFeature(NavRoutes.Cycle.route) },
                     onOpenServerConnection = { navController.navigateFeature(NavRoutes.ServerConnection.route) },
-                    onOpenDataImport = { navController.navigateFeature(NavRoutes.DataImport.route) },
                     onLogout = { AppRefreshBus.notifyLogout() },
                 )
             }
@@ -466,6 +464,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     onOpenFriends = {
                         navController.navigate(NavRoutes.Friends.route) { launchSingleTop = true }
                     },
+                    onOpenClubs = { navController.navigateFeature(NavRoutes.Clubs.route) },
                     onOpenClub = { clubId ->
                         navController.navigate(NavRoutes.ClubDetail.route(clubId)) {
                             launchSingleTop = true

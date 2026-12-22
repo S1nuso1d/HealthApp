@@ -43,7 +43,6 @@ data class ProfileEditUiState(
     val newPassword: String = "",
     val confirmPassword: String = "",
     val isChangingPassword: Boolean = false,
-    val isExportingReport: Boolean = false,
 
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
 

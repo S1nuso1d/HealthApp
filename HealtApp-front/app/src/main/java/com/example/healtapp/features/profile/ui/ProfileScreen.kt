@@ -39,11 +39,8 @@ import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Notifications
@@ -131,7 +128,6 @@ import java.io.File
 fun ProfileScreen(
     onOpenDataPrivacy: () -> Unit = {},
     onOpenIntegrations: () -> Unit = {},
-    onOpenMiBandBle: () -> Unit = {},
     onOpenServerConnection: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenAchievements: () -> Unit = {},
@@ -140,7 +136,6 @@ fun ProfileScreen(
     onOpenClubs: () -> Unit = {},
     onOpenPills: () -> Unit = {},
     onOpenCycle: () -> Unit = {},
-    onOpenDataImport: () -> Unit = {},
     onLogout: () -> Unit = {},
     rootRequested: Boolean = false,
     onRootRequestHandled: () -> Unit = {},
@@ -337,7 +332,7 @@ fun ProfileScreen(
                     else -> "Профиль"
                 }, Modifier.weight(1f), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (page == "home" && profileLayout != ProfileLayoutStyle.HYBRID) {
+                if (page == "home") {
                     IconButton(onClick = { page = "settings" }, modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .25f), CircleShape)) {
                         Icon(Icons.Outlined.Settings, "Настройки")
                     }
@@ -397,31 +392,42 @@ fun ProfileScreen(
             uiState.success?.takeIf { it != PROFILE_SAVE_SUCCESS && it != "Вес сохранён" }?.let { AppMessageBanner(text = it, type = AppMessageType.Success) }
             when (page) {
                 "home" -> {
-                    ProfileHeroBlock(
-                        initial = initial, displayName = displayName, avatarUrl = avatarUrl,
-                        imageLoader = imageLoader, age = uiState.age,
-                        isUploadingAvatar = uiState.isUploadingAvatar, enabled = avatarEnabled,
-                        onAvatarClick = { showAvatarSheet = true },
-                        avatarSize = when (profileLayout) {
-                            ProfileLayoutStyle.MINIMAL -> 56.dp
-                            ProfileLayoutStyle.HYBRID -> 96.dp
-                            else -> 92.dp
-                        },
-                        centered = profileLayout != ProfileLayoutStyle.MINIMAL,
-                        onEdit = { showProfileDataSheet = true },
-                        onSettings = if (profileLayout == ProfileLayoutStyle.HYBRID) ({ page = "settings" }) else null,
-                    )
+                    AppCard {
+                        ProfileHeroBlock(
+                            initial = initial, displayName = displayName, avatarUrl = avatarUrl,
+                            imageLoader = imageLoader, age = uiState.age, nickname = uiState.nickname,
+                            isUploadingAvatar = uiState.isUploadingAvatar, enabled = avatarEnabled,
+                            onAvatarClick = { showAvatarSheet = true },
+                            avatarSize = when (profileLayout) {
+                                ProfileLayoutStyle.MINIMAL -> 56.dp
+                                ProfileLayoutStyle.HYBRID -> 64.dp
+                                else -> 92.dp
+                            },
+                            centered = profileLayout == ProfileLayoutStyle.HEALTH_CENTER,
+                            onEdit = { showProfileDataSheet = true },
+                        )
+                    }
                     if (profileLayout == ProfileLayoutStyle.HEALTH_CENTER) {
                         ProfileBodyStatsCard(heightCm = uiState.height, weightKg = uiState.weight, weightHistory = uiState.weightHistory, weightWeeklyReminder = uiState.weightWeeklyReminder, age = uiState.age, onOpenWeight = { weightTab = 0; page = "weight" })
                         ProfileGoalsStrip(targetSleep = uiState.targetSleep, targetWater = uiState.targetWater, targetSteps = uiState.targetSteps, onEditClick = { showGoalsSheet = true })
                     }
                     ProfileSectionTitle("Моё здоровье")
-                    ProfileNavLink(Icons.Filled.Tune, "Цели здоровья", onClick = { showGoalsSheet = true }, showDivider = false)
-                    ProfileNavLink(Icons.Outlined.FavoriteBorder, "Показатели и история", onClick = { page = "body" }, showDivider = false)
-                    ProfileNavLink(Icons.Filled.Restaurant, "Пищевые предпочтения", onClick = { showDietSheet = true }, showDivider = false)
-                    ProfileNavLink(Icons.Filled.Medication, "Здоровье и привычки", onClick = { page = "health" }, showDivider = false)
-                    ProfileNavLink(Icons.Filled.Group, "Сообщество", onClick = { page = "community" }, showDivider = false)
-
+                    AppCard {
+                        ProfileNavLink(Icons.Outlined.FavoriteBorder, "Показатели и история", onClick = { page = "body" }, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Tune, "Цели здоровья", onClick = { showGoalsSheet = true }, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Restaurant, "Пищевые предпочтения", onClick = { showDietSheet = true }, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Medication, "Здоровье и привычки", onClick = { page = "health" }, showDivider = false, grouped = true)
+                    }
+                    ProfileSectionTitle("Связь и прогресс")
+                    AppCard {
+                        ProfileNavLink(Icons.Filled.Watch, "Устройства и интеграции", onClick = onOpenIntegrations, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Group, "Сообщество", onClick = { page = "community" }, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.EmojiEvents, "Достижения", onClick = onOpenAchievements, showDivider = false, grouped = true)
+                    }
+                    ProfileSectionTitle("Аккаунт")
+                    AppCard {
+                        ProfileNavLink(Icons.Filled.Description, "Конфиденциальность", onClick = onOpenDataPrivacy, showDivider = false, grouped = true)
+                    }
                 }
                 "body" -> ProfileBodyStatsCard(heightCm = uiState.height, weightKg = uiState.weight, weightHistory = uiState.weightHistory, weightWeeklyReminder = uiState.weightWeeklyReminder, age = uiState.age, onOpenWeight = { weightTab = 0; page = "weight" })
                 "weight" -> ProfileWeightDetail(uiState.weight, uiState.weightHistory, uiState.height, uiState.age, weightTab, { weightTab = it }, weightPeriod)
@@ -431,14 +437,14 @@ fun ProfileScreen(
                 "community" -> ProfileCircleTab(onOpenCommunity, onOpenAchievements, onOpenFriends, onOpenClubs)
                 "settings" -> {
                     ProfileSectionTitle("Персонализация")
-                    ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false)
-                    ProfileNavLink(Icons.Filled.Notifications, "Уведомления", onClick = onOpenNotifications, showDivider = false)
+                    AppCard {
+                        ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Notifications, "Уведомления", onClick = onOpenNotifications, showDivider = false, grouped = true)
+                    }
 
                     ProfileSectionTitle("Безопасность и данные")
-                    ProfileNavLink(Icons.Filled.Lock, "Пароль", onClick = { showPasswordSheet = true }, showDivider = false)
-                    ProfileMoreTab(uiState, onOpenDataPrivacy, onOpenDataImport,
-                        { if (!uiState.isExportingReport) viewModel.exportHealthReport() },
-                        onOpenServerConnection, onOpenIntegrations, onOpenMiBandBle,
+                    ProfileMoreTab(uiState, onOpenDataPrivacy, { showPasswordSheet = true },
+                        onOpenServerConnection, onOpenIntegrations,
                         { FeatureGuidePrefs.requestShowAllAgain(context); showGuide = true },
                         { viewModel.logout(onLogout) })
                 }
@@ -662,39 +668,35 @@ private fun ProfileCircleTab(
 private fun ProfileMoreTab(
     uiState: ProfileEditUiState,
     onOpenDataPrivacy: () -> Unit,
-    onOpenDataImport: () -> Unit,
-    onExportReport: () -> Unit,
+    onChangePassword: () -> Unit,
     onOpenServerConnection: () -> Unit,
     onOpenIntegrations: () -> Unit,
-    onOpenMiBandBle: () -> Unit,
     onShowGuides: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    AppCard {
             ProfileNavLink(
                 icon = Icons.Filled.Description,
                 title = "Конфиденциальность",
-                subtitle = "Данные, аккаунт и удаление",
+                subtitle = "Управление данными и экспортом",
                 onClick = onOpenDataPrivacy,
                 showDivider = false,
+                grouped = true,
             )
             ProfileNavLink(
-                icon = Icons.Filled.FileUpload,
-                title = "Импорт данных",
-                subtitle = "CSV и JSON с телефона или Health Connect",
-                onClick = onOpenDataImport,
+                icon = Icons.Filled.Lock,
+                title = "Пароль",
+                onClick = onChangePassword,
                 showDivider = false,
+                grouped = true,
             )
             ProfileNavLink(
-                icon = Icons.Filled.FileDownload,
-                title = "Экспорт отчёта",
-                subtitle = if (uiState.isExportingReport) {
-                    "Готовим PDF и CSV…"
-                } else {
-                    "PDF, текст и таблица за 30 дней"
-                },
-                onClick = onExportReport,
+                icon = Icons.Filled.Watch,
+                title = "Устройства и интеграции",
+                subtitle = "Health Connect и подключённые сервисы",
+                onClick = onOpenIntegrations,
                 showDivider = false,
+                grouped = true,
             )
             if (BuildConfig.SERVER_OVERRIDE_ENABLED) {
                 ProfileNavLink(
@@ -703,28 +705,16 @@ private fun ProfileMoreTab(
                     subtitle = "Адрес API для локальной разработки",
                     onClick = onOpenServerConnection,
                     showDivider = false,
+                    grouped = true,
                 )
                 }
-            ProfileNavLink(
-                icon = Icons.Filled.Link,
-                title = "Интеграции",
-                subtitle = "Health Connect, FatSecret, Mi Band BLE",
-                onClick = onOpenIntegrations,
-                showDivider = false,
-            )
-            ProfileNavLink(
-                icon = Icons.Filled.Watch,
-                title = "Умные часы и трекеры",
-                subtitle = "Mi Band, Garmin, Health Connect",
-                onClick = onOpenMiBandBle,
-                showDivider = false,
-            )
             ProfileNavLink(
                 icon = Icons.AutoMirrored.Filled.MenuBook,
                 title = "Обучение по разделам",
                 subtitle = "Показать подсказки снова на всех экранах",
                 onClick = onShowGuides,
                 showDivider = false,
+                grouped = true,
             )
     }
 

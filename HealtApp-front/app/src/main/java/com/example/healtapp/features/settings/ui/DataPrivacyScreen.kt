@@ -106,17 +106,24 @@ fun DataPrivacyScreen(
 
         FeatureSectionTitle(
             title = "Перенос данных",
-            subtitle = "Импорт с телефона или Health Connect",
+            subtitle = "Импорт файлов и экспорт отчёта",
         )
 
         FeatureGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsInfoText(
-                    text = "CSV, JSON и Health Connect подтягиваются на отдельном экране — оттуда же можно проверить, что попало в дневник.",
+                    text = "Импорт CSV открывается отдельно. Экспорт создаёт отчёт и откроет системное меню «Поделиться».",
                 )
                 AppButton(
                     text = "Открыть импорт",
                     onClick = onOpenDataImport,
+                    isSecondary = true,
+                )
+                uiState.exportError?.let { FeatureInlineNotice(text = it, isError = true) }
+                AppButton(
+                    text = if (uiState.isExportingReport) "Готовим отчёт…" else "Экспорт отчёта",
+                    enabled = !uiState.isExportingReport,
+                    onClick = viewModel::exportHealthReport,
                     isSecondary = true,
                 )
             }

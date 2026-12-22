@@ -10,11 +10,13 @@ fun TimelineScreen(
     onOpenFriend: (Int) -> Unit = {},
     onOpenFriends: () -> Unit = {},
     onOpenClub: (Int) -> Unit = {},
+    onOpenClubs: () -> Unit = {},
 ) {
     CommunityFeedScreen(
         onBack = onBack,
         onOpenFriend = onOpenFriend,
         onOpenFriends = onOpenFriends,
         onOpenClub = onOpenClub,
+        onOpenClubs = onOpenClubs,
     )
 }
