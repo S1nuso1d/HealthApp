@@ -32,6 +32,7 @@ import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.features.recommendations.presentation.RecommendationsViewModel
 import com.example.healtapp.features.recommendations.presentation.RecommendationUiItem
 import java.text.NumberFormat
+import com.example.healtapp.data.network.dto.ai.RecommendationWordingRequestDto
 import com.example.healtapp.features.recommendations.ui.components.RecommendationCard
 
 @Composable
@@ -127,8 +128,45 @@ fun RecommendationsScreen(
     }
 
     selected?.let { recommendation ->
-        val busy = uiState.dismissingId != null
+        var confirming by remember(recommendation) { mutableStateOf(false) }
+        var wording by remember(recommendation) { mutableStateOf<String?>(null) }
+        var wordingBusy by remember(recommendation) { mutableStateOf(false) }
+        val busy = uiState.dismissingId != null || wordingBusy
         val id = recommendation.savedId
+        val explanationSnapshot = recommendation.explanation
+        val evidenceSnapshot = explanationSnapshot?.evidence?.singleOrNull()
+        if (confirming && id != null && explanationSnapshot != null && evidenceSnapshot != null) {
+            AlertDialog(
+                onDismissRequest = { confirming = false },
+                title = { Text("Уточнить формулировку?") },
+                text = {
+                    Text("ИИ‑сервису будет передан только этот показатель из дневника: " +
+                        "${evidenceSnapshot.label} (${evidenceSnapshot.metric}): " +
+                        "${evidenceSnapshot.value} ${evidenceSnapshot.unit}, " +
+                        "период ${explanationSnapshot.window_days} дн. " +
+                        "Имя, идентификатор аккаунта, отдельные записи и история не передаются. " +
+                        "Если ИИ недоступен, останется исходная формулировка.")
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirming = false
+                        wordingBusy = true
+                        viewModel.recommendationWording(id, RecommendationWordingRequestDto(
+                            consent = true,
+                            metric = evidenceSnapshot.metric,
+                            unit = evidenceSnapshot.unit,
+                            value = evidenceSnapshot.value,
+                            window_days = explanationSnapshot.window_days,
+                        )) { text ->
+                            wordingBusy = false
+                            wording = text ?: "Не удалось уточнить формулировку. Обоснование совета не изменилось."
+                        }
+                    }) { Text("Разрешить отправку") }
+                },
+                dismissButton = { TextButton(onClick = { confirming = false }) { Text("Отмена") } },
+            )
+            return@let
+        }
         AlertDialog(
             onDismissRequest = { if (!busy) selected = null },
             title = { Text("Почему этот совет") },
@@ -154,6 +192,12 @@ fun RecommendationsScreen(
                         }
                     }
                     Text("Совет опирается на записи, которые есть в дневнике. Это не диагноз; связь не доказывает причину.")
+                    wording?.let { Text(it) }
+                    if (id != null && evidenceSnapshot?.metric?.isNotBlank() == true) {
+                        TextButton(enabled = !busy, onClick = { confirming = true }) {
+                            Text(if (wordingBusy) "Уточняем…" else "Уточнить формулировку")
+                        }
+                    }
                     uiState.actionError?.let { FeatureInlineNotice(text = it, isError = true) }
                 }
             },

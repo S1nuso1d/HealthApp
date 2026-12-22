@@ -1,5 +1,7 @@
 package com.example.healtapp.features.recommendations.presentation
 
+import com.example.healtapp.data.network.dto.ai.RecommendationWordingRequestDto
+
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
@@ -83,6 +85,10 @@ class RecommendationsViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    fun recommendationWording(id: Int, request: RecommendationWordingRequestDto, onResult: (String?) -> Unit) {
+        viewModelScope.launch { onResult(aiRepository.recommendationWording(id, request).getOrNull()) }
     }
 
     fun dismiss(id: Int, onDismissed: () -> Unit) {

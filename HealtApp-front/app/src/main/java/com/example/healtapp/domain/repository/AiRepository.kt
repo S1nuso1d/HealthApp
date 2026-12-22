@@ -1,5 +1,7 @@
 package com.example.healtapp.domain.repository
 
+import com.example.healtapp.data.network.dto.ai.RecommendationWordingRequestDto
+
 import com.example.healtapp.data.network.dto.ai.AIRecommendationsResponseDto
 import com.example.healtapp.data.network.dto.ai.AiRecognizedFoodResponseDto
 import com.example.healtapp.data.network.dto.ai.MealPlanResponseDto
@@ -14,6 +16,7 @@ import java.io.File
 interface AiRepository {
     suspend fun getProactiveTip(): Result<ProactiveTipResponseDto>
     suspend fun getRecommendations(days: Int = 7): Result<AIRecommendationsResponseDto>
+    suspend fun recommendationWording(id: Int, request: RecommendationWordingRequestDto): Result<String>
     suspend fun dismissRecommendation(id: Int): Result<Unit>
     suspend fun getMealPlan(days: Int = 7): Result<MealPlanResponseDto>
     suspend fun getAiStatus(): Result<com.example.healtapp.data.network.dto.ai.AiStatusDto>

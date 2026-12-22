@@ -78,3 +78,44 @@ def test_bad_or_missing_evidence_does_not_invent_values(db_session, test_user):
     ])
     item = next(i for i in fetch(db_session, test_user) if i.category == "sleep")
     assert item.explanation is None
+
+def test_wording_requires_exact_owner_consent_and_only_accepts_variant(db_session, test_user, monkeypatch):
+    from app.api.ai import recommendation_wording
+    from app.core.config import settings
+    from app.schemas.ai import RecommendationWordingRequest
+
+    save_insight(db_session, test_user, [
+        {"metric": "average_sleep_hours", "value": 5.25, "unit": "hours"},
+    ])
+    item = next(i for i in fetch(db_session, test_user) if i.category == "sleep")
+    body = {"consent": True, "metric": "average_sleep_hours", "unit": "hours", "value": 5.25, "window_days": 11}
+    sent = []
+    def fake_generate(self, prompt, **kwargs):
+        sent.append(json.loads(prompt))
+        return "B" if len(sent) == 1 else "Invented 99999 diagnosis"
+
+    monkeypatch.setattr(LLMClient, "generate", fake_generate)
+    monkeypatch.setattr(settings, "LLM_ENABLED", False)
+    def wording(**changes):
+        request = RecommendationWordingRequest(**(body | changes))
+        return recommendation_wording(item.saved_id, request, test_user, db_session)
+
+    base = wording()
+    monkeypatch.setattr(settings, "LLM_ENABLED", True)
+    assert wording(consent=False) == base
+    assert wording(value=7) == base
+    assert not sent
+    assert wording() != base
+    assert sent[0] == {k: v for k, v in body.items() if k != "consent"}
+    assert wording() == base
+    other = User(email="wording-other@example.test", hashed_password="unused")
+    db_session.add(other)
+    db_session.commit()
+    with pytest.raises(HTTPException) as exc:
+        recommendation_wording(item.saved_id, RecommendationWordingRequest(**body), other, db_session)
+    assert exc.value.status_code == 404
+    update_saved_recommendation_status(item.saved_id, "dismissed", test_user, db_session)
+    with pytest.raises(HTTPException) as exc:
+        wording()
+    assert exc.value.status_code == 404
+    assert len(sent) == 2

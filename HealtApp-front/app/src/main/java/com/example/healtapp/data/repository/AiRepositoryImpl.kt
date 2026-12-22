@@ -1,5 +1,7 @@
 package com.example.healtapp.data.repository
 
+import com.example.healtapp.data.network.dto.ai.RecommendationWordingRequestDto
+
 import com.example.healtapp.data.network.api.AiApi
 import com.example.healtapp.data.network.dto.ai.AIRecommendationsResponseDto
 import com.example.healtapp.data.network.dto.ai.AiRecognizedFoodResponseDto
@@ -41,6 +43,15 @@ class AiRepositoryImpl @Inject constructor(
             Result.failure(Exception(e.toUserMessage("Не удалось загрузить рекомендации")))
         }
     }
+
+    override suspend fun recommendationWording(id: Int, request: RecommendationWordingRequestDto): Result<String> =
+        try {
+            Result.success(aiApi.recommendationWording(id, request).text)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
 
     override suspend fun dismissRecommendation(id: Int): Result<Unit> = try {
         aiApi.dismissRecommendation(id)

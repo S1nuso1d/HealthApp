@@ -164,3 +164,14 @@ class SleepSummaryRequest(BaseModel):
 class SleepSummaryResponse(BaseModel):
     summary: str = Field(description="Сгенерированное саммари")
     generated_at: datetime = Field(description="Время генерации")
+
+class RecommendationWordingRequest(BaseModel):
+    consent: bool = Field(default=False, strict=True)
+    metric: str = Field(max_length=64)
+    unit: str = Field(max_length=16)
+    value: float = Field(allow_inf_nan=False)
+    window_days: int = Field(strict=True, ge=1, le=30)
+
+
+class RecommendationWordingResponse(BaseModel):
+    text: str

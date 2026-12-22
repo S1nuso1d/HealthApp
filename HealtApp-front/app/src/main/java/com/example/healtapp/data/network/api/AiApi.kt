@@ -1,5 +1,7 @@
 package com.example.healtapp.data.network.api
 
+import com.example.healtapp.data.network.dto.ai.RecommendationWordingRequestDto
+
 import com.example.healtapp.data.network.dto.ai.AIRecommendationsResponseDto
 import com.example.healtapp.data.network.dto.wellness.AIBriefDto
 import com.example.healtapp.data.network.dto.wellness.AIChatRequestDto
@@ -33,6 +35,12 @@ interface AiApi {
         @Query("days") days: Int = 7,
         @Query("use_llm_tips") useLlmTips: Boolean = false,
     ): AIRecommendationsResponseDto
+
+    @POST("ai/recommendations/{id}/wording")
+    suspend fun recommendationWording(
+        @Path("id") id: Int,
+        @Body request: RecommendationWordingRequestDto,
+    ): com.example.healtapp.data.network.dto.ai.RecommendationWordingResponseDto
 
     @PATCH("analytics/saved-recommendations/{id}")
     suspend fun dismissRecommendation(@Path("id") id: Int, @Query("status") status: String = "dismissed")

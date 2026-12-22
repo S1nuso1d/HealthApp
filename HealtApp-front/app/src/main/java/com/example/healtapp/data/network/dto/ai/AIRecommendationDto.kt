@@ -24,6 +24,16 @@ data class RecommendationExplanationDto(
 
 data class RecommendationEvidenceDto(
     val label: String,
+    val metric: String = "",
     val value: Double,
     val unit: String,
 )
+data class RecommendationWordingRequestDto(
+    val consent: Boolean,
+    val metric: String,
+    val unit: String,
+    val value: Double,
+    val window_days: Int,
+)
+
+data class RecommendationWordingResponseDto(val text: String)

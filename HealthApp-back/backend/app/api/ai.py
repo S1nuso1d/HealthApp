@@ -15,9 +15,11 @@ from app.core.rate_limit import ai_rate_limit
 from app.services.avatar_storage import validate_avatar_bytes
 from app.db.database import get_db
 from app.llm.health_chat_service import HealthChatService
-from app.llm.llm_client import LLMClientError
+from app.llm.llm_client import LLMClient, LLMClientError
 from app.models.daily_health_summary import DailyHealthSummary
 from app.models.insight import Insight
+from app.models.saved_recommendation import SavedRecommendation
+from app.recommendations.recommendation_engine import RecommendationEngine
 from app.models.user import User
 from app.models.user_state import UserState
 from app.services.analytics.user_trends_service import compute_user_trends
@@ -30,6 +32,8 @@ from app.schemas.ai import (
     AIChatRequest,
     AIExplainInsightRequest,
     AIRecommendationsResponse,
+    RecommendationWordingRequest,
+    RecommendationWordingResponse,
     AIResponse,
     AiRecognizedFoodResponse,
     AiRecognizeTextFoodRequest,
@@ -851,7 +855,7 @@ def generate_sleep_summary(
     try:
         return build_summary(payload.sounds)
     except Exception as exc:
-        from app.llm.llm_client import LLMClientError
+        from app.llm.llm_client import LLMClient, LLMClientError
 
         if isinstance(exc, LLMClientError):
             raise HTTPException(
@@ -862,3 +866,58 @@ def generate_sleep_summary(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Ошибка генерации саммари: {exc}",
         ) from exc
+
+@router.post(
+    "/recommendations/{recommendation_id}/wording",
+    response_model=RecommendationWordingResponse,
+    dependencies=[Depends(ai_rate_limit)],
+)
+def recommendation_wording(
+    recommendation_id: int,
+    body: RecommendationWordingRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RecommendationWordingResponse:
+    saved = db.query(SavedRecommendation).filter_by(
+        id=recommendation_id, user_id=current_user.id, status="active"
+    ).first()
+    if saved is None:
+        raise HTTPException(status_code=404, detail="Recommendation not found")
+
+    fallback = RecommendationWordingResponse(text=saved.description)
+    if not body.consent or not settings.LLM_ENABLED:
+        return fallback
+    match = next((
+        rec for rec in RecommendationEngine.generate_recommendations(db, current_user.id)
+        if (rec.category, rec.title, rec.related_insight_type) ==
+           (saved.category, saved.title, saved.related_insight_type)
+    ), None)
+    if match is None or match.explanation is None or len(match.explanation.evidence) != 1:
+        return fallback
+    evidence = match.explanation.evidence[0]
+    allowed = dict(metric=evidence.metric, unit=evidence.unit, value=evidence.value,
+                   window_days=match.explanation.window_days)
+    if body.model_dump(exclude={"consent"}) != allowed:
+        return fallback  # A refreshed aggregate requires a new preview and confirmation.
+
+    try:
+        choice = LLMClient(timeout_seconds=8).generate(
+            json.dumps(allowed),
+            system_prompt=(
+                "Choose one introductory wording for the given diary aggregate. "
+                "A: briefly point to the source diary. B: briefly point to the observation window. "
+                "Reply with exactly A or B. Do not write other text or give advice."
+            ),
+            temperature=0,
+        )
+    except (LLMClientError, AttributeError, TypeError, IndexError):
+        return fallback
+    if choice == "A":
+        return RecommendationWordingResponse(
+            text=f"Совет опирается на записи в вашем дневнике. {saved.description}"
+        )
+    if choice == "B":
+        return RecommendationWordingResponse(
+            text=f"При выборе совета учитывались записи за указанный период. {saved.description}"
+        )
+    return fallback
