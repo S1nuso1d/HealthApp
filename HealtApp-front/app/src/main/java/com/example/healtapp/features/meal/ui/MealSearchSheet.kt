@@ -137,6 +137,28 @@ fun MealSearchSheet(
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
+                if (!selected && searching) {
+                    AppTextField(
+                        value = uiState.foodSearchQuery,
+                        onValueChange = onQueryChange,
+                        label = "Название продукта",
+                        leadingIcon = Icons.Filled.Search,
+                        imeAction = ImeAction.Search,
+                        keyboardActions = KeyboardActions(onSearch = {
+                            focus.clearFocus()
+                            onSearchNow()
+                        }),
+                        trailingIcon = { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, "Очистить") } },
+                        modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
+                    )
+                    AppButton(
+                        text = "Искать в каталоге",
+                        onClick = { focus.clearFocus(); onSearchNow() },
+                        enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
+                        isSecondary = true,
+                    )
+                    LaunchedEffect(Unit) { requester.requestFocus() }
+                }
                 val scroll = rememberScrollState()
                 LaunchedEffect(selected, searching, libraryTab, query) { scroll.scrollTo(0) }
                 Column(
@@ -242,28 +264,7 @@ fun MealSearchSheet(
                         }
                     }
                 }
-                if (!selected && searching) {
-                    AppTextField(
-                        value = uiState.foodSearchQuery,
-                        onValueChange = onQueryChange,
-                        label = "Название продукта",
-                        leadingIcon = Icons.Filled.Search,
-                        imeAction = ImeAction.Search,
-                        keyboardActions = KeyboardActions(onSearch = {
-                            focus.clearFocus()
-                            onSearchNow()
-                        }),
-                        trailingIcon = { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, "Очистить") } },
-                        modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
-                    )
-                    AppButton(
-                        text = "Искать в каталоге",
-                        onClick = { focus.clearFocus(); onSearchNow() },
-                        enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
-                        isSecondary = true,
-                    )
-                    LaunchedEffect(Unit) { requester.requestFocus() }
-                } else if (!selected) {
+                if (!selected && !searching) {
                     Column(
                         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
