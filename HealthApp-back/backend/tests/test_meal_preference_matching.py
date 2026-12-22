@@ -28,3 +28,11 @@ def test_unverified_allergies_certification_or_unknown_exclusions_never_endorse(
     for prefs in (preferences(allergies=["Молоко"]), preferences(restrictions=["halal"]),
                   preferences(restrictions=["kosher"]), preferences(excluded_foods=["custom complex product"])):
         assert _matches(BY_ID["oatmeal-apple"], prefs) is False
+
+
+def test_catalog_cuisine_choices_include_new_ui_categories_without_misclassifying():
+    sample = BY_ID["oatmeal-apple"].model_copy(update={"cuisine": "italian"})
+    assert _matches(sample, preferences(liked_cuisines=["italian"])) is True
+    assert _matches(sample, preferences(liked_cuisines=["Итальянская"])) is True
+    assert _matches(sample, preferences(disliked_cuisines=["asian"])) is True
+    assert _matches(sample, preferences(disliked_cuisines=["italian"])) is False

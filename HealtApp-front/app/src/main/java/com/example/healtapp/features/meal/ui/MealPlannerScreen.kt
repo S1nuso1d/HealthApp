@@ -105,7 +105,6 @@ fun MealPlannerScreen(
             )
             state.saved != null -> {
                 AppButton("К плану питания", { showPreferences = false })
-                MealRecipeSafetyText()
                 MealPreferencesSummary(state.saved!!, state.profile, onEditStep = viewModel::editStep)
                 AppButton("Изменить параметры", viewModel::beginEdit, isSecondary = true)
             }

@@ -67,3 +67,6 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 
 
 - Iteration 30: the basket is explicit independent user-owned state, not the derived weekly list or food diary. Use actual planned snapshot selected indices, deterministic source key and owner serialization, independent manual rows. Personal recipes are private authored source, never automatically matched without verified metadata. Ingredient-only constraints do not certify allergens/traces or religious standards. Telegram banner never guesses an unverified handle; no runtime external transfer without explicit user action.
+
+
+- Iteration 32: recipe extraction sends only user-entered text to verified loopback Ollama, returns source-validated nonpersistent draft, cannot invent unconfirmed quantities or steps. Owner photo is a separate bounded metadata-free private JPEG keyed by owner+recipe; authenticated no-store and scope-checked UI, no shared cache. Plan snapshots retain ingredient/portions independent of photo revision. Direct user-provided Telegram URL opens only from explicit tap; integration permissions unchanged. Remove displayed duplicate profile entry, not actual preference records or ingredient checks.

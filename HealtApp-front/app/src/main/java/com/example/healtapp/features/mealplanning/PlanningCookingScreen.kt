@@ -2,7 +2,6 @@ package com.example.healtapp.features.mealplanning
 
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,9 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -147,7 +144,7 @@ internal fun PlanningRecipeHero(recipe: PlanningRecipe, planned: Boolean, compac
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (compact) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RecipeImage(recipe.imageKey)
+                    RecipeImage(recipe)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(recipe.title, style = MaterialTheme.typography.titleMedium)
                         Text(recipePortionLabel(recipe.servings, planned), style = MaterialTheme.typography.bodyMedium,
@@ -155,16 +152,7 @@ internal fun PlanningRecipeHero(recipe: PlanningRecipe, planned: Boolean, compac
                     }
                 }
             } else {
-                Box(Modifier.fillMaxWidth().height(170.dp).clip(MaterialTheme.shapes.large)
-                    .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    if (photo != null) {
-                        Image(painterResource(photo.resource), contentDescription = "Фото сервировки блюда",
-                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                    } else {
-                        Text("Фото пока нет", style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+                RecipeImage(recipe, Modifier.fillMaxWidth().height(170.dp))
                 Text(recipe.title, style = MaterialTheme.typography.headlineSmall)
                 Text(recipePortionLabel(recipe.servings, planned), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)

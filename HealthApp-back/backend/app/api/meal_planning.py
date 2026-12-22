@@ -6,19 +6,21 @@ from math import fsum, isfinite
 from unicodedata import normalize
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from pydantic import ValidationError
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import Session
 
 from app.api import receptoria
 from app.api.deps import get_current_user
+from app.api.recipe_parse import router as recipe_parse_router
 from app.api.shopping_basket import router as shopping_basket_router
 from app.core.config import settings
 from app.db.database import get_db
 from app.db.diary_lock import lock_diary_owner
 from app.models.meal_plan_entry import MealPlanEntry
 from app.models.personal_recipe import PersonalRecipe
+from app.models.personal_recipe_photo import PersonalRecipePhoto
 from app.models.meal_preferences import MealPreferences
 from app.models.profile import UserProfile
 from app.models.user import User
@@ -27,14 +29,22 @@ from app.schemas.meal_planning import (
 )
 from app.schemas.meal_preferences import MealPreferencesSnapshot, MealSlot
 from app.services.local_recipe_catalog import BY_ID, CATALOG
+from app.services.recipe_photo import InvalidRecipePhoto, MAX_UPLOAD_BYTES, normalized_recipe_photo
 from app.services.meal_preference_match import known_ingredient_constraints_match
 
 router = APIRouter(prefix="/meal-planning", tags=["Meal planning"])
+router.include_router(recipe_parse_router)
 router.include_router(shopping_basket_router)
 FIRST_WEEK, LAST_WEEK = date(2000, 1, 3), date(2100, 12, 27)
 SLOT_ORDER = {slot: index for index, slot in enumerate(("breakfast", "snack_1", "lunch", "snack_2", "dinner"))}
 SKILL = {"beginner": 0, "basic": 1, "intermediate": 2, "advanced": 3}
-CUISINE_ALIASES = {"home": {"home", "домашняя"}, "russian": {"russian", "русская"}, "mediterranean": {"mediterranean", "средиземноморская"}}
+CUISINE_ALIASES = {
+    "home": {"home", "домашняя"}, "russian": {"russian", "русская"},
+    "mediterranean": {"mediterranean", "средиземноморская"}, "italian": {"italian", "итальянская"},
+    "asian": {"asian", "азиатская"}, "caucasian": {"caucasian", "кавказская"},
+    "mexican": {"mexican", "мексиканская"}, "middle_eastern": {"middle_eastern", "ближневосточная"},
+    "indian": {"indian", "индийская"}, "japanese": {"japanese", "японская"}, "european": {"european", "европейская"},
+}
 
 
 def _key(text: str) -> str:
@@ -82,6 +92,19 @@ def _matches(recipe: Recipe, preferences: MealPreferencesSnapshot | None) -> boo
     return not likes or bool(cuisine_names & likes)
 
 
+def _private_photo_revisions(db: Session, owner: int, recipe_ids: set[str]) -> dict[str, str]:
+    if not recipe_ids:
+        return {}
+    rows = db.query(PersonalRecipePhoto.recipe_id, PersonalRecipePhoto.revision).filter_by(user_id=owner)
+    return {recipe_id: revision for recipe_id, revision in rows.filter(PersonalRecipePhoto.recipe_id.in_(recipe_ids))}
+
+
+def _with_photo(recipe: Recipe, revisions: dict[str, str]) -> Recipe:
+    if recipe.source != "personal":
+        return recipe
+    return recipe.model_copy(update={"photo_revision": revisions.get(recipe.recipe_id)})
+
+
 @router.get("/recipes", response_model=RecipeCatalog)
 def recipes(
     category: RecipeMealCategory | None = None,
@@ -110,7 +133,9 @@ def recipes(
         (Recipe.model_validate(item.recipe_snapshot) for item in rows),
         key=lambda item: (_key(item.title), item.recipe_id),
     )
-    return RecipeCatalog(items=[*curated, *(item for item in personal if category is None or category in item.meal_categories)])
+    personal = [item for item in personal if category is None or category in item.meal_categories]
+    revisions = _private_photo_revisions(db, user.id, {item.recipe_id for item in personal})
+    return RecipeCatalog(items=[*curated, *(_with_photo(item, revisions) for item in personal)])
 
 
 @router.post("/recipes", response_model=Recipe, status_code=201)
@@ -129,6 +154,49 @@ def create_recipe(
     db.add(PersonalRecipe(user_id=owner, recipe_id=recipe.recipe_id, recipe_snapshot=recipe.model_dump(mode="json")))
     db.commit()
     return recipe
+
+
+@router.post("/recipes/{recipe_id}/photo", response_model=Recipe)
+def upload_recipe_photo(
+    recipe_id: str, file: UploadFile = File(...),
+    user: User = Depends(get_current_user), db: Session = Depends(get_db),
+) -> Recipe:
+    owner = user.id
+    key = (owner, recipe_id)
+    if db.get(PersonalRecipe, key) is None:
+        raise HTTPException(404, "Recipe not found.")
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "Recipe photo exceeds 5 MiB.")
+    try:
+        jpeg = normalized_recipe_photo(data)
+    except InvalidRecipePhoto:
+        raise HTTPException(422, "Upload a valid JPEG, PNG or WebP photo.") from None
+    _lock_owner(db, owner)
+    recipe = db.get(PersonalRecipe, key, populate_existing=True)
+    if recipe is None:
+        raise HTTPException(404, "Recipe not found.")
+    photo = db.get(PersonalRecipePhoto, key)
+    if photo is None:
+        photo = PersonalRecipePhoto(user_id=owner, recipe_id=recipe_id)
+        db.add(photo)
+    revision = uuid4().hex
+    photo.revision = revision
+    photo.jpeg = jpeg
+    result = _with_photo(Recipe.model_validate(recipe.recipe_snapshot), {recipe_id: revision})
+    db.commit()
+    return result
+
+
+@router.get("/recipes/{recipe_id}/photo", response_class=Response)
+def read_recipe_photo(recipe_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    photo = db.get(PersonalRecipePhoto, (user.id, recipe_id))
+    if photo is None:
+        raise HTTPException(404, "Recipe photo not found.")
+    return Response(
+        content=photo.jpeg, media_type="image/jpeg",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 def _recipe_snapshot(db: Session, owner: int, body: SlotPut) -> Recipe:
@@ -190,6 +258,11 @@ def _read_week(db: Session, owner: int, start: date, end: date) -> WeekPlan:
         SlotEntry(date=row.date, slot=row.slot, recipe=Recipe.model_validate(row.recipe_snapshot))
         for row in sorted(rows, key=lambda row: (row.date, SLOT_ORDER[row.slot]))
     ]
+    revisions = _private_photo_revisions(db, owner, {
+        entry.recipe.recipe_id for entry in entries if entry.recipe.source == "personal"
+    })
+    for entry in entries:
+        entry.recipe = _with_photo(entry.recipe, revisions)
     return WeekPlan(week_start=start, entries=entries, grocery_list=_grocery(entries))
 
 

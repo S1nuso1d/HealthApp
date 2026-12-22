@@ -174,3 +174,6 @@
 
 
 - Iteration 31: unified cooking header and shared recipe card with actual planned versus catalog serving amounts; compact identity remains during guided steps.
+
+
+- Iteration 32: pasted recipe → local AI draft → manual confirmation, optional private serving photo (owner-only storage and display), curated 41 recipes + explicit cuisine filters, cleaner meal slot card, direct user-provided ReceptoriaBot link, duplicate ordinary profile preferences entry removed. No external model or automatic recipe save.

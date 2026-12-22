@@ -33,4 +33,18 @@ class PersonalRecipeFlowTest {
         assertEquals(1L, cookingRemainingSeconds(10_000L, 9_999L))
         assertEquals(0L, cookingRemainingSeconds(10_000L, 10_125L))
     }
+
+    @Test
+    fun unknownImportedAmountsStayEmptyAndServingsNeedConfirmation() {
+        assertEquals("", personalRecipeNumberText(null))
+        assertEquals("1,5", personalRecipeNumberText(1.5))
+        val rows = listOf(RecipeIngredientInput("Соль", "", ""))
+        val steps = listOf(RecipeStepInput("Взбить", preservedSeconds = 75))
+        val missing = buildPersonalRecipe("Соус", "", "", listOf("lunch"), rows, steps)
+        assertNull(missing.first)
+        val accepted = requireNotNull(buildPersonalRecipe("Соус", "", "2", listOf("lunch"), rows, steps).first)
+        assertNull(accepted.ingredients.single().amount)
+        assertNull(accepted.ingredients.single().unit)
+        assertEquals(75, accepted.steps.single().timerSeconds)
+    }
 }

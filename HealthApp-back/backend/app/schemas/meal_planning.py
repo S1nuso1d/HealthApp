@@ -38,6 +38,7 @@ class Recipe(BaseModel):
     matches_preferences: bool | None = None
     description: str | None = Field(default=None, min_length=1, max_length=400)
     meal_categories: tuple[RecipeMealCategory, ...] = ()
+    photo_revision: str | None = None
     image_key: str | None = Field(default=None, pattern=r"^[a-z0-9_-]{1,64}$")
 
 
@@ -45,8 +46,8 @@ class PersonalRecipeIngredient(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     name: str = Field(min_length=1, max_length=120)
-    amount: float = Field(strict=True, gt=0, le=1_000_000, allow_inf_nan=False)
-    unit: str = Field(min_length=1, max_length=24)
+    amount: float | None = Field(default=None, strict=True, gt=0, le=1_000_000, allow_inf_nan=False)
+    unit: str | None = Field(default=None, min_length=1, max_length=24)
 
 
 class PersonalRecipeStep(BaseModel):

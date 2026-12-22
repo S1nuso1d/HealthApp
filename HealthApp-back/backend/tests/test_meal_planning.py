@@ -96,7 +96,7 @@ def test_catalog_is_manual_for_unknown_or_legacy_allergy_and_never_deleted(clien
     db_session.add(prefs)
     db_session.commit()
     matched = client.get(path, headers=h).json()["items"]
-    assert {r["recipe_id"] for r in matched if r["matches_preferences"]} == {"cucumber-chickpea", "avocado-cucumber"}
+    assert {r["recipe_id"] for r in matched if r["matches_preferences"]} == {"cucumber-chickpea", "avocado-cucumber", "orange-apple-salad", "beet-apple-salad"}
     db_session.add(profile)
     db_session.commit()
     restricted = client.get(path, headers=h).json()["items"]

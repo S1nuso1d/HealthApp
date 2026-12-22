@@ -1,4 +1,6 @@
+import re
 from typing import Literal, Optional, Any
+from urllib.parse import urlsplit
 
 import requests
 
@@ -44,6 +46,50 @@ class LLMClient:
             return url.rsplit("/api/", 1)[0] + "/api/chat"
         return url + "/api/chat"
 
+    def local_base_url(self) -> str | None:
+        """Permit only the local Ollama daemon, with localhost pinned to a literal."""
+        if settings.LLM_PROVIDER != "ollama":
+            return None
+        try:
+            url = urlsplit(self.base_url)
+            host, port = url.hostname, url.port
+        except ValueError:
+            return None
+        if (
+            url.scheme not in {"http", "https"} or host not in {"localhost", "127.0.0.1", "::1"}
+            or url.username is not None or url.password is not None or url.query or url.fragment
+            or url.path.rstrip("/") not in {"", "/api/chat", "/api/generate"}
+        ):
+            return None
+        host = "[::1]" if host == "::1" else "127.0.0.1"
+        return f"{url.scheme}://{host}{f':{port}' if port is not None else ''}"
+
+    def check_local_model(self) -> bool:
+        base = self.local_base_url()
+        model = self.model_name.rsplit("/", 1)[-1].lower()
+        if base is None or re.search(r"(?:^|[-:])cloud(?:[-:]|$)", model):
+            return False
+        try:
+            with requests.Session() as session:
+                session.trust_env = False
+                response = session.get(f"{base}/api/tags", timeout=min(8, self.timeout_seconds),
+                                       allow_redirects=False)
+                if response.status_code != 200:
+                    return False
+                data = response.json()
+        except (requests.RequestException, ValueError):
+            return False
+        entries = data.get("models") if isinstance(data, dict) else None
+        if not isinstance(entries, list):
+            return False
+        names = [
+            entry.get("name") or entry.get("model")
+            for entry in entries
+            if isinstance(entry, dict) and type(entry.get("size")) is int and entry["size"] > 0
+            and not entry.get("remote_host") and not entry.get("remote_model")
+        ]
+        return self._ollama_model_installed([name for name in names if isinstance(name, str)])
+
     def _truncate_text(self, text: str, max_chars: int | None = None) -> str:
         limit = max_chars or settings.AI_MAX_PROMPT_CHARS
         if len(text) <= limit:
@@ -57,6 +103,8 @@ class LLMClient:
         temperature: Optional[float] = None,
         json_mode: bool = False,
         ollama_options: Optional[dict[str, Any]] = None,
+        *,
+        local_only: bool = False,
     ) -> str:
         messages: list[dict[str, str]] = []
         if system_prompt:
@@ -67,6 +115,7 @@ class LLMClient:
             temperature=temperature,
             json_mode=json_mode,
             ollama_options=ollama_options,
+            local_only=local_only,
         )
 
     def analyze_image(
@@ -170,8 +219,13 @@ class LLMClient:
         stream: bool = False,
         json_mode: bool = False,
         ollama_options: Optional[dict[str, Any]] = None,
+        *,
+        local_only: bool = False,
     ) -> Any:
         self._ensure_enabled()
+        local_base = self.local_base_url() if local_only else None
+        if local_only and (local_base is None or stream):
+            raise LLMClientError("Local-only Ollama endpoint unavailable")
 
         trimmed: list[dict[str, str]] = []
         total = 0
@@ -262,12 +316,20 @@ class LLMClient:
                 raise LLMClientError(f"Ошибка подключения к LLM: {exc}") from exc
 
         try:
-            response = requests.post(
-                self._chat_url(),
-                json=payload,
-                headers=headers,
-                timeout=self.timeout_seconds,
-            )
+            if local_only:
+                with requests.Session() as session:
+                    session.trust_env = False
+                    response = session.post(
+                        f"{local_base}/api/chat", json=payload, headers=headers,
+                        timeout=self.timeout_seconds, allow_redirects=False,
+                    )
+            else:
+                response = requests.post(
+                    self._chat_url(),
+                    json=payload,
+                    headers=headers,
+                    timeout=self.timeout_seconds,
+                )
         except requests.RequestException as exc:
             raise LLMClientError(f"Ошибка подключения к LLM: {exc}") from exc
 
@@ -281,6 +343,8 @@ class LLMClient:
         except ValueError as exc:
             raise LLMClientError("LLM вернула некорректный JSON") from exc
 
+        if local_only and (not isinstance(data, dict) or not isinstance(data.get("message"), dict)):
+            raise LLMClientError("Invalid response from local Ollama")
         if settings.LLM_PROVIDER == "openai":
             choices = data.get("choices", [])
             if not choices:

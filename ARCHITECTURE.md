@@ -44,3 +44,6 @@ Owner-scoped `meal_preferences` and `meal_plan_entries` are HealthApp snapshots 
 
 
 - Iteration 30 additive `personal_recipes` (owner + opaque recipe_id immutable snapshot) and `shopping_basket_items` (owner, line, optional source hash), 0014/0015; owner isolation and cascade erasure. POST `/meal-planning/recipes`, GET existing catalog, existing schedule source personal, `/meal-planning/basket` GET/from-plan/items/PUT/DELETE. Actual snapshot ingredient selection and dedup, existing week grocery API unchanged. Android independent basket VM, private recipe form and phase/step cooking view; no diary writes, external calls or background timer services.
+
+
+- Iteration 32: authenticated local-only `/meal-planning/recipes/parse` uses bounded source text and validated draft, zero persistence until user-confirmed POST. `personal_recipe_photos`, migration 0016, composite FK owner+recipe and cascade, bounded metadata-free JPEG, authenticated POST/GET `/meal-planning/recipes/{id}/photo`, private photo revision projected to list/week. Client uses scoped streaming loader and system photo picker. No raw image or health records passed to model or external endpoint.

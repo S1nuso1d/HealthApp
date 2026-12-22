@@ -74,7 +74,7 @@ private fun ShoppingRecipeCard(
     val valid = validShoppingIndexes(selected, ingredients.size)
     AppCard(animateEnter = false, quiet = true, contentPadding = PaddingValues(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RecipeImage(meal.recipe.imageKey)
+            RecipeImage(meal.recipe)
             Column(Modifier.weight(1f)) {
                 Text(shoppingSlots[meal.slot].orEmpty(), style = MaterialTheme.typography.labelMedium)
                 Text(meal.recipe.title, style = MaterialTheme.typography.titleSmall)

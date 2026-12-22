@@ -1,9 +1,11 @@
 package com.example.healtapp.features.meal.ui.components
 
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -11,12 +13,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private const val RECEPTORIA_BOT_URL = "https://t.me/ReceptoriaBot"
 private val Context.mealTelegramPreferences by preferencesDataStore(name = "meal_telegram_banner")
 private val dismissedKey = booleanPreferencesKey("dismissed")
 private val dismissedInProcess = MutableStateFlow(false)
@@ -47,8 +51,9 @@ private val dismissedInProcess = MutableStateFlow(false)
 /** Install-wide promotional opt-out, independent of login and server. */
 @Composable
 internal fun MealTelegramBanner(onOpenBot: () -> Unit, modifier: Modifier = Modifier) {
-    val context = LocalContext.current.applicationContext
-    val store = remember(context) { context.mealTelegramPreferences }
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val store = remember(app) { app.mealTelegramPreferences }
     val visible by remember(store) {
         store.data.map { preferences -> preferences[dismissedKey] != true }
             .catch { error -> if (error is IOException) emit(false) else throw error }
@@ -65,13 +70,13 @@ internal fun MealTelegramBanner(onOpenBot: () -> Unit, modifier: Modifier = Modi
         contentColor = colors.onSurfaceVariant,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 6.dp, end = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             val ink = colors.onSurfaceVariant
             val plane = colors.surfaceVariant
-            Canvas(Modifier.padding(top = 8.dp).size(28.dp)) {
+            Canvas(Modifier.size(24.dp)) {
                 drawCircle(ink)
                 val u = size.width / 24f
                 val path = Path().apply {
@@ -87,14 +92,25 @@ internal fun MealTelegramBanner(onOpenBot: () -> Unit, modifier: Modifier = Modi
                 }
                 drawPath(path, plane)
             }
-            Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                Text("Рецепты в Telegram", style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
-                Text(
-                    "Сохраняйте рецепты в боте Receptoria.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                TextButton(onClick = onOpenBot) { Text("Открыть Receptoria") }
-            }
+            Text(
+                text = "Receptoria",
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onSurface,
+            )
+            Button(
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.onSurface,
+                    contentColor = colors.surface,
+                ),
+                onClick = {
+                    try {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RECEPTORIA_BOT_URL)))
+                    } catch (_: ActivityNotFoundException) {
+                        onOpenBot()
+                    }
+                },
+            ) { Text("В Telegram") }
             IconButton(onClick = {
                 dismissedInProcess.value = true
                 coroutine.launch(start = CoroutineStart.UNDISPATCHED) {

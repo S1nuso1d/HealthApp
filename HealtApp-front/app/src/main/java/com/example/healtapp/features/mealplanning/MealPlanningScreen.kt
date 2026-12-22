@@ -12,6 +12,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Box
@@ -41,7 +45,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -125,7 +128,13 @@ fun MealPlanningScreen(
             onBack = close,
             saving = state.creatingPersonalRecipe,
             error = state.personalRecipeError,
-            onSubmit = { request -> viewModel.createPersonalRecipe(request) { creating = false } },
+            parsed = state.personalRecipeDraft,
+            parsing = state.parsingPersonalRecipe,
+            parseError = state.personalRecipeParseError,
+            savedRecipe = state.personalRecipeAwaitingPhoto,
+            onParse = viewModel::parsePersonalRecipe,
+            onSubmit = { request, photo -> viewModel.createPersonalRecipe(request, photo) { creating = false } },
+            onRetryPhoto = { photo -> viewModel.retryPersonalRecipePhoto(photo) { creating = false } },
         )
         return
     }
@@ -176,24 +185,22 @@ fun MealPlanningScreen(
                     if (state.busy) CircularProgressIndicator()
                     when (tab) {
                         PlannerTab.PLAN -> {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically) {
-                                Text(date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
-                                onOpenPreferences?.let { TextButton(onClick = it) { Text("Параметры") } }
-                            }
+                            PlanningMealControls(
+                                date = date,
+                                slot = slot,
+                                onSlot = { slot = if (slot == it) null else it },
+                                onOpenPreferences = onOpenPreferences,
+                            )
                             if (!editableDate) Text("Запланировать блюда можно с сегодняшнего дня на 14 дней вперёд.")
-                            slots.entries.chunked(3).forEach { group ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    group.forEach { (key, label) ->
-                                        FilterChip(selected = slot == key, onClick = { slot = if (slot == key) null else key },
-                                            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
-                                    }
-                                }
-                            }
                             if (selectedEntry != null) {
                                 AppCard {
-                                    Text(selectedEntry.recipe.title, style = MaterialTheme.typography.titleMedium)
-                                    selectedEntry.recipe.servings?.let { Text("Порций: ${quantity(it)}") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        RecipeImage(selectedEntry.recipe)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(selectedEntry.recipe.title, style = MaterialTheme.typography.titleMedium)
+                                            selectedEntry.recipe.servings?.let { Text("Порций: ${quantity(it)}") }
+                                        }
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         TextButton(onClick = { selectedIsPlanned = true; selected = selectedEntry.recipe }) { Text("Рецепт") }
                                         TextButton(onClick = { removing = selectedEntry }, enabled = !state.busy) { Text("Убрать") }
@@ -256,7 +263,7 @@ fun MealPlanningScreen(
                                         AppCard(onClick = { cooking = entry.recipe }) {
                                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp),
                                                 verticalAlignment = Alignment.CenterVertically) {
-                                                RecipeImage(entry.recipe.imageKey)
+                                                RecipeImage(entry.recipe)
                                                 Column(Modifier.weight(1f)) {
                                                     Text(entry.recipe.title, style = MaterialTheme.typography.titleMedium)
                                                     entry.recipe.servings?.let { Text("Порций: ${quantity(it)}") }
@@ -393,10 +400,61 @@ private fun PlanningWeekStrip(
 }
 
 @Composable
+private fun PlanningMealControls(
+    date: LocalDate,
+    slot: String?,
+    onSlot: (String) -> Unit,
+    onOpenPreferences: (() -> Unit)?,
+) {
+    val colors = MaterialTheme.colorScheme
+    AppCard(animateEnter = false, quiet = true) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                date.format(dayFormat).replaceFirstChar { it.titlecase(Locale.forLanguageTag("ru-RU")) },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            onOpenPreferences?.let { open ->
+                IconButton(onClick = open) { Icon(Icons.Filled.Settings, contentDescription = "Параметры плана питания") }
+            }
+        }
+        Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            slots.entries.chunked(3).forEach { group ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    group.forEach { (key, label) ->
+                        val active = slot == key
+                        Box(
+                            Modifier.weight(1f).heightIn(min = 48.dp)
+                                .clip(MaterialTheme.shapes.small)
+                                .background(if (active) colors.primaryContainer else colors.surfaceVariant)
+                                .selectable(selected = active, role = Role.RadioButton, onClick = { onSlot(key) })
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label,
+                                color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
+                    }
+                    repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PlanningRecipeCard(recipe: PlanningRecipe, canAdd: Boolean, onOpen: () -> Unit, onAdd: () -> Unit) {
     AppCard {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RecipeImage(recipe.imageKey)
+            RecipeImage(recipe)
             Column(Modifier.weight(1f)) {
                 Text(recipe.title, style = MaterialTheme.typography.titleMedium)
                 val categories = recipe.mealCategories.orEmpty().mapNotNull {
@@ -423,17 +481,31 @@ private fun PlanningRecipeCard(recipe: PlanningRecipe, canAdd: Boolean, onOpen: 
 }
 
 @Composable
-internal fun RecipeImage(imageKey: String?) {
-    val photo = planningRecipePhoto(imageKey)
+internal fun RecipeImage(
+    recipe: PlanningRecipe,
+    modifier: Modifier = Modifier.size(74.dp),
+) {
+    val photo = planningRecipePhoto(recipe.imageKey)
+    val personalPhoto = rememberPlanningPersonalPhoto(recipe)
     Box(
-        Modifier.size(74.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
-        if (photo != null) {
-            Image(painterResource(photo.resource), contentDescription = "Фото сервировки",
-                modifier = Modifier.size(74.dp), contentScale = ContentScale.Crop)
-        } else {
-            Text("Без фото", style = MaterialTheme.typography.labelSmall)
+        when {
+            personalPhoto != null -> Image(
+                bitmap = personalPhoto,
+                contentDescription = "Фото моего рецепта",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            photo != null -> Image(
+                painterResource(photo.resource),
+                contentDescription = "Фото сервировки",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
+            else -> Text("Без фото", style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

@@ -1,25 +1,35 @@
 package com.example.healtapp.features.mealplanning
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppButton
@@ -27,6 +37,7 @@ import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppScreen
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
+import coil.compose.AsyncImage
 import com.google.gson.annotations.SerializedName
 import java.io.Serializable
 
@@ -40,7 +51,7 @@ data class PersonalRecipeRequest(
 )
 
 internal data class RecipeIngredientInput(val name: String = "", val amount: String = "", val unit: String = "") : Serializable
-internal data class RecipeStepInput(val text: String = "", val minutes: String = "") : Serializable
+internal data class RecipeStepInput(val text: String = "", val minutes: String = "", val preservedSeconds: Int? = null) : Serializable
 
 private val recipeCategories = linkedMapOf(
     "breakfast" to "Завтрак",
@@ -66,17 +77,19 @@ internal fun buildPersonalRecipe(
     if (ingredients.size !in 1..50) return null to "Добавьте от 1 до 50 ингредиентов."
     val preparedIngredients = ingredients.mapIndexed { i, row ->
         val amount = recipeNumber(row.amount, 1_000_000.0)
-        if (row.name.trim().length !in 1..120 || row.unit.trim().length !in 1..24 || amount == null) {
-            return null to "Заполните название, количество и единицу ингредиента №${i + 1}."
+        if (row.name.trim().length !in 1..120 || row.unit.trim().length > 24 ||
+            (row.amount.isNotBlank() && amount == null)
+        ) {
+            return null to "Проверьте название и указанное количество ингредиента №${i + 1}."
         }
-        PlanningIngredient(row.name.trim(), amount, row.unit.trim())
+        PlanningIngredient(row.name.trim(), amount, row.unit.trim().ifBlank { null })
     }
     if (steps.size > 30) return null to "Можно добавить не больше 30 шагов."
     val preparedSteps = steps.mapIndexed { i, row ->
         val minutes = row.minutes.trim().takeIf(String::isNotEmpty)?.toIntOrNull()?.takeIf { it in 1..1440 }
         if (row.text.trim().length !in 1..800) return null to "Добавьте описание шага №${i + 1}."
         if (row.minutes.isNotBlank() && minutes == null) return null to "Время шага №${i + 1}: от 1 до 1440 минут."
-        PlanningStep(row.text.trim(), minutes?.times(60))
+        PlanningStep(row.text.trim(), minutes?.times(60) ?: row.preservedSeconds?.takeIf { it in 1..86400 })
     }
     return PersonalRecipeRequest(
         title.trim(), description.trim().takeIf(String::isNotEmpty), portions,
@@ -90,24 +103,111 @@ internal fun PersonalRecipeForm(
     onBack: () -> Unit,
     saving: Boolean,
     error: String?,
-    onSubmit: (PersonalRecipeRequest) -> Unit,
+    parsed: ParsedPersonalRecipe?,
+    parsing: Boolean,
+    parseError: String?,
+    savedRecipe: PlanningRecipe?,
+    onParse: (String) -> Unit,
+    onSubmit: (PersonalRecipeRequest, Uri?) -> Unit,
+    onRetryPhoto: (Uri) -> Unit,
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var servings by rememberSaveable { mutableStateOf("2") }
+    var servings by rememberSaveable { mutableStateOf("") }
     var categories by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var ingredients by rememberSaveable { mutableStateOf(arrayListOf(RecipeIngredientInput())) }
     var steps by rememberSaveable { mutableStateOf(arrayListOf<RecipeStepInput>()) }
     var validation by rememberSaveable { mutableStateOf<String?>(null) }
 
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var imported by rememberSaveable { mutableStateOf(false) }
+    var rawText by rememberSaveable { mutableStateOf("") }
+    var photo by rememberSaveable { mutableStateOf<Uri?>(null) }
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) photo = uri
+    }
+    val pickPhoto = { photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+
+    LaunchedEffect(parsed) {
+        if (parsed != null && !imported) {
+            title = parsed.title.orEmpty()
+            description = parsed.description.orEmpty()
+            servings = personalRecipeNumberText(parsed.servings)
+            categories = ArrayList(parsed.mealCategories.filter { it in recipeCategories })
+            ingredients = ArrayList(parsed.ingredients.map {
+                RecipeIngredientInput(it.name, personalRecipeNumberText(it.amount), it.unit.orEmpty())
+            }.ifEmpty { listOf(RecipeIngredientInput()) })
+            steps = ArrayList(parsed.steps.map {
+                val seconds = it.timerSeconds
+                RecipeStepInput(
+                    text = it.text,
+                    minutes = seconds?.takeIf { value -> value % 60 == 0 }?.div(60)?.toString().orEmpty(),
+                    preservedSeconds = seconds?.takeUnless { value -> value % 60 == 0 },
+                )
+            })
+            imported = true
+            editing = true
+        }
+    }
+
     fun edit(block: () -> Unit) {
-        if (saving) return
+        if (saving || savedRecipe != null) return
         validation = null
         block()
     }
     val goBack = { if (!saving) onBack() }
     BackHandler(onBack = goBack)
+    if (savedRecipe != null) {
+        AppScreen(title = "Фото рецепта", onNavigateBack = goBack, scrollStateKey = "personal_recipe_photo") {
+            Text("Рецепт «${savedRecipe.title}» уже сохранён.", style = MaterialTheme.typography.titleMedium)
+            if (saving) {
+                Text("Загружаем фото…")
+                CircularProgressIndicator()
+            } else {
+                error?.let { FeatureInlineNotice(text = it, isError = true) }
+                RecipePhotoInput(photo, pickPhoto, { photo = null }, enabled = true)
+                AppButton("Повторить загрузку фото", { photo?.let(onRetryPhoto) }, enabled = photo != null)
+                AppButton("Вернуться к рецептам", goBack, isSecondary = true)
+            }
+        }
+        return
+    }
+
+    if (!editing) {
+        AppScreen(title = "Свой рецепт", onNavigateBack = goBack, scrollStateKey = "personal_recipe_prompt") {
+            AppCard(animateEnter = false) {
+                Text("Вставьте рецепт целиком", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "По кнопке на сервер отправится только этот текст. ИИ заполнит черновик, который можно проверить и изменить.",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                AppTextField(
+                    rawText, { rawText = it.take(6_000) }, "Название, ингредиенты и шаги",
+                    enabled = !parsing, singleLine = false, maxLines = 12,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp),
+                )
+                Text("${rawText.length} / 6 000", style = MaterialTheme.typography.bodySmall)
+                parseError?.let { FeatureInlineNotice(text = it, isError = true) }
+                if (parsing) CircularProgressIndicator()
+                AppButton(
+                    if (parsing) "Разбираем рецепт…" else "Разобрать с ИИ",
+                    { onParse(rawText) },
+                    enabled = !parsing && rawText.isNotBlank(),
+                )
+                AppButton("Заполнить вручную", { editing = true }, enabled = !parsing, isSecondary = true)
+            }
+        }
+        return
+    }
+
     AppScreen(title = "Свой рецепт", onNavigateBack = goBack, scrollStateKey = "personal_recipe_create") {
+        if (imported) {
+            FeatureInlineNotice(text = "Проверьте черновик. Неизвестные порции и количества не были додуманы.")
+            parsed?.warnings.orEmpty().take(6).forEach { warning ->
+                if (warning.isNotBlank()) Text(warning, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        RecipePhotoInput(photo, pickPhoto, { photo = null }, enabled = !saving)
         AppCard(animateEnter = false) {
             AppTextField(title, { edit { title = it.take(120) } }, "Название", enabled = !saving)
             AppTextField(
@@ -129,6 +229,7 @@ internal fun PersonalRecipeForm(
         }
 
         Text("Ингредиенты", style = MaterialTheme.typography.titleMedium)
+        Text("Неизвестное количество или единицу можно не указывать.", style = MaterialTheme.typography.bodySmall)
         ingredients.forEachIndexed { index, row ->
             AppCard(animateEnter = false, quiet = true) {
                 RecipeFormRowTitle("Ингредиент ${index + 1}", !saving && ingredients.size > 1) {
@@ -160,7 +261,8 @@ internal fun PersonalRecipeForm(
                     enabled = !saving, singleLine = false, maxLines = 6,
                 )
                 AppTextField(
-                    row.minutes, { update(row.copy(minutes = it.take(4))) }, "Минуты (необязательно)",
+                    row.minutes, { update(row.copy(minutes = it.take(4), preservedSeconds = null)) }, "Минуты (необязательно)",
+                    placeholder = row.preservedSeconds?.let { "Сохранится $it сек." },
                     enabled = !saving, keyboardType = KeyboardType.Number,
                 )
             }
@@ -175,9 +277,31 @@ internal fun PersonalRecipeForm(
             onClick = {
                 val (request, problem) = buildPersonalRecipe(title, description, servings, categories, ingredients, steps)
                 validation = problem
-                if (request != null) onSubmit(request)
+                if (request != null) onSubmit(request, photo)
             },
         )
+    }
+}
+
+internal fun personalRecipeNumberText(value: Double?): String =
+    value?.takeIf { it.isFinite() && it > 0 }?.let {
+        java.math.BigDecimal.valueOf(it).stripTrailingZeros().toPlainString().replace('.', ',')
+    }.orEmpty()
+
+@Composable
+private fun RecipePhotoInput(photo: Uri?, onChoose: () -> Unit, onRemove: () -> Unit, enabled: Boolean) {
+    AppCard(animateEnter = false, quiet = true) {
+        Text("Фото (необязательно)", style = MaterialTheme.typography.titleMedium)
+        if (photo != null) {
+            AsyncImage(
+                model = photo,
+                contentDescription = "Выбранное фото рецепта",
+                modifier = Modifier.fillMaxWidth().height(135.dp).clip(MaterialTheme.shapes.medium),
+                contentScale = ContentScale.Crop,
+            )
+        }
+        AppButton(if (photo == null) "Выбрать фото" else "Заменить фото", onChoose, enabled = enabled, isSecondary = true)
+        if (photo != null) AppButton("Убрать фото", onRemove, enabled = enabled, isSecondary = true)
     }
 }
 

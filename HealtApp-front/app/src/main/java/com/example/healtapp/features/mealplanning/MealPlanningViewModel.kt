@@ -1,16 +1,25 @@
 package com.example.healtapp.features.mealplanning
 
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.features.receptoria.RecipeCard
 import com.example.healtapp.features.receptoria.RecipeLinkStatus
 import com.google.gson.annotations.SerializedName
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -20,7 +29,9 @@ import retrofit2.Retrofit
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -40,6 +51,7 @@ data class PlanningRecipe(
     val description: String? = null,
     @SerializedName("meal_categories") val mealCategories: List<String>? = null,
     @SerializedName("image_key") val imageKey: String? = null,
+    @SerializedName("photo_revision") val photoRevision: String? = null,
 )
 data class PlannedMeal(val date: String, val slot: String, val recipe: PlanningRecipe)
 data class GroceryLine(val name: String, val amount: Double?, val unit: String?, val complete: Boolean)
@@ -48,6 +60,18 @@ data class PlanningWeek(
     val entries: List<PlannedMeal>,
     @SerializedName("grocery_list") val groceryList: List<GroceryLine>,
 )
+internal data class ParsePersonalRecipeRequest(val text: String)
+
+data class ParsedPersonalRecipe(
+    val title: String?,
+    val description: String?,
+    val servings: Double?,
+    @SerializedName("meal_categories") val mealCategories: List<String>,
+    val ingredients: List<PlanningIngredient>,
+    val steps: List<PlanningStep>,
+    val warnings: List<String>,
+)
+
 internal data class PlanningCatalog(val items: List<PlanningRecipe>)
 internal data class PlanningEntryRequest(
     @SerializedName("week_start") val weekStart: String,
@@ -82,6 +106,16 @@ internal interface MealPlanningApi {
     @POST("meal-planning/recipes")
     suspend fun createPersonalRecipe(@Body request: PersonalRecipeRequest): PlanningRecipe
 
+    @POST("meal-planning/recipes/parse")
+    suspend fun parsePersonalRecipe(@Body request: ParsePersonalRecipeRequest): ParsedPersonalRecipe
+
+    @Multipart
+    @POST("meal-planning/recipes/{recipe_id}/photo")
+    suspend fun uploadPersonalRecipePhoto(
+        @Path("recipe_id") recipeId: String,
+        @Part file: MultipartBody.Part,
+    ): PlanningRecipe
+
     @GET("meal-planning/week")
     suspend fun week(@Query("week_start") start: String): PlanningWeek
 
@@ -108,11 +142,19 @@ data class PlanningState(
     val busy: Boolean = false,
     val creatingPersonalRecipe: Boolean = false,
     val personalRecipeError: String? = null,
+    val personalRecipeDraft: ParsedPersonalRecipe? = null,
+    val parsingPersonalRecipe: Boolean = false,
+    val personalRecipeParseError: String? = null,
+    val personalRecipeAwaitingPhoto: PlanningRecipe? = null,
     val error: String? = null,
 )
 
 @HiltViewModel
-class MealPlanningViewModel @Inject constructor(retrofit: Retrofit) : ViewModel() {
+class MealPlanningViewModel @Inject constructor(
+    retrofit: Retrofit,
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
+    private var parseJob: Job? = null
     private val api = retrofit.create(MealPlanningApi::class.java)
     private val mutable = MutableStateFlow(PlanningState())
     val state = mutable.asStateFlow()
@@ -126,13 +168,53 @@ class MealPlanningViewModel @Inject constructor(retrofit: Retrofit) : ViewModel(
     }
 
     fun clearPersonalRecipeError() {
-        if (!mutable.value.creatingPersonalRecipe) mutable.update { it.copy(personalRecipeError = null) }
+        if (mutable.value.creatingPersonalRecipe) return
+        parseJob?.cancel()
+        mutable.update { it.copy(
+            personalRecipeError = null,
+            personalRecipeDraft = null,
+            parsingPersonalRecipe = false,
+            personalRecipeParseError = null,
+            personalRecipeAwaitingPhoto = null,
+        ) }
     }
 
-    fun createPersonalRecipe(request: PersonalRecipeRequest, onCreated: () -> Unit) {
-        if (mutable.value.creatingPersonalRecipe) return
+    fun parsePersonalRecipe(text: String) {
+        if (text.isBlank() || text.length > 6_000 || mutable.value.parsingPersonalRecipe) return
+        mutable.update { it.copy(parsingPersonalRecipe = true, personalRecipeParseError = null) }
+        parseJob = viewModelScope.launch {
+            try {
+                val draft = api.parsePersonalRecipe(ParsePersonalRecipeRequest(text))
+                mutable.update { it.copy(personalRecipeDraft = draft, parsingPersonalRecipe = false) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                val message = when ((failure as? HttpException)?.code()) {
+                    503 -> "ИИ-разбор сейчас недоступен. Можно заполнить рецепт вручную."
+                    422 -> "Проверьте текст рецепта и повторите попытку."
+                    else -> "Не удалось разобрать рецепт. Текст остался здесь; можно продолжить вручную."
+                }
+                mutable.update { it.copy(parsingPersonalRecipe = false, personalRecipeParseError = message) }
+            }
+        }
+    }
+
+    fun createPersonalRecipe(request: PersonalRecipeRequest, photo: Uri?, onCreated: () -> Unit) {
+        if (mutable.value.creatingPersonalRecipe || mutable.value.personalRecipeAwaitingPhoto != null) return
         mutable.update { it.copy(creatingPersonalRecipe = true, personalRecipeError = null) }
         viewModelScope.launch {
+            val photoPart = try {
+                photo?.let { preparePhoto(it) }
+            } catch (cancelled: CancellationException) {
+                mutable.update { it.copy(creatingPersonalRecipe = false) }
+                throw cancelled
+            } catch (_: Exception) {
+                mutable.update { it.copy(
+                    creatingPersonalRecipe = false,
+                    personalRecipeError = "Не удалось открыть фото. Выберите JPEG, PNG или WebP до 5 МБ либо уберите фото.",
+                ) }
+                return@launch
+            }
             val created = try {
                 api.createPersonalRecipe(request)
             } catch (cancelled: CancellationException) {
@@ -141,27 +223,86 @@ class MealPlanningViewModel @Inject constructor(retrofit: Retrofit) : ViewModel(
             } catch (failure: Exception) {
                 val message = when ((failure as? HttpException)?.code()) {
                     401 -> "Сессия истекла. Войдите снова."
-                    409 -> "Не удалось создать рецепт. Проверьте раздел «Мои рецепты» перед повтором."
                     422 -> "Проверьте название, порции, ингредиенты и шаги."
                     else -> "Не удалось подтвердить создание. Проверьте «Мои рецепты» перед повтором."
                 }
                 mutable.update { it.copy(creatingPersonalRecipe = false, personalRecipeError = message) }
                 return@launch
             }
+            rememberConfirmedRecipe(created)
+            if (photoPart != null) {
+                mutable.update { it.copy(personalRecipeAwaitingPhoto = created) }
+                uploadRecipePhoto(created, photoPart, onCreated)
+            } else {
+                finishCreatedRecipe(created, onCreated)
+            }
+        }
+    }
 
-            mutable.update { it.copy(recipes = (it.recipes.orEmpty() + created).distinctBy(PlanningRecipe::id)) }
-            try {
-                val catalog = api.catalog().items
-                mutable.update { it.copy(recipes = (catalog + created).distinctBy(PlanningRecipe::id)) }
+    fun retryPersonalRecipePhoto(photo: Uri, onCreated: () -> Unit) {
+        val recipe = mutable.value.personalRecipeAwaitingPhoto ?: return
+        if (mutable.value.creatingPersonalRecipe) return
+        mutable.update { it.copy(creatingPersonalRecipe = true, personalRecipeError = null) }
+        viewModelScope.launch {
+            val part = try {
+                preparePhoto(photo)
             } catch (cancelled: CancellationException) {
+                mutable.update { it.copy(creatingPersonalRecipe = false) }
                 throw cancelled
             } catch (_: Exception) {
-                // Creation already succeeded. Keep the confirmed item and do not invite a second POST.
-            } finally {
-                mutable.update { it.copy(creatingPersonalRecipe = false) }
+                mutable.update { it.copy(
+                    creatingPersonalRecipe = false,
+                    personalRecipeError = "Рецепт сохранён. Выберите JPEG, PNG или WebP до 5 МБ.",
+                ) }
+                return@launch
             }
-            onCreated()
+            uploadRecipePhoto(recipe, part, onCreated)
         }
+    }
+
+    private suspend fun preparePhoto(uri: Uri): MultipartBody.Part = withContext(Dispatchers.IO) {
+        val body = personalRecipePhotoBytes(context, uri).toRequestBody("image/jpeg".toMediaType())
+        MultipartBody.Part.createFormData("file", "recipe.jpg", body)
+    }
+
+    private suspend fun uploadRecipePhoto(recipe: PlanningRecipe, part: MultipartBody.Part, onCreated: () -> Unit) {
+        val updated = try {
+            api.uploadPersonalRecipePhoto(recipe.id, part)
+        } catch (cancelled: CancellationException) {
+            mutable.update { it.copy(creatingPersonalRecipe = false) }
+            throw cancelled
+        } catch (_: Exception) {
+            mutable.update { it.copy(
+                creatingPersonalRecipe = false,
+                personalRecipeError = "Рецепт сохранён. Не удалось подтвердить загрузку фото. Можно повторить только загрузку.",
+            ) }
+            return
+        }
+        finishCreatedRecipe(updated, onCreated)
+    }
+
+    private fun rememberConfirmedRecipe(recipe: PlanningRecipe) {
+        mutable.update { it.copy(recipes = it.recipes.orEmpty().filterNot { old -> old.id == recipe.id } + recipe) }
+    }
+
+    private suspend fun finishCreatedRecipe(recipe: PlanningRecipe, onCreated: () -> Unit) {
+        rememberConfirmedRecipe(recipe)
+        try {
+            val catalog = api.catalog().items
+            mutable.update { it.copy(recipes = (listOf(recipe) + catalog).distinctBy(PlanningRecipe::id)) }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The confirmed recipe remains in the list even when the catalog cannot be refreshed.
+        } finally {
+            mutable.update { it.copy(
+                creatingPersonalRecipe = false,
+                personalRecipeAwaitingPhoto = null,
+                personalRecipeDraft = null,
+                personalRecipeParseError = null,
+            ) }
+        }
+        onCreated()
     }
 
     fun loadLinked(more: Boolean = false) = operation {

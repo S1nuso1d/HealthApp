@@ -5,6 +5,7 @@ from app.models.meal import MealRecord
 from app.models.meal_preferences import MealPreferences
 from app.models.meal_plan_entry import MealPlanEntry
 from app.models.personal_recipe import PersonalRecipe
+from app.models.personal_recipe_photo import PersonalRecipePhoto
 from app.models.saved_dish import SavedDish
 from app.models.shopping_basket import ShoppingBasketItem
 from app.models.hydration import HydrationRecord

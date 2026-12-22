@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -403,7 +402,6 @@ fun ProfileScreen(
                     AppCard {
                         ProfileNavLink(Icons.Outlined.FavoriteBorder, "Показатели и история", onClick = { page = "body" }, showDivider = false, grouped = true)
                         ProfileNavLink(Icons.Filled.Tune, "Цели здоровья", onClick = { showGoalsSheet = true }, showDivider = false, grouped = true)
-                        ProfileNavLink(Icons.Filled.Restaurant, "Пищевые предпочтения", onClick = { showDietSheet = true }, showDivider = false, grouped = true)
                         ProfileNavLink(Icons.Filled.Medication, "Здоровье и привычки", onClick = { page = "health" }, showDivider = false, grouped = true)
                     }
                     ProfileSectionTitle("Связь и прогресс")

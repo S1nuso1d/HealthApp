@@ -253,3 +253,7 @@ QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA
 
 ## Iteration 31 — cooking header and recipe identity (22.12.2026)
 - Both recipe details and guided cooking use a centered fixed «Готовка» title, full-width serving image or honest placeholder, recipe name and factual planned portion count; step screens use a compact identity card and put step counter below. Catalog reference portions are distinctly labeled. UI-only; no backend/data changes. QA APK installed; 200 JVM tests passed.
+
+
+## Iteration 32 — recipe text import, private photos and 41 recipes (22.12.2026)
+- Actual local-only Ollama draft extraction from pasted text, manual edit/confirm, unknown ingredients quantified only when explicit. 41 curated recipes and full UI cuisine aliases. Personal photos are authenticated owner-only bounded bytes, no shared cache, persisted by additive 0016 migration with QA-only backup and verification. Unified meal slot card, exact direct @ReceptoriaBot link, duplicate profile row removed without deleting preferences, exact saved preference caption removed. QA installed; 201 Android/438 backend tests pass, actual synthetic local AI HTTP 200. Report: docs/audit/product-quality/ITERATION_32_RECIPE_IMPORT_PHOTOS_CATALOG_QA.md.
