@@ -249,3 +249,7 @@ QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA
 
 ## Iteration 30 — plan, shopping and guided cooking (22.12.2026)
 - Three updated planner tabs share the week strip, with hand-authored personal recipes, strict verified-parameter curated catalog, owner-scoped persistent basket and sequential cooking steps using actual optional timer duration. Telegram mono banner is persistently dismissible; direct verified bot URL depends on configured Receptoria. QA-only additive migration rehearsal and applied 0014/0015 preserve all 44 prior tables, fresh backup, original untouched. Local Ollama retained. Report: docs/audit/product-quality/ITERATION_30_PLANNER_BASKET_COOKING_QA.md.
+
+
+## Iteration 31 — cooking header and recipe identity (22.12.2026)
+- Both recipe details and guided cooking use a centered fixed «Готовка» title, full-width serving image or honest placeholder, recipe name and factual planned portion count; step screens use a compact identity card and put step counter below. Catalog reference portions are distinctly labeled. UI-only; no backend/data changes. QA APK installed; 200 JVM tests passed.

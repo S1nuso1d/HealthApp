@@ -98,6 +98,7 @@ fun MealPlanningScreen(
     }
     var slot by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<PlanningRecipe?>(null) }
+    var selectedIsPlanned by remember { mutableStateOf(false) }
     var cooking by remember { mutableStateOf<PlanningRecipe?>(null) }
     var scheduling by remember { mutableStateOf<PlanningRecipe?>(null) }
     var removing by remember { mutableStateOf<PlannedMeal?>(null) }
@@ -137,7 +138,7 @@ fun MealPlanningScreen(
     BackHandler(enabled = selected != null, onBack = exit)
 
     AppScreen(
-        title = selected?.title ?: "План питания",
+        title = if (selected == null) "План питания" else "Готовка",
         centerTitle = true,
         onNavigateBack = exit,
         scrollable = false,
@@ -147,7 +148,7 @@ fun MealPlanningScreen(
             key(recipe.source, recipe.id, recipe.version) {
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    RecipeDetail(recipe, showSchedule = tab == PlannerTab.PLAN && editableDate && slot != null) {
+                    RecipeDetail(recipe, planned = selectedIsPlanned, showSchedule = tab == PlannerTab.PLAN && editableDate && slot != null) {
                         if (editableDate && slot != null) scheduling = recipe
                     }
                 }
@@ -194,7 +195,7 @@ fun MealPlanningScreen(
                                     Text(selectedEntry.recipe.title, style = MaterialTheme.typography.titleMedium)
                                     selectedEntry.recipe.servings?.let { Text("Порций: ${quantity(it)}") }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(onClick = { selected = selectedEntry.recipe }) { Text("Рецепт") }
+                                        TextButton(onClick = { selectedIsPlanned = true; selected = selectedEntry.recipe }) { Text("Рецепт") }
                                         TextButton(onClick = { removing = selectedEntry }, enabled = !state.busy) { Text("Убрать") }
                                     }
                                 }
@@ -222,7 +223,7 @@ fun MealPlanningScreen(
                                 PlanningRecipeCard(
                                     recipe = item,
                                     canAdd = addEnabled && item.servings != null,
-                                    onOpen = { selected = item },
+                                    onOpen = { selectedIsPlanned = false; selected = item },
                                     onAdd = { scheduling = item },
                                 )
                             }
@@ -235,7 +236,7 @@ fun MealPlanningScreen(
                                     PlanningRecipeCard(
                                         recipe = item,
                                         canAdd = addEnabled && item.servings != null,
-                                        onOpen = { selected = item },
+                                        onOpen = { selectedIsPlanned = false; selected = item },
                                         onAdd = { scheduling = item },
                                     )
                                 }
@@ -504,29 +505,9 @@ private fun ScheduleDialog(
 }
 
 @Composable
-private fun RecipeDetail(recipe: PlanningRecipe, showSchedule: Boolean, schedule: () -> Unit) {
+private fun RecipeDetail(recipe: PlanningRecipe, planned: Boolean, showSchedule: Boolean, schedule: () -> Unit) {
     val context = LocalContext.current
-    planningRecipePhoto(recipe.imageKey)?.let { photo ->
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            RecipeImage(recipe.imageKey)
-            Column(Modifier.weight(1f)) {
-                Text("Фото сервировки", style = MaterialTheme.typography.titleSmall)
-                Text("Иллюстрация, не точное изображение состава.", style = MaterialTheme.typography.bodySmall)
-                Text("${photo.author} · ${photo.license} · размер изменён", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            photo.source?.let { source ->
-                TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source))) } }) {
-                    Text("Источник фото")
-                }
-            }
-            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(photo.licenseUrl))) } }) {
-                Text("Лицензия")
-            }
-        }
-    }
-    recipe.servings?.let { Text("Порций: ${quantity(it)}") }
+    PlanningRecipeHero(recipe, planned = planned)
     Text("Ингредиенты", style = MaterialTheme.typography.titleMedium)
     if (recipe.ingredients.isEmpty()) Text("Ингредиенты не указаны.")
     recipe.ingredients.forEach { ingredient ->

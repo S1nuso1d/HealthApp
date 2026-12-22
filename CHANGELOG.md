@@ -171,3 +171,6 @@
 
 
 - Iteration 30: Plan / Shopping / Cooking; owner-created recipes with actual steps, per-recipe ingredient selection and persistent shopping basket (manual edit/remove/share), pinned actions and step timer; strict actual ingredient checks and dismissible Telegram banner. Preserved planned and consumed food distinction.
+
+
+- Iteration 31: unified cooking header and shared recipe card with actual planned versus catalog serving amounts; compact identity remains during guided steps.

@@ -16,3 +16,7 @@ Date: 2026-12-22; isolated HealthApp-v5, baseline 03db5b2. The original checkout
 
 ## Remaining acceptance
 - Device manual visual/interaction pass on verified synthetic owner: personal form invalid/valid, plan add, selected day slots, repeated basket import/manual edits/share, step back/next/timer/exit, banner close/reopen and real staging Telegram configuration. Recipe coverage still small; unknown/allergy/religious constraints may correctly yield empty curated results. No claim of 100% dietary safety. Verify background notifications, recipe edit/delete and photos separately.
+
+
+## Follow-up iteration 31
+- Centered «Готовка» on plan recipe details, ingredient preview and every cooking step. Shared hero renders actual locally verified photo, title and real planned servings; catalog base servings differently labeled, unknown values explicit. Compact hero on step view; no timer, navigation or backend changes. Three existing photos retained, no fabricated replacement for missing photo. Two new JVM tests cover fractional and missing/non-finite portions, initial red unresolved new helper; all 200 JVM tests / 69 suites green, final APK installed and SHA-256 verified 785925553765602437DD82DAE8E1A7161EA3B29036935AE037351127F7D25AEE, 115368284 bytes. Final Gradle BUILD SUCCESSFUL 1m41s, lint 0 errors, 195 warnings, 17 hints. Graph 9994 nodes. Device visual acceptance remains manual; no reading or switching active account. Server not restarted.

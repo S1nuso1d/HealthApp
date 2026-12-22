@@ -3,12 +3,14 @@ package com.example.healtapp.features.mealplanning
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -46,7 +48,6 @@ internal fun PlanningCookingScreen(recipe: PlanningRecipe, onBack: () -> Unit) {
     var stepIndex by rememberSaveable(recipe.id, recipe.version) { mutableIntStateOf(-1) }
     var deadlines by rememberSaveable(recipe.id, recipe.version) { mutableStateOf(LongArray(recipe.steps.size)) }
     val step = recipe.steps.getOrNull(stepIndex)
-    val context = LocalContext.current
     val isCooking = step != null
     val goBack = {
         if (isCooking) stepIndex = -1 else onBack()
@@ -55,29 +56,14 @@ internal fun PlanningCookingScreen(recipe: PlanningRecipe, onBack: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         AppScreen(
-            title = if (isCooking) "Шаг ${stepIndex + 1} из ${recipe.steps.size}" else "Приготовление",
+            title = "Готовка",
+            centerTitle = true,
             onNavigateBack = goBack,
             scrollStateKey = "cook_${recipe.id}_$stepIndex",
             extraBottomPadding = 105.dp,
         ) {
-            Text(recipe.title, style = MaterialTheme.typography.headlineSmall)
+            PlanningRecipeHero(recipe, planned = true, compact = isCooking)
             if (step == null) {
-                val photo = planningRecipePhoto(recipe.imageKey)
-                if (photo != null) {
-                    Image(
-                        painter = painterResource(photo.resource),
-                        contentDescription = "Иллюстрация подачи блюда",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(MaterialTheme.shapes.large),
-                        contentScale = ContentScale.Crop,
-                    )
-                    Text("Фото: ${photo.author} · ${photo.license}", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        photo.source?.let { url ->
-                            TextButton(onClick = { LegalLinks.openUrl(context, url) }) { Text("Источник") }
-                        }
-                        TextButton(onClick = { LegalLinks.openUrl(context, photo.licenseUrl) }) { Text("Лицензия") }
-                    }
-                }
                 recipe.description?.takeIf(String::isNotBlank)?.let {
                     Text(it, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -105,6 +91,7 @@ internal fun PlanningCookingScreen(recipe: PlanningRecipe, onBack: () -> Unit) {
                     Text("Шаги приготовления не указаны.", style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
+                Text("Шаг ${stepIndex + 1} из ${recipe.steps.size}", style = MaterialTheme.typography.titleMedium)
                 AppCard(animateEnter = false) {
                     Text(step.text, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -140,6 +127,54 @@ internal fun PlanningCookingScreen(recipe: PlanningRecipe, onBack: () -> Unit) {
                         },
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+        }
+    }
+}
+
+internal fun recipePortionLabel(servings: Double?, planned: Boolean): String {
+    if (servings == null || !servings.isFinite() || servings <= 0.0) return "Количество порций не указано"
+    val amount = java.math.BigDecimal.valueOf(servings).stripTrailingZeros().toPlainString().replace('.', ',')
+    return if (planned) "Запланировано порций: $amount" else "Порций в рецепте: $amount"
+}
+
+@Composable
+internal fun PlanningRecipeHero(recipe: PlanningRecipe, planned: Boolean, compact: Boolean = false) {
+    val photo = planningRecipePhoto(recipe.imageKey)
+    val context = LocalContext.current
+    AppCard(animateEnter = false, quiet = true) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (compact) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RecipeImage(recipe.imageKey)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(recipe.title, style = MaterialTheme.typography.titleMedium)
+                        Text(recipePortionLabel(recipe.servings, planned), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                Box(Modifier.fillMaxWidth().height(170.dp).clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                    if (photo != null) {
+                        Image(painterResource(photo.resource), contentDescription = "Фото сервировки блюда",
+                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    } else {
+                        Text("Фото пока нет", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Text(recipe.title, style = MaterialTheme.typography.headlineSmall)
+                Text(recipePortionLabel(recipe.servings, planned), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (photo != null) {
+                    Text("Фото сервировки: ${photo.author} · ${photo.license} · размер изменён",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        photo.source?.let { url -> TextButton(onClick = { LegalLinks.openUrl(context, url) }) { Text("Источник") } }
+                        TextButton(onClick = { LegalLinks.openUrl(context, photo.licenseUrl) }) { Text("Лицензия") }
+                    }
                 }
             }
         }
