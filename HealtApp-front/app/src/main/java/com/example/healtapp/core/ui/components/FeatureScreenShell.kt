@@ -73,6 +73,7 @@ fun FeatureScreenShell(
     heroFooter: @Composable (ColumnScope.() -> Unit)? = null,
     compactHeader: Boolean = false,
     compactHeaderStatus: String? = null,
+    centerTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(
@@ -88,7 +89,13 @@ fun FeatureScreenShell(
                         .padding(top = Dimens.ScreenPadding),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
                 ) {
-                    ScreenHeader(title = title, subtitle = subtitle, icon = icon, onBackClick = onBack)
+                    ScreenHeader(
+                        title = title,
+                        subtitle = subtitle,
+                        icon = if (centerTitle) null else icon,
+                        onBackClick = onBack,
+                        centerTitle = centerTitle,
+                    )
                     if (!compactHeaderStatus.isNullOrBlank()) {
                         Text(
                             text = compactHeaderStatus,

@@ -217,3 +217,8 @@ QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA
 - Removed only the extra privacy explanatory paragraph from own social profile editor; personal fields and server/privacy logic unchanged.
 - Dashboard cached bootstrap is unknown reachability, not offline. Direct hydration/activity/meal/calendar results establish reachability; one verified successful response clears false offline even for empty data, all confirmed connection errors with retained data show the actual single offline warning; auth/other errors use ordinary failure UI, partial failed diary retains prior known values and clear partial warning. Cancel previous refresh to avoid stale results. No extra probes or backend changes.
 - QA verification tracked: docs/audit/product-quality/ITERATION_24_CATALOG_MAP_REACHABILITY_QA.md.
+
+## Iteration 25 — compact weekly review (22.12.2026)
+- Centered the title in the pinned compact header using the existing ScreenHeader centering; Back stays on the left, decorative badge omitted to reserve room. Other feature headers unchanged.
+- Removed the four user-selected captions (header subtitle, story basis, averages explanation, UTC/minimum-coverage paragraph). Retained exact period labels, recorded-day coverage, logged-food metric label, unavailable/insufficient-data states and non-medical disclaimer. No analytics, API or data changes.
+- Verification: docs/audit/product-quality/ITERATION_25_WEEKLY_REVIEW_QA.md.

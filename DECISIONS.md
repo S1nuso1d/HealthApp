@@ -53,3 +53,5 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 - Iteration 22: one private owner profile editor across app and community, only existing personal-save payload; no second account store or public demographic fields. Historical Nutrition reuses today design, compares only against explicitly identified current goals, keeps selected-date record totals and unknown coverage distinct.
 
 - Iteration 24: map choice persisted per login generation, owner and API origin with explicit consent and local fallback; no blanket grant or shared provider data. Cached initial dashboard isn't connectivity evidence; distinguish unknown, reachable, offline and other load errors.
+
+- Iteration 25: simplify weekly review copy only; keep observed-record coverage, period labels, logged-food metric, evidence gating and insufficiency notices. Centered compact header is opt-in; no redesign of other feature headers.

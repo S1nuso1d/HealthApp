@@ -80,11 +80,6 @@ fun WeeklyStoryCard(modifier: Modifier = Modifier) {
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                 }
-                Text(
-                    text = stringResource(R.string.story_basis),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
         }
     }

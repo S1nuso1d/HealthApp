@@ -36,11 +36,12 @@ fun WeeklyReviewScreen(
 
     FeatureScreenShell(
         title = "Разбор недели",
-        subtitle = "Записи дневника и сравнение периодов",
+        subtitle = "",
         icon = Icons.Filled.AutoStories,
         onBack = onBack,
         scrollStateKey = "weekly_review",
         compactHeader = true,
+        centerTitle = true,
     ) {
         WeeklyStoryCard()
         when {
@@ -102,7 +103,6 @@ private fun WeeklyObservationBlock(summary: WeeklyObservationUi) {
     )
     AppCard {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Средние за дни с записями. Калории — по внесённым приёмам пищи, не обязательно за весь день.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (!summary.hasCoverage) {
                 Text("Число дней с записями по каждому показателю неизвестно.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -125,11 +125,6 @@ private fun WeeklyObservationBlock(summary: WeeklyObservationUi) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Предыдущий: ${summary.previousWindow}", style = MaterialTheme.typography.bodyMedium)
             Text("Текущий: ${summary.currentWindow}", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "Оба периода — завершённые календарные дни по UTC. Для сравнения нужно не менее ${summary.minimumDays} дней с записями по показателю в каждом периоде.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             summary.metrics.forEach { row ->
                 HorizontalDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {

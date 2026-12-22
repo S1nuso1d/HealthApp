@@ -58,7 +58,6 @@
     <string name="daytag_stress">Стресс</string>
     <string name="story_title">Что изменилось за неделю</string>
     <string name="story_try_next">Что попробовать</string>
-    <string name="story_basis">Только ваши записи: дни с пометкой «болею», «поездка» или «стресс» не учитываются.</string>
     <string name="story_loading">Собираем итоги…</string>
     <string name="story_unavailable">Итоги недели сейчас недоступны.</string>
     <string name="gentle_title">Мягкий режим</string>

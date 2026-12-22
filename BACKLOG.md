@@ -131,3 +131,6 @@
 
 - [x] Iteration 24: shared food flows, map consent/credits position, remove profile caption, reachability fix.
 - [ ] Physical acceptance: full catalog/forms under keyboard/safe insets, historical library route and date save with disposable fixture, real connection failures/recovery, actual GPS workout after remembered consent and revoke/reopen; no production/real-data tests yet.
+
+- [x] Iteration 25: remove four weekly review captions, center the pinned title; QA APK installed.
+- [ ] Physical acceptance: weekly review layout on a confirmed synthetic account; no inspection of personal analytics.
