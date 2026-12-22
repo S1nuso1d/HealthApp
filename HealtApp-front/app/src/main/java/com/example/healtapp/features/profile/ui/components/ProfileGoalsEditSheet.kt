@@ -3,6 +3,11 @@ package com.example.healtapp.features.profile.ui.components
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.NumericRingField
 import com.example.healtapp.core.ui.theme.areaMoveColor
+import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 import com.example.healtapp.core.ui.theme.areaSleepColor
 import com.example.healtapp.core.ui.theme.areaWaterColor
 
@@ -48,6 +54,8 @@ fun ProfileGoalsEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
+        containerColor = screenBackgroundGradient().first(),
     ) {
         Column(
             modifier = Modifier

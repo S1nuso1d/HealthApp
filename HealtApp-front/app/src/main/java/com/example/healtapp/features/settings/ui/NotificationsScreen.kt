@@ -9,12 +9,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.outlined.LocalDrink
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -28,21 +24,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.FeatureCardDivider
 import com.example.healtapp.core.ui.components.FeatureGlassCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.features.settings.presentation.NotificationsViewModel
 import com.example.healtapp.features.settings.ui.components.RecommendationReminderTimeCard
-import com.example.healtapp.features.settings.ui.components.SettingsCapabilityPanel
 import com.example.healtapp.features.settings.ui.components.SettingsToggleRow
 import com.example.healtapp.notifications.HealthNotificationHelper
 import kotlinx.coroutines.delay
@@ -55,10 +49,13 @@ fun NotificationsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var pendingEnable: (() -> Unit)? by remember { mutableStateOf(null) }
+    var canPost by remember(context) { mutableStateOf(HealthNotificationHelper.canPost(context)) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canPost = HealthNotificationHelper.canPost(context) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        canPost = HealthNotificationHelper.canPost(context)
         if (granted) {
             pendingEnable?.invoke()
         }
@@ -96,13 +93,8 @@ fun NotificationsScreen(
         subtitle = "Вода, еда, цели и советы",
         icon = Icons.Filled.Notifications,
         onBack = onBack,
-        heroFooter = {
-            Spacer(Modifier.height(10.dp))
-            FeatureHeroChip(
-                label = if (enabledCount > 0) "Активных: $enabledCount" else "Все выключены",
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
+        compactHeader = true,
+        compactHeaderStatus = if (enabledCount > 0) "Включено категорий: $enabledCount" else "Все категории выключены",
     ) {
         AnimatedVisibility(
             visible = uiState.message != null,
@@ -114,19 +106,15 @@ fun NotificationsScreen(
             }
         }
 
-        SettingsCapabilityPanel(
-            title = "Напоминания на телефоне",
-            subtitle = "Локальные push-уведомления без интернета — как напоминания о таблетках.",
-            items = listOf(
-                Triple(Icons.Outlined.LocalDrink, "Вода", "Каждые 3 часа"),
-                Triple(Icons.Filled.Restaurant, "Еда", "Завтрак, обед, ужин"),
-                Triple(Icons.Filled.NotificationsActive, "Советы", "По расписанию"),
-            ),
-        )
+        if (!canPost) {
+            FeatureInlineNotice(
+                text = "Android не разрешает уведомления. Включите их для HealthApp в настройках телефона.",
+            )
+        }
 
         FeatureSectionTitle(
             title = "Напоминания",
-            subtitle = "Включите нужные категории",
+            subtitle = "Напоминания по расписанию работают на телефоне без интернета",
         )
 
         FeatureGlassCard {

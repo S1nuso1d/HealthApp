@@ -76,10 +76,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.health.connect.client.PermissionController
 import com.example.healtapp.BuildConfig
 import com.example.healtapp.core.common.Constants
-import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
@@ -219,14 +217,6 @@ fun ProfileScreen(
         if (granted) launchCamera(context) { uri ->
             pendingCameraUri = uri
             takePicture.launch(uri)
-        }
-    }
-
-    val requestHealthPermissions = rememberLauncherForActivityResult(
-        PermissionController.createRequestPermissionResultContract(),
-    ) { granted ->
-        if (granted.containsAll(viewModel.healthConnectPermissions)) {
-            viewModel.syncHealthConnect()
         }
     }
 
@@ -429,9 +419,7 @@ fun ProfileScreen(
                 }
                 "body" -> ProfileBodyStatsCard(heightCm = uiState.height, weightKg = uiState.weight, weightHistory = uiState.weightHistory, weightWeeklyReminder = uiState.weightWeeklyReminder, age = uiState.age, onOpenWeight = { weightTab = 0; page = "weight" })
                 "weight" -> ProfileWeightDetail(uiState.weight, uiState.weightHistory, uiState.height, uiState.age, weightTab, { weightTab = it }, weightPeriod)
-                "health" -> ProfileHealthTab(uiState, onOpenPills, onOpenCycle, onOpenNotifications) {
-                    viewModel.onSyncHealthConnectClicked { requestHealthPermissions.launch(it) }
-                }
+                "health" -> ProfileHealthTab(uiState, onOpenPills, onOpenCycle)
                 "community" -> ProfileCircleTab(onOpenCommunity, onOpenFriends, onOpenClubs)
             }
         }
@@ -500,6 +488,7 @@ fun ProfileScreen(
             title = "Оформление",
             subtitle = "Дизайн профиля, тема и навигация",
             onDismiss = { showThemeSheet = false },
+            limitHeight = true,
         ) {
             val whiteBar by viewModel.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
             val charts by viewModel.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
@@ -565,40 +554,25 @@ private fun ProfileHealthTab(
     uiState: ProfileEditUiState,
     onOpenPills: () -> Unit,
     onOpenCycle: () -> Unit,
-    onOpenNotifications: () -> Unit,
-    onSyncHealthConnect: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProfileNavLink(
+            icon = Icons.Filled.Medication,
+            title = "Витамины и таблетки",
+            subtitle = "Напоминания о приёме",
+            onClick = onOpenPills,
+            showDivider = false,
+        )
+        if (uiState.sex == Constants.Sex.FEMALE) {
             ProfileNavLink(
-                icon = Icons.Filled.Medication,
-                title = "Витамины и таблетки",
-                subtitle = "Напоминания о приёме",
-                onClick = onOpenPills,
+                icon = Icons.Filled.CalendarMonth,
+                title = "Женское здоровье",
+                subtitle = "Менструальный календарь и цикл",
+                onClick = onOpenCycle,
                 showDivider = false,
             )
-            if (uiState.sex == Constants.Sex.FEMALE) {
-                    ProfileNavLink(
-                    icon = Icons.Filled.CalendarMonth,
-                    title = "Женское здоровье",
-                    subtitle = "Менструальный календарь и цикл",
-                    onClick = onOpenCycle,
-                    showDivider = false,
-                )
-            }
-            ProfileNavLink(
-                icon = Icons.Filled.Notifications,
-                title = "Уведомления",
-                subtitle = "Вода, еда и режим сна",
-                onClick = onOpenNotifications,
-                showDivider = false,
-            )
-
+        }
     }
-    AppButton(
-        text = if (uiState.isLoading) "Синхронизация..." else "Синхронизировать с Health Connect",
-        onClick = onSyncHealthConnect,
-        enabled = !uiState.isLoading,
-    )
 }
 
 @Composable

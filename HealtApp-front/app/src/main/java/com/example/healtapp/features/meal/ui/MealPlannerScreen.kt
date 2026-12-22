@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -31,22 +30,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
+import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
-import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.RoundedSectionTabs
 import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
-import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.core.ui.theme.subtleFillGradient
 import com.example.healtapp.data.network.dto.ai.MealPlanDayDto
 import com.example.healtapp.data.network.dto.ai.MealPlanItemDto
@@ -65,32 +60,42 @@ fun MealPlannerScreen(
         icon = Icons.Filled.Restaurant,
         onBack = onBack,
         scrollStateKey = "meal_planner",
-        heroActions = {
-            IconButton(onClick = viewModel::refreshAiStatus) {
-                Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = "Обновить статус ИИ",
-                    tint = heroContentColor(),
-                )
-            }
-        },
-        heroFooter = if (!uiState.isLoading || uiState.plan != null) {
-            {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FeatureHeroChip(label = "План: ${uiState.planDays} дн.")
+        compactHeader = true,
+    ) {
+        AppCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Генерация меню", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when (uiState.llmAvailable) {
+                            true -> "ИИ доступен"
+                            false -> "ИИ недоступен на сервере. Можно попробовать получить шаблонный план."
+                            null -> "Статус ИИ пока неизвестен"
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = contentSecondaryColor(),
+                    )
                     uiState.plan?.let { plan ->
-                        FeatureHeroChip(label = "Блюд: ${plan.days.sumOf { it.meals.size }}")
-                        FeatureHeroChip(label = "Покупок: ${plan.grocery_list.size}")
+                        Text(
+                            "${plan.days.size} дн. · блюд: ${plan.days.sumOf { it.meals.size }} · покупок: ${plan.grocery_list.size}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = contentSecondaryColor(),
+                        )
                     }
                 }
+                IconButton(
+                    onClick = viewModel::refreshAiStatus,
+                    enabled = !uiState.isLoading,
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Обновить статус ИИ")
+                }
             }
-        } else {
-            null
-        },
-    ) {
+        }
         if (uiState.isLoading && uiState.plan == null) {
             Box(
                 modifier = Modifier
@@ -115,38 +120,23 @@ fun MealPlannerScreen(
             return@FeatureScreenShell
         }
 
-        uiState.info?.let { FeatureInlineNotice(text = it) }
-        uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+        uiState.info?.takeUnless { uiState.llmAvailable == false && it.startsWith("На сервере ИИ недоступен:") }
+            ?.let { FeatureInlineNotice(text = it) }
+        uiState.error?.let {
+            FeatureInlineNotice(
+                text = if (it.contains("LLM_ENABLED", ignoreCase = true)) "ИИ недоступен на сервере. Попробуйте позже." else it,
+                isError = true,
+            )
+        }
 
         if (uiState.plan == null) {
-            FeatureSectionTitle(
-                title = "Генерация меню",
-                subtitle = "КБЖУ пересчитываем по каталогу продуктов, не «на глаз»",
-            )
-            GradientFormPanel {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        Icons.Filled.Restaurant,
-                        contentDescription = null,
-                        modifier = Modifier.size(44.dp),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
+            AppCard {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Меню на несколько дней", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(
-                        text = "Персональное меню на несколько дней",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = contentPrimaryColor(),
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(
-                        text = "ИИ подбирает блюда и порции, а калории и БЖУ считаются по продуктам из каталога.",
+                        "Выберите период. Меню и список покупок появятся в этом разделе, а КБЖУ рассчитываются по данным каталога.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = contentSecondaryColor(),
-                        textAlign = TextAlign.Center,
                     )
                     PlanDaysSelector(
                         selected = uiState.planDays,
@@ -164,10 +154,6 @@ fun MealPlannerScreen(
                     )
                 }
             }
-            EmptyStateCard(
-                text = "Нажмите «Сгенерировать план», чтобы получить меню и список покупок.",
-                icon = Icons.Filled.AutoAwesome,
-            )
         } else {
             val plan = uiState.plan ?: return@FeatureScreenShell
 

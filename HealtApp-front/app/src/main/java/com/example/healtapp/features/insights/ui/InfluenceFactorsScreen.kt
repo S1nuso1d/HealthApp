@@ -36,7 +36,7 @@ import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureInlineNotice
+import com.example.healtapp.core.ui.components.ErrorStateView
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.LoadingView
 import com.example.healtapp.core.ui.theme.Dimens
@@ -60,6 +60,7 @@ fun InfluenceFactorsScreen(
         icon = Icons.Filled.Insights,
         onBack = onBack,
         scrollStateKey = "influence_factors",
+        compactHeader = true,
     ) {
         val notice = uiState.notice
         LaunchedEffect(notice) {
@@ -96,13 +97,17 @@ fun InfluenceFactorsScreen(
         when {
             uiState.isLoading -> LoadingView()
             uiState.error != null -> {
-                FeatureInlineNotice(text = uiState.error!!, isError = true)
-                AppButton(text = "Повторить", onClick = viewModel::refresh, isSecondary = true)
+                ErrorStateView(message = uiState.error!!, onRetry = viewModel::refresh)
             }
             uiState.data?.hasEnoughData != true -> EmptyStateCard(
-                title = "Пока рано",
+                title = "Пока мало записей",
                 text = uiState.data?.message
                     ?: "Нужно хотя бы две недели записей сна, еды и воды.",
+                icon = Icons.Filled.Insights,
+            )
+            uiState.data?.factors.isNullOrEmpty() -> EmptyStateCard(
+                title = "Пока нет закономерностей",
+                text = "Продолжайте вести дневник. Закономерности появятся, если данные будут их подтверждать.",
                 icon = Icons.Filled.Insights,
             )
             else -> {

@@ -8,9 +8,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -27,12 +28,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 import com.example.healtapp.features.aicoach.presentation.AiAssistantViewModel
 import com.example.healtapp.features.aicoach.presentation.AiSuggestedPrompts
 import com.example.healtapp.features.aicoach.ui.components.AiAssistantMessage
 import com.example.healtapp.features.aicoach.ui.components.AiChatHistorySheet
-import com.example.healtapp.features.aicoach.ui.components.AiCoachHeroBar
+import com.example.healtapp.features.aicoach.ui.components.AiCoachHeader
 import com.example.healtapp.features.aicoach.ui.components.AiComposerDock
 import com.example.healtapp.features.aicoach.ui.components.AiInlineNotice
 import com.example.healtapp.features.aicoach.ui.components.AiThinkingBubble
@@ -71,11 +73,10 @@ fun AiAssistantScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(screenBackgroundGradient()))
-            .statusBarsPadding()
-            .navigationBarsPadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding(),
     ) {
-        AiCoachHeroBar(
+        AiCoachHeader(
             onBack = onBack,
             llmAvailable = uiState.llmAvailable,
             onRefreshStatus = viewModel::refreshLlmStatus,
@@ -83,6 +84,7 @@ fun AiAssistantScreen(
             onOpenHistory = viewModel::openHistorySheet,
             showNewChat = hasUserMessages,
             enabled = !uiState.isLoading,
+            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding).padding(top = Dimens.ScreenPadding),
         )
 
         LazyColumn(
@@ -98,11 +100,12 @@ fun AiAssistantScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            uiState.info?.let { info ->
-                item(key = "info") {
-                    AiInlineNotice(text = info, isError = false)
+            uiState.info?.takeUnless { uiState.llmAvailable == false && it.startsWith("На сервере ИИ недоступен:") }
+                ?.let { info ->
+                    item(key = "info") {
+                        AiInlineNotice(text = info, isError = false)
+                    }
                 }
-            }
 
             if (showWelcome) {
                 item(key = "welcome") {
@@ -135,7 +138,7 @@ fun AiAssistantScreen(
         ) {
             uiState.error?.let { err ->
                 AiInlineNotice(
-                    text = err,
+                    text = if (err.contains("LLM_ENABLED", ignoreCase = true)) "ИИ недоступен на сервере. Попробуйте позже." else err,
                     isError = true,
                     onDismiss = viewModel::clearError,
                 )

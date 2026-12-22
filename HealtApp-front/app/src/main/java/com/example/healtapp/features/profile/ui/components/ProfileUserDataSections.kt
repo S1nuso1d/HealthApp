@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Eco
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -18,7 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.common.Constants
 import com.example.healtapp.core.ui.components.AppButton
@@ -46,30 +49,38 @@ fun ProfilePersonalDataFields(
     onSave: () -> Unit,
     includeSave: Boolean = true,
 ) {
+    val editable = !uiState.isSaving && !uiState.isLoading
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Основные данные", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         AppTextField(
             value = uiState.firstName,
             onValueChange = onFirstNameChange,
             label = "Имя",
-            enabled = true,
+            enabled = editable,
+            leadingIcon = Icons.Outlined.Person,
+            imeAction = ImeAction.Next,
         )
         AppTextField(
             value = uiState.lastName,
             onValueChange = onLastNameChange,
             label = "Фамилия",
-            enabled = true,
+            enabled = editable,
+            leadingIcon = Icons.Outlined.Badge,
+            imeAction = ImeAction.Next,
         )
         AppTextField(
             value = uiState.nickname,
             onValueChange = onNicknameChange,
             label = "Никнейм",
-            enabled = true,
+            enabled = editable,
+            leadingIcon = Icons.Outlined.AlternateEmail,
+            imeAction = ImeAction.Next,
         )
         DatePickerField(
             value = uiState.birthDate,
             onValueChange = onBirthDateChange,
             label = "Дата рождения",
-            enabled = true,
+            enabled = editable,
         )
         Text(
             text = "Пол",
@@ -86,6 +97,7 @@ fun ProfilePersonalDataFields(
                 FilterChip(
                     modifier = Modifier.weight(1f),
                     selected = selected,
+                    enabled = editable,
                     onClick = { onSexChange(sex) },
                     label = { Text(label) },
                     leadingIcon = { Icon(if (sex == Constants.Sex.MALE) Icons.Filled.Male else Icons.Filled.Female, null) },
@@ -93,6 +105,7 @@ fun ProfilePersonalDataFields(
                 )
             }
         }
+        Text("Показатели тела", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         NumericRingField(
             label = "Рост", value = uiState.height, unit = "см",
             min = 50, max = 250, initial = 170,

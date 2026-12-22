@@ -39,21 +39,24 @@ fun WeeklyReviewScreen(
         icon = Icons.Filled.AutoStories,
         onBack = onBack,
         scrollStateKey = "weekly_review",
+        compactHeader = true,
     ) {
+        WeeklyStoryCard()
         when {
             uiState.isLoading -> LoadingView()
-            uiState.error != null && uiState.brief == null -> {
-                FeatureInlineNotice(text = uiState.error!!, isError = true)
-                AppButton(text = "Повторить", onClick = viewModel::refresh, isSecondary = true)
-            }
             else -> {
-                WeeklyStoryCard()
+                uiState.overviewUnavailable?.let { message ->
+                    FeatureInlineNotice(text = message, isError = true)
+                    AppButton(text = "Повторить", onClick = viewModel::refresh, isSecondary = true)
+                }
                 DashboardWeeklySummaryBlock(summary = uiState.weeklySummary)
                 val brief = uiState.brief
-                if (brief == null) {
+                if (brief == null && uiState.isBriefLoading) {
+                    FeatureInlineNotice(text = "Загружаем ИИ-разбор…")
+                } else if (brief == null) {
                     EmptyStateCard(
-                        title = "Нет разбора",
-                        text = "Нужно больше записей в дневнике, чтобы собрать итоги недели.",
+                        title = if (uiState.briefUnavailable != null) "Разбор недоступен" else "Пока нет разбора",
+                        text = uiState.briefUnavailable ?: "Итоги появятся, когда накопятся записи за неделю.",
                         icon = Icons.Filled.AutoStories,
                     )
                 } else {
@@ -99,7 +102,7 @@ fun WeeklyReviewScreen(
                             if (delta != null) {
                                 val sign = if (delta > 0) "+" else ""
                                 Text(
-                                    "Health score: $sign$delta",
+                                    "Общая оценка: $sign$delta",
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
@@ -113,12 +116,11 @@ fun WeeklyReviewScreen(
                                     "state_score" -> "Состояние"
                                     else -> item.metric.orEmpty()
                                 }
-                                val change = item.delta ?: 0
-                                val sign = if (change > 0) "+" else ""
+                                val change = item.delta?.let { if (it > 0) "+$it" else it.toString() } ?: "—"
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(label, style = MaterialTheme.typography.bodyMedium)
                                     Text(
-                                        "$sign$change  (${item.previousValue ?: "—"} → ${item.currentValue ?: "—"})",
+                                        "$change  (${item.previousValue ?: "—"} → ${item.currentValue ?: "—"})",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                     )

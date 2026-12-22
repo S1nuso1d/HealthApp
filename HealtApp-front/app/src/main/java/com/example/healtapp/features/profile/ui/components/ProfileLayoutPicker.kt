@@ -1,6 +1,5 @@
 package com.example.healtapp.features.profile.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -23,16 +22,7 @@ fun ProfileLayoutPicker(selected: ProfileLayoutStyle, onSelected: (ProfileLayout
             val active = selected == style
             OutlinedCard(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Dimens.RadiusM), border = BorderStroke(Dimens.BorderWidth, if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = .35f)), colors = CardDefaults.outlinedCardColors(containerColor = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = .35f) else MaterialTheme.colorScheme.surface)) {
                 Row(Modifier.fillMaxWidth().selectable(active, role = Role.RadioButton, onClick = { onSelected(style) }).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.width(56.dp).background(MaterialTheme.colorScheme.surface, RoundedCornerShape(8.dp)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val heights = when (style) {
-                            ProfileLayoutStyle.MINIMAL -> listOf(10, 4, 4, 4, 4)
-                            ProfileLayoutStyle.HEALTH_CENTER -> listOf(12, 16, 12, 4)
-                            ProfileLayoutStyle.HYBRID -> listOf(10, 12, 8, 4, 4)
-                        }
-                        heights.forEachIndexed { index, height ->
-                            Box(Modifier.fillMaxWidth().height(height.dp).background(if (index == 1) MaterialTheme.colorScheme.primary.copy(alpha = .55f) else MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(3.dp)))
-                        }
-                    }
+                    ProfileLayoutPreview(style)
                     Column(Modifier.weight(1f)) {
                         Text(style.title, style = MaterialTheme.typography.titleSmall)
                         Text(style.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

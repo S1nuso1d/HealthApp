@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -49,7 +48,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import com.example.healtapp.core.ui.components.AppCard
-import com.example.healtapp.core.ui.components.FeatureHeroBar
+import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.components.AppFormMetrics
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.SkyPrimary
@@ -58,7 +57,6 @@ import com.example.healtapp.core.ui.theme.WarningColor
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
-import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.core.ui.theme.iconBadgeGradient
 import com.example.healtapp.core.ui.theme.isAppDarkTheme
 import com.example.healtapp.core.ui.theme.subtleFillGradient
@@ -73,7 +71,7 @@ import com.example.healtapp.features.aicoach.presentation.ChatHistorySessionUi
 import com.example.healtapp.features.aicoach.presentation.ChatMessageUi
 
 @Composable
-fun AiCoachHeroBar(
+fun AiCoachHeader(
     onBack: () -> Unit,
     llmAvailable: Boolean?,
     onRefreshStatus: () -> Unit,
@@ -83,73 +81,43 @@ fun AiCoachHeroBar(
     enabled: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    FeatureHeroBar(
-        title = "ИИ помощник",
-        subtitle = "",
-        icon = Icons.Filled.AutoAwesome,
-        onBack = onBack,
-        modifier = modifier,
-        actions = {
-            IconButton(onClick = onOpenHistory, enabled = enabled) {
-                Icon(
-                    Icons.Outlined.History,
-                    contentDescription = "История",
-                    tint = heroContentColor(),
-                )
+    val (dotColor, label) = when (llmAvailable) {
+        true -> SuccessColor to "ИИ доступен"
+        false -> WarningColor to "ИИ недоступен на сервере"
+        null -> contentSecondaryColor() to "Статус ИИ пока неизвестен"
+    }
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ScreenHeader(
+            title = "ИИ-помощник",
+            icon = Icons.Filled.AutoAwesome,
+            onBackClick = onBack,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(dotColor))
+                Text(label, style = MaterialTheme.typography.labelMedium, color = contentSecondaryColor())
             }
-            if (llmAvailable == false) {
-                IconButton(onClick = onRefreshStatus, enabled = enabled) {
-                    Icon(
-                        Icons.Filled.Refresh,
-                        contentDescription = "Проверить ИИ",
-                        tint = heroContentColor(),
-                    )
+            IconButton(onClick = onOpenHistory, enabled = enabled, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.History, contentDescription = "История диалогов")
+            }
+            if (llmAvailable != true) {
+                IconButton(onClick = onRefreshStatus, enabled = enabled, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Проверить статус ИИ")
                 }
             }
             if (showNewChat) {
-                IconButton(onClick = onNewChat, enabled = enabled) {
-                    Icon(
-                        Icons.Outlined.ChatBubbleOutline,
-                        contentDescription = "Новый диалог",
-                        tint = heroContentColor(),
-                    )
+                IconButton(onClick = onNewChat, enabled = enabled, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Новый диалог")
                 }
             }
-        },
-        footer = {
-            androidx.compose.foundation.layout.Spacer(Modifier.height(10.dp))
-            AiLlmStatusChip(llmAvailable = llmAvailable)
-        },
-    )
-}
-
-@Composable
-private fun AiLlmStatusChip(llmAvailable: Boolean?) {
-    val (dotColor, label) = when (llmAvailable) {
-        true -> SuccessColor to "Нейросеть онлайн"
-        false -> WarningColor to "ИИ недоступен на сервере"
-        null -> heroContentColor().copy(alpha = 0.6f) to "Проверяем ИИ…"
-    }
-    Row(
-        modifier = Modifier
-            .padding(start = 12.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color.White.copy(alpha = if (isAppDarkTheme()) 0.12f else 0.2f))
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(dotColor),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = heroContentColor().copy(alpha = 0.95f),
-        )
+        }
     }
 }
 
