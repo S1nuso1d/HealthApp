@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,7 +32,6 @@ import com.example.healtapp.core.ui.components.FeatureCollapsibleCard
 import com.example.healtapp.core.ui.components.FeatureGlassCard
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
-import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
@@ -42,8 +39,9 @@ import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
 import com.example.healtapp.data.healthconnect.stepWriterLabel
 import com.example.healtapp.features.settings.presentation.IntegrationsViewModel
-import com.example.healtapp.features.settings.ui.components.SettingsCapabilityPanel
 import com.example.healtapp.features.settings.ui.components.SettingsInfoText
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 @Composable
 fun IntegrationsScreen(
@@ -75,51 +73,35 @@ fun IntegrationsScreen(
         viewModel.refreshHealthConnectPermissions()
     }
 
-    val connectedCount = listOf(
-        uiState.healthConnectPermissionsGranted,
-        uiState.fatSecretToken.isNotBlank(),
-    ).count { it }
+    val healthConnectStatus = when {
+        uiState.healthConnectNeedsProviderUpdate -> "Нужны установка или обновление"
+        !uiState.healthConnectSupported -> "Недоступен"
+        !uiState.healthConnectPermissionsGranted -> "Нет доступа к показателям"
+        else -> "Доступ к показателям выдан"
+    }
+
 
     FeatureScreenShell(
-        title = if (registrationMode) "Подключи сервисы" else "Интеграции",
+        title = if (registrationMode) "Подключи сервисы" else "Центр устройств",
         subtitle = if (registrationMode) {
             "Health Connect и FatSecret — можно настроить сейчас или позже"
         } else {
-            "Health Connect, FatSecret и носимые устройства"
+            "Часы, браслеты и источники данных"
         },
         icon = Icons.Filled.Sync,
         onBack = onBack,
         compactHeader = true,
-        compactHeaderStatus = if (connectedCount > 0) "Настроено: $connectedCount" else "Настройте сервисы",
+        compactHeaderStatus = "Health Connect · $healthConnectStatus",
     ) {
         uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
         uiState.message?.let { FeatureInlineNotice(text = it) }
 
-        SettingsCapabilityPanel(
-            title = if (registrationMode) "С чего начать" else "Синхронизация данных",
-            subtitle = "Подключите внешние сервисы — шаги, сон и питание подтянутся в HealthApp.",
-            items = listOf(
-                Triple(Icons.Filled.Sync, "Health Connect", "Сон и шаги"),
-                Triple(Icons.Filled.Watch, "Mi Band", "Прямой BLE"),
-                Triple(Icons.Filled.Restaurant, "FatSecret", "Поиск еды"),
-            ),
-        )
-
-        FeatureSectionTitle(
-            title = "Подключённые сервисы",
-            subtitle = "Разверните блок и настройте доступ",
-        )
-
         FeatureCollapsibleCard(
             title = "Health Connect",
-            subtitle = if (registrationMode) {
-                "Сон, шаги, тренировки"
-            } else {
-                "Сон, шаги, пульс, SpO₂ и др."
-            },
-            initiallyExpanded = registrationMode,
+            subtitle = healthConnectStatus,
+            initiallyExpanded = true,
         ) {
-            if (!uiState.healthConnectSupported) {
+            if (!uiState.healthConnectSupported && !uiState.healthConnectNeedsProviderUpdate) {
                 SettingsInfoText(
                     text = "Health Connect недоступен. Для Android 9–13 нужно приложение из Google Play; на Android 14 и новее Health Connect встроен в настройки. В рабочем профиле он не поддерживается.",
                 )
@@ -127,7 +109,7 @@ fun IntegrationsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (uiState.healthConnectNeedsProviderUpdate) {
                         SettingsInfoText(
-                            text = "Нужно обновить модуль Health Connect (или приложение из маркета на старых версиях Android). После обновления вернись сюда.",
+                            text = "Установите или обновите Health Connect, затем вернитесь сюда.",
                         )
                         AppButton(
                             text = "Открыть страницу в Play Маркете",
@@ -135,12 +117,21 @@ fun IntegrationsScreen(
                             onClick = {
                                 val url =
                                     "https://play.google.com/store/apps/details?id=com.google.android.apps.healthdata"
-                                context.startActivity(
+                                runCatching { context.startActivity(
                                     Intent(Intent.ACTION_VIEW, Uri.parse(url)),
-                                )
+                                ) }.onFailure {
+                                    viewModel.reportHealthConnectPermissionError("Не удалось открыть Google Play. Проверьте Health Connect в настройках телефона.")
+                                }
                             },
                         )
                     }
+
+                    val lastImport = uiState.lastHealthConnectImportAt?.let {
+                        DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").withZone(ZoneId.systemDefault()).format(it)
+                    }
+                    SettingsInfoText(
+                        text = "Последний завершённый импорт в этом сеансе: " + (lastImport ?: "ещё не выполнялся"),
+                    )
 
                     if (uiState.healthConnectCanRequestPermissions) {
                         SettingsInfoText(
@@ -177,12 +168,15 @@ fun IntegrationsScreen(
 
         FeatureCollapsibleCard(
             title = "Часы и браслеты",
-            subtitle = "Импорт через Health Connect",
+            subtitle = "Через приложение производителя",
             initiallyExpanded = false,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingsInfoText(
-                    text = "Сначала синхронизируйте браслет с приложением производителя. Если оно умеет записывать в Health Connect, включите экспорт шагов и разрешите HealthApp их чтение. Ключ разработчика не нужен. Если экспорта нет, этот способ не поддерживается.",
+                    text = "Сначала синхронизируйте часы или браслет в приложении производителя. Если оно умеет записывать данные в Health Connect, включите эту настройку и разрешите HealthApp читать нужные показатели.",
+                )
+                SettingsInfoText(
+                    text = "Для Xiaomi проверьте раздел «Сторонние данные» в Mi Fitness. Для Garmin, Galaxy Watch и Amazfit сначала синхронизируйте данные в Garmin Connect, Samsung Health или Zepp соответственно. Возможности экспорта зависят от модели, региона и версии приложения.",
                 )
                 SettingsInfoText(
                     text = when (val state = stepSources) {
@@ -210,10 +204,10 @@ fun IntegrationsScreen(
             initiallyExpanded = false,
         ) {
             SettingsInfoText(
-                text = "Дополнительный режим для Mi Band 8. Без ключа сопряжения подключение недоступно; поддержка других моделей не подтверждена.",
+                text = "Только для экспериментов с Mi Band 8. Нужен уже имеющийся ключ сопряжения. Работа с конкретным браслетом не подтверждена; для обычного импорта используйте Health Connect.",
             )
             AppButton(
-                text = "Настроить Mi Band BLE",
+                text = "Открыть экспериментальный BLE",
                 enabled = !uiState.isBusy,
                 onClick = onOpenMiBandBle,
             )

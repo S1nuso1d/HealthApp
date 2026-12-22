@@ -1,6 +1,5 @@
 package com.example.healtapp.features.miband.ui
 
-import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -11,9 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -36,7 +32,6 @@ import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.features.miband.presentation.MiBandConnectionViewModel
-import com.example.healtapp.features.settings.ui.components.SettingsCapabilityPanel
 import com.example.healtapp.features.settings.ui.components.SettingsInfoText
 import com.example.healtapp.miband.MiBandConnectionPhase
 
@@ -55,8 +50,8 @@ fun MiBandConnectionScreen(
     val statusLabel = phaseLabel(phase)
 
     FeatureScreenShell(
-        title = "Умные часы и трекеры",
-        subtitle = "Прямое подключение по Bluetooth Low Energy",
+        title = "Экспериментальный BLE",
+        subtitle = "Дополнительный режим для Mi Band 8",
         icon = Icons.Filled.Watch,
         onBack = onBack,
         compactHeader = true,
@@ -65,14 +60,8 @@ fun MiBandConnectionScreen(
         uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
         uiState.message?.let { FeatureInlineNotice(text = it) }
 
-        SettingsCapabilityPanel(
-            title = "Mi Band 8 по BLE",
-            subtitle = "Прямое подключение без Health Connect — шаги и пульс с браслета Xiaomi.",
-            items = listOf(
-                Triple(Icons.Filled.VpnKey, "Auth key", "Из Mi Fitness"),
-                Triple(Icons.Filled.Bluetooth, "BLE", "Сканирование"),
-                Triple(Icons.Filled.Sync, "Синхронизация", "На сервер"),
-            ),
+        SettingsInfoText(
+            text = "Для обычного импорта используйте Health Connect. Этот режим предназначен только для тестирования: работа с конкретной моделью и прошивкой не подтверждена.",
         )
 
         if (!uiState.permissionsOk) {
@@ -90,33 +79,12 @@ fun MiBandConnectionScreen(
             }
         }
 
-        FeatureSectionTitle(
-            title = "Auth key из Mi Fitness",
-            subtitle = "Сначала привяжите браслет в Mi Fitness",
-        )
-
-        GradientFormPanel {
-            GradientOutlinedField(
-                value = uiState.draftAuthKey,
-                onValueChange = viewModel::onAuthKeyChange,
-                label = "auth_key (32 hex)",
-                isPassword = true,
-            )
-        }
-
-        FeatureGlassCard {
-            SettingsInfoText(
-                text = "На телефоне с root/adb: в базе com.xiaomi.wearable поле auth_key в JSON device. " +
-                    "Без ключа Mi Band 8 не примет стороннее приложение — это ограничение Xiaomi, не HealthApp.",
-            )
-        }
-
         FeatureSectionTitle(title = "Поиск и подключение")
 
         FeatureGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Статус: $statusLabel",
+                    text = "Состояние Bluetooth: $statusLabel",
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -147,6 +115,7 @@ fun MiBandConnectionScreen(
 
         if (uiState.scanned.isNotEmpty()) {
             FeatureSectionTitle(title = "Найденные устройства")
+            SettingsInfoText(text = "Найденное Bluetooth-устройство не означает подтверждённую совместимость.")
             FeatureGlassCard {
                 Column {
                     uiState.scanned.forEachIndexed { index, dev ->
@@ -174,9 +143,17 @@ fun MiBandConnectionScreen(
                     }
                 }
             }
+            GradientFormPanel {
+                GradientOutlinedField(
+                    value = uiState.draftAuthKey,
+                    onValueChange = viewModel::onAuthKeyChange,
+                    label = "Имеющийся ключ сопряжения",
+                    isPassword = true,
+                )
+            }
             AppButton(
                 text = if (uiState.isBusy) "Подключение…" else "Подключить выбранный",
-                enabled = !uiState.isBusy && uiState.permissionsOk,
+                enabled = !uiState.isBusy && uiState.permissionsOk && uiState.selectedAddress != null && uiState.draftAuthKey.isNotBlank(),
                 onClick = viewModel::connectSelected,
             )
         }
@@ -232,20 +209,6 @@ fun MiBandConnectionScreen(
             )
         }
 
-        FeatureSectionTitle(title = "Другие устройства", subtitle = "Через Health Connect")
-
-        FeatureGlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Garmin, Apple Watch, Samsung, Huawei",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                SettingsInfoText(
-                    text = "HealthApp может импортировать данные только из приложений, которые действительно записывают их в Health Connect. Совместимость зависит от модели и приложения производителя.",
-                )
-            }
-        }
     }
 }
 
@@ -253,9 +216,9 @@ private fun phaseLabel(phase: MiBandConnectionPhase): String = when (phase) {
     MiBandConnectionPhase.Idle -> "Не подключено"
     MiBandConnectionPhase.Scanning -> "Сканирование"
     MiBandConnectionPhase.Connecting -> "Подключение"
-    MiBandConnectionPhase.Discovering -> "GATT"
+    MiBandConnectionPhase.Discovering -> "Проверка устройства"
     MiBandConnectionPhase.Authenticating -> "Аутентификация"
-    MiBandConnectionPhase.Ready -> "Готово"
+    MiBandConnectionPhase.Ready -> "Bluetooth-связь установлена"
     MiBandConnectionPhase.Syncing -> "Синхронизация"
     MiBandConnectionPhase.Error -> "Ошибка"
 }

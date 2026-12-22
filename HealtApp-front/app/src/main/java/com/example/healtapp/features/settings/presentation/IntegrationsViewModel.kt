@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 data class IntegrationsUiState(
@@ -24,6 +25,7 @@ data class IntegrationsUiState(
     val healthConnectNeedsProviderUpdate: Boolean = false,
     val healthConnectCanRequestPermissions: Boolean = false,
     val healthConnectPermissionsGranted: Boolean = false,
+    val lastHealthConnectImportAt: Instant? = null,
     val fatSecretToken: String = "",
     val fatSecretSecret: String = "",
     val fatSecretSearchQuery: String = "",
@@ -123,7 +125,18 @@ class IntegrationsViewModel @Inject constructor(
                         if (res.errors.isNotEmpty()) append("\nНе приняты сервером: ${res.errors.size}")
                         for (warning in res.warnings.take(3)) append("\n$warning")
                     }
-                    _uiState.update { it.copy(isBusy = false, message = msg, fatSecretPreview = null) }
+                    _uiState.update {
+                        it.copy(
+                            isBusy = false,
+                            message = msg,
+                            fatSecretPreview = null,
+                            lastHealthConnectImportAt = if (res.errors.isEmpty() || res.applied > 0) {
+                                Instant.now()
+                            } else {
+                                it.lastHealthConnectImportAt
+                            },
+                        )
+                    }
                     if (res.applied > 0) AppRefreshBus.notifyDataChanged()
                 }
                 .onFailure {
