@@ -1,6 +1,7 @@
 package com.example.healtapp.features.profile.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,14 +34,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.theme.AccentHsv
 import com.example.healtapp.core.ui.theme.accentArgbFromHsv
 import com.example.healtapp.core.ui.theme.accentHsvFromArgb
@@ -58,23 +66,20 @@ internal fun ProfileCustomColorDialog(
     var hue by rememberSaveable { mutableFloatStateOf(initial.hue) }
     var saturation by rememberSaveable { mutableFloatStateOf(initial.saturation) }
     var brightness by rememberSaveable { mutableFloatStateOf(initial.value) }
-    var hex by rememberSaveable { mutableStateOf(appearance.seedHex) }
     var applied by remember { mutableStateOf(false) }
-    val parsed = AccentAppearance.parseHex(hex)
+    val draft = accentArgbFromHsv(AccentHsv(hue, saturation, brightness))
     val hueColor = Color(accentArgbFromHsv(AccentHsv(hue, 1f, 1f)))
 
-    fun change(picked: AccentHsv, fromHex: Boolean = false) {
+    fun change(picked: AccentHsv) {
         hue = picked.hue
         saturation = picked.saturation
         brightness = picked.value
-        if (!fromHex) hex = AccentAppearance(seedArgb = accentArgbFromHsv(picked)).seedHex
     }
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(decorFitsSystemWindows = false),
     ) {
-        val focus = LocalFocusManager.current
         Surface(
             modifier = Modifier.fillMaxWidth().safeDrawingPadding().imePadding(),
             shape = MaterialTheme.shapes.extraLarge,
@@ -85,41 +90,19 @@ internal fun ProfileCustomColorDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text("Свой цвет", style = MaterialTheme.typography.titleLarge)
+                AccentPreview(appearance = appearance, draft = draft)
                 SaturationSquare(hueColor, saturation, brightness) { nextS, nextV ->
                     change(AccentHsv(hue, nextS, nextV))
                 }
                 HueRail(hue) { change(AccentHsv(it, saturation, brightness)) }
-                ColorSlider("Оттенок", hue, 0f..360f) { change(AccentHsv(it, saturation, brightness)) }
-                ColorSlider("Насыщенность", saturation) { change(AccentHsv(hue, it, brightness)) }
-                ColorSlider("Яркость", brightness) { change(AccentHsv(hue, saturation, it)) }
-
-                AppTextField(
-                    value = hex,
-                    onValueChange = { input ->
-                        hex = input.take(24)
-                        AccentAppearance.parseHex(hex)?.let { change(accentHsvFromArgb(it), fromHex = true) }
-                    },
-                    label = "Свой цвет (HEX)",
-                    imeAction = ImeAction.Done,
-                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-                    isError = parsed == null,
-                )
-                if (parsed == null) {
-                    Text(
-                        "Введите 6 шестнадцатеричных цифр, например #167D76.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                AccentPreview(appearance = appearance, draft = parsed ?: accentArgbFromHsv(AccentHsv(hue, saturation, brightness)))
                 Button(
                     onClick = {
-                        if (!applied && parsed != null) {
+                        if (!applied) {
                             applied = true
-                            onApply(parsed)
+                            onApply(draft)
                         }
                     },
-                    enabled = parsed != null && !applied,
+                    enabled = !applied,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
                     Text("Применить")
@@ -139,7 +122,27 @@ private fun HueRail(hue: Float, onChange: (Float) -> Unit) {
     }
     val latest = rememberUpdatedState(onChange)
     Canvas(
-        Modifier.fillMaxWidth().height(36.dp).clip(MaterialTheme.shapes.medium)
+        Modifier.fillMaxWidth().height(48.dp).clip(MaterialTheme.shapes.medium)
+            .semantics {
+                contentDescription = "Оттенок"
+                progressBarRangeInfo = ProgressBarRangeInfo(hue, 0f..360f)
+                stateDescription = "${hue.roundToInt()}°"
+                setProgress { value ->
+                    latest.value(value.coerceIn(0f, 360f))
+                    true
+                }
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val delta = when (event.key) {
+                    Key.DirectionLeft, Key.DirectionDown -> -10f
+                    Key.DirectionRight, Key.DirectionUp -> 10f
+                    else -> return@onPreviewKeyEvent false
+                }
+                latest.value((hue + delta).coerceIn(0f, 360f))
+                true
+            }
+            .focusable()
             .paletteGesture { x, _ -> latest.value(x * 360f) },
     ) {
         drawRect(Brush.horizontalGradient(hues))
@@ -157,6 +160,27 @@ private fun SaturationSquare(color: Color, s: Float, v: Float, onChange: (Float,
     val latest = rememberUpdatedState(onChange)
     Canvas(
         Modifier.fillMaxWidth().height(116.dp).clip(MaterialTheme.shapes.medium)
+            .semantics {
+                contentDescription = "Поле цвета"
+                stateDescription = "Насыщенность ${(s * 100).roundToInt()}%, яркость ${(v * 100).roundToInt()}%"
+                customActions = listOf(
+                    CustomAccessibilityAction("Увеличить насыщенность") { adjustPalette(s, v, 0.1f, 0f, latest.value) },
+                    CustomAccessibilityAction("Уменьшить насыщенность") { adjustPalette(s, v, -0.1f, 0f, latest.value) },
+                    CustomAccessibilityAction("Увеличить яркость") { adjustPalette(s, v, 0f, 0.1f, latest.value) },
+                    CustomAccessibilityAction("Уменьшить яркость") { adjustPalette(s, v, 0f, -0.1f, latest.value) },
+                )
+            }
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> adjustPalette(s, v, -0.1f, 0f, latest.value)
+                    Key.DirectionRight -> adjustPalette(s, v, 0.1f, 0f, latest.value)
+                    Key.DirectionDown -> adjustPalette(s, v, 0f, -0.1f, latest.value)
+                    Key.DirectionUp -> adjustPalette(s, v, 0f, 0.1f, latest.value)
+                    else -> false
+                }
+            }
+            .focusable()
             .paletteGesture { x, y -> latest.value(x, 1f - y) },
     ) {
         drawRect(Brush.horizontalGradient(listOf(Color.White, color)))
@@ -173,7 +197,7 @@ private fun SaturationSquare(color: Color, s: Float, v: Float, onChange: (Float,
     }
 }
 
-/** Sliders are the keyboard and accessibility alternative to direct palette gestures. */
+/** Pointer input complements the accessible and keyboard controls on both surfaces. */
 private fun Modifier.paletteGesture(onPick: (Float, Float) -> Unit): Modifier {
     fun pick(point: Offset, width: Int, height: Int) {
         if (width > 0 && height > 0) {
@@ -193,13 +217,7 @@ private fun Modifier.paletteGesture(onPick: (Float, Float) -> Unit): Modifier {
     }
 }
 
-@Composable
-private fun ColorSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float> = 0f..1f, onChange: (Float) -> Unit) {
-    Text(label, style = MaterialTheme.typography.bodySmall)
-    Slider(
-        value = value,
-        onValueChange = onChange,
-        valueRange = range,
-        modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-    )
+private fun adjustPalette(s: Float, v: Float, ds: Float, dv: Float, onChange: (Float, Float) -> Unit): Boolean {
+    onChange((s + ds).coerceIn(0f, 1f), (v + dv).coerceIn(0f, 1f))
+    return true
 }

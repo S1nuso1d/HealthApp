@@ -16,6 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -32,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
 @Composable
@@ -43,26 +46,26 @@ internal fun appMotionEnabled(): Boolean {
 internal fun isAnimationScaleEnabled(scale: Float): Boolean = scale.isFinite() && scale > 0f
 
 internal fun appearanceDelayMillis(requestedDelay: Int, motionEnabled: Boolean): Long =
-    if (motionEnabled) requestedDelay.coerceAtLeast(0).toLong() else 0L
+    if (motionEnabled) requestedDelay.coerceIn(0, 180).toLong() else 0L
 
 object AppAnimations {
     fun fadeSlideUpEnter(offsetFraction: Float = 5f): EnterTransition =
-        fadeIn(AppMotion.tweenMedium()) + slideInVertically(AppMotion.tweenMedium()) { full -> full / offsetFraction.toInt() }
+        fadeIn(AppMotion.tweenMedium()) + slideInVertically(AppMotion.tweenMedium()) { full -> full / offsetFraction.toInt().coerceAtLeast(1) }
 
     fun fadeSlideUpExit(offsetFraction: Float = 5f): ExitTransition =
-        fadeOut(AppMotion.tweenShort()) + slideOutVertically(AppMotion.tweenShort()) { full -> full / offsetFraction.toInt() }
+        fadeOut(AppMotion.tweenShort()) + slideOutVertically(AppMotion.tweenShort()) { full -> full / offsetFraction.toInt().coerceAtLeast(1) }
 
     fun fadeSlideInFromEnd(): EnterTransition =
         fadeIn(AppMotion.tweenMedium()) + slideInHorizontally(AppMotion.tweenMedium()) { full -> full / 4 }
 
     fun fadeSlideOutToStart(): ExitTransition =
-        fadeOut(AppMotion.tweenShort()) + slideOutHorizontally(AppMotion.tweenShort()) { full -> -full / 4 }
+        fadeOut(AppMotion.tweenMedium()) + slideOutHorizontally(AppMotion.tweenMedium()) { full -> -full / 4 }
 
     fun fadeSlideInFromStart(): EnterTransition =
         fadeIn(AppMotion.tweenMedium()) + slideInHorizontally(AppMotion.tweenMedium()) { full -> -full / 4 }
 
     fun fadeSlideOutToEnd(): ExitTransition =
-        fadeOut(AppMotion.tweenShort()) + slideOutHorizontally(AppMotion.tweenShort()) { full -> full / 4 }
+        fadeOut(AppMotion.tweenMedium()) + slideOutHorizontally(AppMotion.tweenMedium()) { full -> full / 4 }
 
     fun expandFadeEnter(): EnterTransition =
         fadeIn(AppMotion.tweenMedium()) + expandVertically(AppMotion.tweenMedium())
@@ -93,14 +96,18 @@ fun AppAppearOnce(
             visible = true
         }
     }
-    AnimatedVisibility(
-        visible = visible || !motionEnabled,
-        modifier = modifier,
-        enter = if (motionEnabled) AppAnimations.fadeSlideUpEnter() else EnterTransition.None,
-        exit = ExitTransition.None,
-    ) {
-        content()
-    }
+    val progress by animateFloatAsState(
+        targetValue = if (visible || !motionEnabled) 1f else 0f,
+        animationSpec = AppMotion.tweenShort(),
+        label = "appear_draw_progress",
+    )
+    // Reserve the final layout immediately, even for lazy items. Only the layer animates,
+    // so the list, header and child text are not measured again every animation frame.
+    Box(modifier = modifier.graphicsLayer {
+        val fraction = if (motionEnabled) progress else 1f
+        alpha = 0.88f + 0.12f * fraction
+        translationY = 6.dp.toPx() * (1f - fraction)
+    }) { content() }
 }
 
 @Composable
@@ -109,11 +116,12 @@ fun AppAnimatedVisibility(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val motion = appMotionEnabled()
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = AppAnimations.fadeSlideUpEnter(),
-        exit = AppAnimations.fadeSlideUpExit(),
+        enter = if (motion) AppAnimations.fadeSlideUpEnter() else EnterTransition.None,
+        exit = if (motion) AppAnimations.fadeSlideUpExit() else ExitTransition.None,
     ) {
         content()
     }

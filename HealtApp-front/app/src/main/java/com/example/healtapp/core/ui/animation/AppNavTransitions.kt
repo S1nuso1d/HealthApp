@@ -5,12 +5,15 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.navigation.NavBackStackEntry
 import com.example.healtapp.core.navigation.AppDestinations
 import com.example.healtapp.core.navigation.NavRoutes
 
 object AppNavTransitions {
     private val tabRoutes = AppDestinations.bottomNavItems.map { it.route }.toSet()
+    private val socialRoutes = setOf(NavRoutes.Timeline.route, NavRoutes.Friends.route, NavRoutes.Clubs.route)
     private val authRoutes = setOf(
         NavRoutes.Splash.route,
         NavRoutes.Login.route,
@@ -43,12 +46,17 @@ object AppNavTransitions {
     ): EnterTransition {
         if (from == null || to == null) return fadeIn(AppMotion.tweenMedium())
         return when {
-            from in tabRoutes && to in tabRoutes -> fadeIn(AppMotion.tweenMedium())
+            (from in tabRoutes && to in tabRoutes) || (from in socialRoutes && to in socialRoutes) -> fadeIn(AppMotion.tweenMedium())
             to in authRoutes || from in authRoutes -> fadeIn(AppMotion.tweenLong())
             forward -> AppAnimations.fadeSlideInFromEnd()
             else -> AppAnimations.fadeSlideInFromStart()
         }
     }
+
+    // Keep an outgoing surface under the incoming fade until the latter is nearly opaque.
+    private fun coveredFadeOut(totalMillis: Int): ExitTransition = fadeOut(
+        tween(durationMillis = 90, delayMillis = (totalMillis - 90).coerceAtLeast(0), easing = FastOutSlowInEasing),
+    )
 
     private fun AnimatedContentTransitionScope<NavBackStackEntry>.transitionBetweenExit(
         from: String?,
@@ -57,8 +65,8 @@ object AppNavTransitions {
     ): ExitTransition {
         if (from == null || to == null) return fadeOut(AppMotion.tweenShort())
         return when {
-            from in tabRoutes && to in tabRoutes -> fadeOut(AppMotion.tweenShort())
-            to in authRoutes || from in authRoutes -> fadeOut(AppMotion.tweenMedium())
+            (from in tabRoutes && to in tabRoutes) || (from in socialRoutes && to in socialRoutes) -> coveredFadeOut(AppMotion.MEDIUM_MS)
+            to in authRoutes || from in authRoutes -> coveredFadeOut(AppMotion.LONG_MS)
             forward -> AppAnimations.fadeSlideOutToStart()
             else -> AppAnimations.fadeSlideOutToEnd()
         }

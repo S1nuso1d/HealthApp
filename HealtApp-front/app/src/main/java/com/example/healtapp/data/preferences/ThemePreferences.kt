@@ -3,10 +3,13 @@ package com.example.healtapp.data.preferences
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.healtapp.core.ui.theme.ThemeMode
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 
 private val Context.themeDataStore by preferencesDataStore(name = "theme_prefs")
@@ -21,6 +24,21 @@ enum class ProfileLayoutStyle(val title: String, val description: String) {
 
     companion object {
         fun fromStorage(value: String?) = entries.firstOrNull { it.name == value } ?: HYBRID
+    }
+}
+
+/** One DataStore version for the first frame and later appearance changes. */
+data class RootAppearance(
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val accent: AccentAppearance = AccentAppearance(),
+    val whiteBottomBar: Boolean = false,
+    val charts: Map<ChartMetric, ChartStyle> = emptyMap(),
+    val seasonal: SeasonalAppearance = SeasonalAppearance(),
+) {
+    fun isDark(systemIsDark: Boolean): Boolean = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemIsDark
     }
 }
 
@@ -40,7 +58,9 @@ class ThemePreferences(
     private val seasonalHatKey = booleanPreferencesKey("seasonal_hat")
     private val seasonalGarlandKey = booleanPreferencesKey("seasonal_garland")
 
-    val seasonalAppearance: Flow<SeasonalAppearance> = context.themeDataStore.data.map { preferences ->
+    val seasonalAppearance = context.themeDataStore.data.map(::readSeasonal)
+
+    private fun readSeasonal(preferences: Preferences): SeasonalAppearance =
         SeasonalAppearance.fromStorage(
             enabled = preferences[seasonalEnabledKey],
             palette = preferences[seasonalPaletteKey],
@@ -48,7 +68,6 @@ class ThemePreferences(
             hat = preferences[seasonalHatKey],
             garland = preferences[seasonalGarlandKey],
         )
-    }
 
     suspend fun setSeasonalEnabled(enabled: Boolean) {
         context.themeDataStore.edit { it[seasonalEnabledKey] = enabled }
@@ -75,14 +94,15 @@ class ThemePreferences(
     private val customAccentSeedKey = stringPreferencesKey("accent_custom_seed_hex")
     private val accentMonochromeKey = booleanPreferencesKey("accent_monochrome")
 
-    val accentAppearance: Flow<AccentAppearance> = context.themeDataStore.data.map { preferences ->
+    val accentAppearance = context.themeDataStore.data.map(::readAccent)
+
+    private fun readAccent(preferences: Preferences): AccentAppearance =
         AccentAppearance.fromStorage(
             enabled = preferences[accentEnabledKey],
             hex = preferences[accentSeedKey],
             monochrome = preferences[accentMonochromeKey],
             customHex = preferences[customAccentSeedKey],
         )
-    }
 
     suspend fun setAccentEnabled(enabled: Boolean) =
         setAccentMode(if (enabled) AccentMode.UNIFIED else AccentMode.CLASSIC)
@@ -109,11 +129,12 @@ class ThemePreferences(
 
     private val themeKey = stringPreferencesKey("theme_mode")
     private val chartKeys = ChartMetric.entries.associateWith { stringPreferencesKey("chart_${it.name}") }
-    val charts = context.themeDataStore.data.map { preferences ->
+    val charts = context.themeDataStore.data.map(::readCharts)
+
+    private fun readCharts(preferences: Preferences): Map<ChartMetric, ChartStyle> =
         chartKeys.mapValues { (_, key) ->
             ChartStyle.entries.firstOrNull { it.name == preferences[key] } ?: ChartStyle.BARS
         }
-    }
 
     suspend fun setChart(metric: ChartMetric, style: ChartStyle) {
         context.themeDataStore.edit { it[chartKeys.getValue(metric)] = style.name }
@@ -121,6 +142,19 @@ class ThemePreferences(
 
     private val whiteBarKey = booleanPreferencesKey("white_bottom_bar")
     val whiteBottomBar: Flow<Boolean> = context.themeDataStore.data.map { it[whiteBarKey] ?: false }
+
+    val rootAppearance: Flow<RootAppearance> = context.themeDataStore.data.map { preferences ->
+        RootAppearance(
+            themeMode = ThemeMode.fromStorageKey(preferences[themeKey]),
+            accent = readAccent(preferences),
+            whiteBottomBar = preferences[whiteBarKey] ?: false,
+            charts = readCharts(preferences),
+            seasonal = readSeasonal(preferences),
+        )
+    }.catch { failure ->
+        if (failure !is IOException) throw failure
+        emit(RootAppearance())
+    }
 
     suspend fun setWhiteBottomBar(white: Boolean) {
         context.themeDataStore.edit { it[whiteBarKey] = white }

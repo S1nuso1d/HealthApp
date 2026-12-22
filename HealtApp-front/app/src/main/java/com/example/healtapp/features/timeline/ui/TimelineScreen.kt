@@ -8,15 +8,15 @@ import com.example.healtapp.features.social.ui.CommunityFeedScreen
 fun TimelineScreen(
     onBack: () -> Unit = {},
     onOpenFriend: (Int) -> Unit = {},
-    onOpenFriends: () -> Unit = {},
     onOpenClub: (Int) -> Unit = {},
-    onOpenClubs: () -> Unit = {},
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
 ) {
     CommunityFeedScreen(
         onBack = onBack,
         onOpenFriend = onOpenFriend,
-        onOpenFriends = onOpenFriends,
         onOpenClub = onOpenClub,
-        onOpenClubs = onOpenClubs,
+        onSelectSocialTab = onSelectSocialTab,
+        whiteBottomBar = whiteBottomBar,
     )
 }

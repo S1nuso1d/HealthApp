@@ -52,8 +52,6 @@ import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.LocalSeasonalAppearance
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -103,6 +101,16 @@ import com.example.healtapp.features.sync.GlobalPendingSyncViewModel
 @Composable
 fun AppNavGraph(whiteBottomBar: Boolean) {
     val navController = rememberNavController()
+    val socialTabRoutes = remember { setOf(NavRoutes.Timeline.route, NavRoutes.Friends.route, NavRoutes.Clubs.route) }
+    val onSelectSocialTab: (String) -> Unit = select@{ route ->
+        val activeRoute = navController.currentDestination?.route ?: return@select
+        if (route in socialTabRoutes && activeRoute in socialTabRoutes && route != activeRoute) {
+            navController.navigate(route) {
+                popUpTo(activeRoute) { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+    }
     val syncViewModel: GlobalPendingSyncViewModel = hiltViewModel()
     val pendingSyncCount by syncViewModel.pendingCount.collectAsStateWithLifecycle()
     val heldSyncCount by syncViewModel.heldCount.collectAsStateWithLifecycle()
@@ -188,7 +196,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
 
     val seasonal = LocalSeasonalAppearance.current
     val showGarland = seasonal.enabled && seasonal.garland &&
-        (currentRoute in bottomBarRoutes || currentRoute == NavRoutes.Timeline.route) &&
+        (currentRoute in bottomBarRoutes || currentRoute in socialTabRoutes) &&
         !(currentRoute == NavRoutes.Activity.route && hideBottomBar)
     val rootBackground = screenBackgroundGradient()
 
@@ -516,8 +524,6 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             }
             composable(
                 route = NavRoutes.Timeline.route,
-                enterTransition = { fadeIn() },
-                exitTransition = { fadeOut() },
             ) {
                 TimelineScreen(
                     onBack = { navController.popBackStack() },
@@ -526,10 +532,8 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                             launchSingleTop = true
                         }
                     },
-                    onOpenFriends = {
-                        navController.navigate(NavRoutes.Friends.route) { launchSingleTop = true }
-                    },
-                    onOpenClubs = { navController.navigateFeature(NavRoutes.Clubs.route) },
+                    onSelectSocialTab = onSelectSocialTab,
+                    whiteBottomBar = whiteBottomBar,
                     onOpenClub = { clubId ->
                         navController.navigate(NavRoutes.ClubDetail.route(clubId)) {
                             launchSingleTop = true
@@ -544,15 +548,11 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             }
             composable(
                 route = NavRoutes.ActionPlan.route,
-                enterTransition = { fadeIn() },
-                exitTransition = { fadeOut() },
             ) {
                 ActionPlanScreen(onBack = { navController.popBackStack() })
             }
             composable(
                 route = NavRoutes.AiAssistant.route,
-                enterTransition = { fadeIn() },
-                exitTransition = { fadeOut() },
             ) {
                 AiAssistantScreen(onBack = { navController.popBackStack() })
             }
@@ -562,6 +562,8 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             composable(NavRoutes.Friends.route) {
                 FriendsScreen(
                     onBack = { navController.popBackStack() },
+                    onSelectSocialTab = onSelectSocialTab,
+                    whiteBottomBar = whiteBottomBar,
                     onOpenFriend = { id ->
                         navController.navigate(NavRoutes.FriendProfile.route(id))
                     },
@@ -570,6 +572,8 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             composable(NavRoutes.Clubs.route) {
                 ClubsScreen(
                     onBack = { navController.popBackStack() },
+                    onSelectSocialTab = onSelectSocialTab,
+                    whiteBottomBar = whiteBottomBar,
                     onOpenClub = { id ->
                         navController.navigate(NavRoutes.ClubDetail.route(id))
                     },

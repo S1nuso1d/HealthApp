@@ -20,6 +20,7 @@ class AppMotionPreferenceTest {
     fun reducedMotionDoesNotDelayContent() {
         assertEquals(0L, appearanceDelayMillis(180, motionEnabled = false))
         assertEquals(180L, appearanceDelayMillis(180, motionEnabled = true))
+        assertEquals(180L, appearanceDelayMillis(10_000, motionEnabled = true))
         assertEquals(0L, appearanceDelayMillis(-20, motionEnabled = true))
     }
 }

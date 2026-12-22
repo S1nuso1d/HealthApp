@@ -14,6 +14,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import com.example.healtapp.core.ui.theme.HealthAppRoot
 import com.example.healtapp.data.network.realtime.RealtimeUpdatesClient
 import com.example.healtapp.data.preferences.ThemePreferences
@@ -68,8 +71,13 @@ class MainActivity : ComponentActivity() {
         QuickLogShortcuts.register(this)
         GentleMode.init(this)
 
-        setContent {
-            HealthAppRoot(themePreferences = themePreferences)
+        // DataStore performs disk I/O off the main thread. The window stays on its launch
+        // background until Compose can draw the actual saved appearance, not guessed defaults.
+        lifecycleScope.launch {
+            val initialAppearance = themePreferences.rootAppearance.first()
+            setContent {
+                HealthAppRoot(themePreferences = themePreferences, initialAppearance = initialAppearance)
+            }
         }
     }
 

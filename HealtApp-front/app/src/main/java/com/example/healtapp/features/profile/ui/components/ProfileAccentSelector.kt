@@ -5,9 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,9 +34,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.theme.deriveAccentPalette
 import com.example.healtapp.core.ui.theme.isAppDarkTheme
@@ -45,7 +50,7 @@ private val accentPresets = listOf(
     0xFF4F5966L to "Графитовый",
     0xFF8A61BCL to "Лавандовый",
     0xFF3379BAL to "Синий",
-    0xFFBC602CL to "Тёплый оранжевый",
+    0xFFBC602CL to "Оранжевый",
     0xFF718245L to "Оливковый",
     0xFFB7567BL to "Розовый",
 )
@@ -112,69 +117,57 @@ internal fun ProfileAccentSelector(
         AccentPreview(appearance = appearance)
         if (appearance.mode == AccentMode.UNIFIED) {
             Text("Цвета", style = MaterialTheme.typography.titleMedium)
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                accentPresets.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (argb, label) ->
-                            val selected = appearance.seedArgb == argb
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = if (selected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surface,
-                                contentColor = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface,
-                                border = BorderStroke(
-                                    1.dp, if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant,
-                                ),
-                                modifier = Modifier.weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .selectable(selected = selected, role = Role.RadioButton, onClick = {
-                                        onColor(argb)
-                                    }),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Box(Modifier.size(18.dp).background(Color(argb), CircleShape))
-                                    Text(label, style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
-                        if (pair.size == 1) {
-                            Surface(
-                                shape = MaterialTheme.shapes.medium,
-                                color = if (customSelected) MaterialTheme.colorScheme.primaryContainer
-                                    else MaterialTheme.colorScheme.surface,
-                                contentColor = if (customSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                                    else MaterialTheme.colorScheme.onSurface,
-                                border = BorderStroke(
-                                    1.dp, if (customSelected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant,
-                                ),
-                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button, onClickLabel = "Открыть палитру") {
+            val fontScale = LocalDensity.current.fontScale
+            val tileHeight = maxOf(48.dp, (20 * fontScale + 20).dp)
+            val tiles: List<Pair<Long, String>?> = accentPresets + listOf(null)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val columns = if (maxWidth < 280.dp || fontScale > 1.2f) 1 else 2
+                Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    tiles.chunked(columns).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { preset ->
+                                val selected = preset?.let { it.first == appearance.seedArgb } ?: customSelected
+                                val tile = Modifier.weight(1f).height(tileHeight)
+                                val interactive = if (preset != null) {
+                                    tile.selectable(selected = selected, role = Role.RadioButton) { onColor(preset.first) }
+                                } else {
+                                    tile.clickable(role = Role.Button, onClickLabel = "Открыть палитру") {
                                         showCustomColor = true
-                                    }
-                                    .semantics {
+                                    }.semantics {
                                         if (customSelected) stateDescription = "Свой цвет выбран"
-                                    },
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                    }
+                                }
+                                Surface(
+                                    shape = MaterialTheme.shapes.medium,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    contentColor = MaterialTheme.colorScheme.onSurface,
+                                    border = BorderStroke(
+                                        1.dp, if (selected) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.outlineVariant,
+                                    ),
+                                    modifier = interactive,
                                 ) {
-                                    Icon(
-                                        Icons.Filled.Add,
-                                        contentDescription = if (savedCustom != null) "Изменить свой цвет" else "Добавить свой цвет",
-                                        modifier = Modifier.size(20.dp),
-                                    )
-                                    if (savedCustom != null) {
-                                        Box(Modifier.size(12.dp).background(Color(savedCustom), CircleShape))
-                                        Text(appearance.copy(seedArgb = savedCustom).seedHex, style = MaterialTheme.typography.bodySmall)
+                                    Row(
+                                        modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        if (preset != null) {
+                                            Box(Modifier.size(18.dp).background(Color(preset.first), CircleShape))
+                                            Text(
+                                                preset.second,
+                                                modifier = Modifier.weight(1f),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        } else {
+                                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                            if (savedCustom != null) {
+                                                Box(Modifier.size(12.dp).background(Color(savedCustom), CircleShape))
+                                            }
+                                            Text("Свой цвет", style = MaterialTheme.typography.bodyMedium)
+                                        }
                                     }
                                 }
                             }
@@ -182,7 +175,6 @@ internal fun ProfileAccentSelector(
                     }
                 }
             }
-
         }
     }
     if (showCustomColor && appearance.mode == AccentMode.UNIFIED) {

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.navigation.NavRoutes
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppTextField
@@ -53,6 +54,8 @@ fun ClubsScreen(
     onBack: () -> Unit,
     onOpenClub: (Int) -> Unit,
     viewModel: ClubsViewModel = hiltViewModel(),
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
 ) {
     val uiState by viewModel.clubsState.collectAsStateWithLifecycle()
     var tab by remember { mutableIntStateOf(0) }
@@ -70,47 +73,49 @@ fun ClubsScreen(
         }
     }
 
-    FeatureScreenShell(
-        title = "Каналы",
-        subtitle = "Сообщества по интересам и целям",
-        icon = Icons.Filled.Groups,
-        onBack = onBack,
-        compactHeader = true,
-        compactHeaderStatus = if (!uiState.isLoading || uiState.clubs.isNotEmpty()) {
-            "Мои: ${myClubs.size} · Всего: ${uiState.clubs.size}"
-        } else {
-            null
-        },
-    ) {
-        AppButton(text = "Создать канал", onClick = { showCreateDialog = true })
+    SocialBottomNavigationLayout(NavRoutes.Clubs.route, onSelectSocialTab, whiteBottomBar) {
+        FeatureScreenShell(
+            title = "Каналы",
+            subtitle = "Сообщества по интересам и целям",
+            icon = Icons.Filled.Groups,
+            onBack = onBack,
+            compactHeader = true,
+            compactHeaderStatus = if (!uiState.isLoading || uiState.clubs.isNotEmpty()) {
+                "Мои: ${myClubs.size} · Всего: ${uiState.clubs.size}"
+            } else {
+                null
+            },
+        ) {
+            AppButton(text = "Создать канал", onClick = { showCreateDialog = true })
 
-        uiState.message?.let { FeatureInlineNotice(text = it) }
-        uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+            uiState.message?.let { FeatureInlineNotice(text = it) }
+            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
 
-        RoundedSectionTabs(
-            tabs = listOf(
-                RoundedTabItem(0, "Мои каналы", Icons.Filled.Groups),
-                RoundedTabItem(1, "Найти канал", Icons.Filled.Search),
-            ),
-            selected = tab,
-            onSelect = { tab = it },
-        )
+            RoundedSectionTabs(
+                tabs = listOf(
+                    RoundedTabItem(0, "Мои каналы", Icons.Filled.Groups),
+                    RoundedTabItem(1, "Найти канал", Icons.Filled.Search),
+                ),
+                selected = tab,
+                onSelect = { tab = it },
+            )
 
-        if (uiState.isLoading && uiState.clubs.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
+            if (uiState.isLoading && uiState.clubs.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+                return@FeatureScreenShell
             }
-            return@FeatureScreenShell
-        }
 
-        when (tab) {
-            0 -> MyClubsTab(myClubs, onOpenClub, viewModel)
-            else -> DiscoverClubsTab(filteredOther, searchQuery, { searchQuery = it }, onOpenClub, viewModel)
+            when (tab) {
+                0 -> MyClubsTab(myClubs, onOpenClub, viewModel)
+                else -> DiscoverClubsTab(filteredOther, searchQuery, { searchQuery = it }, onOpenClub, viewModel)
+            }
         }
     }
 

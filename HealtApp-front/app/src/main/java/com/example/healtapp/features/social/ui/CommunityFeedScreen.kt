@@ -1,5 +1,10 @@
 package com.example.healtapp.features.social.ui
 
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,12 +13,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Text
@@ -25,21 +33,25 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.navigation.NavRoutes
 import com.example.healtapp.core.ui.animation.appListItemModifier
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.PullToRefreshContainer
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppScreen
-import com.example.healtapp.core.ui.components.RoundedSectionTabs
-import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.features.social.presentation.CommunityTimelineItem
@@ -51,15 +63,16 @@ import com.example.healtapp.features.social.ui.components.CommunityCommentsSheet
 import com.example.healtapp.features.social.ui.components.CommunityComposeSheet
 import com.example.healtapp.features.social.ui.components.CommunityFeedPostCard
 import com.example.healtapp.features.social.ui.components.CommunityPostDeleteOverlay
+import com.example.healtapp.features.social.ui.components.CommunityStoryStrip
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun CommunityFeedScreen(
     onBack: () -> Unit = {},
     onOpenFriend: (Int) -> Unit = {},
-    onOpenFriends: () -> Unit = {},
     onOpenClub: (Int) -> Unit = {},
-    onOpenClubs: () -> Unit = {},
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
 ) {
     val viewModel: SocialViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -74,50 +87,31 @@ fun CommunityFeedScreen(
 
     val feedState = communityFeedState(uiState.isLoading, timeline.isNotEmpty(), uiState.error != null)
     val openComposer = { viewModel.setShowComposeSheet(true) }
+    val context = LocalContext.current
+    var pendingStoryUri by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickStoryMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) pendingStoryUri = uri.toString()
+    }
 
-    AppScreen(
-        scrollable = false,
-        contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
-            verticalAlignment = Alignment.CenterVertically,
+    SocialBottomNavigationLayout(NavRoutes.Timeline.route, onSelectSocialTab, whiteBottomBar) {
+        AppScreen(
+            scrollable = false,
+            contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
         ) {
-            Box(Modifier.weight(1f)) {
-                ScreenHeader(title = "Сообщество", onBackClick = onBack)
-            }
-            if (feedState != CommunityFeedState.Empty) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    ScreenHeader(title = "Лента", onBackClick = onBack)
+                }
+
                 FilledTonalIconButton(onClick = openComposer) {
                     Icon(Icons.Filled.Add, contentDescription = "Создать публикацию")
                 }
             }
-        }
 
-        RoundedSectionTabs(
-            tabs = listOf(
-                RoundedTabItem(0, "Лента"),
-                RoundedTabItem(1, "Друзья"),
-                RoundedTabItem(2, "Каналы"),
-            ),
-            selected = 0,
-            onSelect = { index ->
-                when (index) {
-                    1 -> onOpenFriends()
-                    2 -> onOpenClubs()
-                    else -> Unit
-                }
-            },
-        )
-
-        if (feedState == CommunityFeedState.Loading) {
-            Box(
-                modifier = Modifier.fillMaxWidth().weight(1f).padding(vertical = 32.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
-        } else {
             PullToRefreshContainer(
                 isRefreshing = uiState.isRefreshing,
                 onRefresh = viewModel::refresh,
@@ -128,6 +122,28 @@ fun CommunityFeedScreen(
                     verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
                     contentPadding = PaddingValues(bottom = Dimens.SpaceL),
                 ) {
+                    item(key = "stories") {
+                        CommunityStoryStrip(
+                            stories = uiState.stories,
+                            currentUser = currentUser,
+                            onAddStory = {
+                                pickStoryMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            onOpenStory = viewModel::openStoryViewer,
+                        )
+                    }
+
+                    if (feedState == CommunityFeedState.Loading) {
+                        item(key = "loading") {
+                            Box(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                    }
+
                     uiState.message?.let { msg ->
                         item(key = "message") {
                             FeatureInlineNotice(text = msg)
@@ -205,6 +221,29 @@ fun CommunityFeedScreen(
         }
     }
 
+    pendingStoryUri?.let { selected ->
+        AlertDialog(
+            onDismissRequest = { pendingStoryUri = null },
+            title = { Text("Новая история") },
+            text = {
+                AsyncImage(
+                    model = Uri.parse(selected),
+                    contentDescription = "Фото для истории",
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
+                    contentScale = ContentScale.Fit,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingStoryUri = null
+                    viewModel.publishStory(context, Uri.parse(selected))
+                }) { Text("Опубликовать") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingStoryUri = null }) { Text("Отмена") }
+            },
+        )
+    }
     if (uiState.selectedPostForComments != null) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val postId = uiState.selectedPostForComments!!
@@ -220,29 +259,24 @@ fun CommunityFeedScreen(
     }
 
     if (uiState.showComposeSheet) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        val context = LocalContext.current
-        ModalBottomSheet(
-            onDismissRequest = { viewModel.setShowComposeSheet(false) },
-            sheetState = sheetState,
-        ) {
-            CommunityComposeSheet(
-                text = uiState.newPostText,
-                mediaUri = uiState.selectedMediaUri,
-                activities = uiState.linkableActivities,
-                selectedActivityId = uiState.selectedActivityId,
-                onTextChange = viewModel::updateNewPostText,
-                onMediaChange = viewModel::updateSelectedMediaUri,
-                onSelectActivity = viewModel::selectActivityForPost,
-                onPublish = { viewModel.publishPost(context) },
-                onDismiss = { viewModel.setShowComposeSheet(false) },
-                isLoading = uiState.isLoading,
-                currentUser = currentUser,
-            )
-        }
+        CommunityComposeSheet(
+            text = uiState.newPostText,
+            mediaUri = uiState.selectedMediaUri,
+            activities = uiState.linkableActivities,
+            selectedActivityId = uiState.selectedActivityId,
+            onTextChange = viewModel::updateNewPostText,
+            onMediaChange = viewModel::updateSelectedMediaUri,
+            onSelectActivity = viewModel::selectActivityForPost,
+            onPublish = { viewModel.publishPost(context) },
+            onDismiss = { viewModel.setShowComposeSheet(false) },
+            isLoading = uiState.isLoading,
+            currentUser = currentUser,
+            error = uiState.error,
+        )
     }
 
     if (uiState.storyViewerIndex != null) {
+        BackHandler(onBack = viewModel::closeStoryViewer)
         StoryViewerScreen(
             stories = uiState.stories,
             initialIndex = uiState.storyViewerIndex!!,

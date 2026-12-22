@@ -89,3 +89,5 @@
 - Appearance: outlined preview cards and single animated accordion; collapsed again after reopening. 133 Android tests passed and exact QA launched; isolated UI test host blocked.
 
 - Replaced splash placeholder with existing HealthApp brand. Added interactive custom color dialog from plus tile, saved custom seed independent of presets. 138 Android tests PASS; exact QA installed and launched.
+
+- Refined palette, real social bottom navigation/story strip/full-screen photo composer, stable first-frame appearance and less layout-intensive shared transitions. 140 tests passed and exact QA installed; performance benchmark pending.

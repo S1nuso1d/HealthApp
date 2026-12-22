@@ -21,36 +21,30 @@ import com.example.healtapp.core.navigation.AppNavGraph
 import com.example.healtapp.core.ui.components.UpdateRequiredDialog
 import com.example.healtapp.data.preferences.ThemePreferences
 import com.example.healtapp.data.preferences.SeasonalAppearance
-import com.example.healtapp.data.preferences.AccentAppearance
+import com.example.healtapp.data.preferences.RootAppearance
 
 internal val LocalChartStyles = compositionLocalOf<Map<ChartMetric, ChartStyle>> { emptyMap() }
 internal val LocalSeasonalAppearance = compositionLocalOf { SeasonalAppearance() }
 
 @Composable
-fun HealthAppRoot(themePreferences: ThemePreferences) {
-    val themeMode by themePreferences.themeModeFlow()
-        .collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-    val darkTheme = when (themeMode) {
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-    }
+fun HealthAppRoot(themePreferences: ThemePreferences, initialAppearance: RootAppearance) {
+    val appearance by themePreferences.rootAppearance.collectAsStateWithLifecycle(initialValue = initialAppearance)
+    val darkTheme = appearance.isDark(isSystemInDarkTheme())
 
     val updateRequired by AppRefreshBus.updateRequired.collectAsStateWithLifecycle()
 
     SystemBarsAppearance(darkTheme = darkTheme)
 
-    val accent by themePreferences.accentAppearance.collectAsStateWithLifecycle(initialValue = AccentAppearance())
-    HealthAppTheme(darkTheme = darkTheme, accentAppearance = accent) {
+    HealthAppTheme(darkTheme = darkTheme, accentAppearance = appearance.accent) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,
         ) {
-            val whiteBottomBar by themePreferences.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
-            val charts by themePreferences.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
-            val seasonal by themePreferences.seasonalAppearance.collectAsStateWithLifecycle(initialValue = SeasonalAppearance())
-            CompositionLocalProvider(LocalChartStyles provides charts, LocalSeasonalAppearance provides seasonal) {
-                AppNavGraph(whiteBottomBar = whiteBottomBar)
+            CompositionLocalProvider(
+                LocalChartStyles provides appearance.charts,
+                LocalSeasonalAppearance provides appearance.seasonal,
+            ) {
+                AppNavGraph(whiteBottomBar = appearance.whiteBottomBar)
             }
             if (updateRequired) {
                 UpdateRequiredDialog()

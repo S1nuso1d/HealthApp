@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.navigation.NavRoutes
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.EmptyStateCard
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
@@ -63,59 +64,63 @@ import kotlinx.coroutines.delay
 fun FriendsScreen(
     onBack: () -> Unit = {},
     onOpenFriend: (Int) -> Unit = {},
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
 ) {
     val viewModel: SocialViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showPrivacy by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
 
-    FeatureScreenShell(
-        title = "Друзья",
-        subtitle = "Заявки, челлендж и поиск",
-        icon = Icons.Filled.Group,
-        onBack = onBack,
-        compactHeader = true,
-        compactHeaderStatus = if (!uiState.isLoading || uiState.friends.isNotEmpty()) {
-            "Друзей: ${uiState.friends.size} · Заявок: ${uiState.pending.size}"
-        } else {
-            null
-        },
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    SocialBottomNavigationLayout(NavRoutes.Friends.route, onSelectSocialTab, whiteBottomBar) {
+        FeatureScreenShell(
+            title = "Друзья",
+            subtitle = "Заявки, челлендж и поиск",
+            icon = Icons.Filled.Group,
+            onBack = onBack,
+            compactHeader = true,
+            compactHeaderStatus = if (!uiState.isLoading || uiState.friends.isNotEmpty()) {
+                "Друзей: ${uiState.friends.size} · Заявок: ${uiState.pending.size}"
+            } else {
+                null
+            },
         ) {
-            AppButton(
-                text = "Найти друзей",
-                onClick = { showSearch = true },
-                modifier = Modifier.weight(1f),
-            )
-            AppButton(
-                text = "Приватность",
-                onClick = { showPrivacy = true },
-                isSecondary = true,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        if (uiState.isLoading && uiState.friends.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                CircularProgressIndicator()
+                AppButton(
+                    text = "Найти друзей",
+                    onClick = { showSearch = true },
+                    modifier = Modifier.weight(1f),
+                )
+                AppButton(
+                    text = "Приватность",
+                    onClick = { showPrivacy = true },
+                    isSecondary = true,
+                    modifier = Modifier.weight(1f),
+                )
             }
-            return@FeatureScreenShell
+
+            if (uiState.isLoading && uiState.friends.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+                return@FeatureScreenShell
+            }
+
+            uiState.message?.let { FeatureInlineNotice(text = it) }
+            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+
+            FriendsTab(
+                uiState = uiState,
+                onOpenFriend = onOpenFriend,
+                viewModel = viewModel,
+            )
         }
-
-        uiState.message?.let { FeatureInlineNotice(text = it) }
-        uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
-
-        FriendsTab(
-            uiState = uiState,
-            onOpenFriend = onOpenFriend,
-            viewModel = viewModel,
-        )
     }
 
     if (showPrivacy) {
