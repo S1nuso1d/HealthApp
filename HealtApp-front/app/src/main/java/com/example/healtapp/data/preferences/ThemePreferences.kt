@@ -72,10 +72,16 @@ class ThemePreferences(
 
     private val accentEnabledKey = booleanPreferencesKey("accent_enabled")
     private val accentSeedKey = stringPreferencesKey("accent_seed_hex")
+    private val customAccentSeedKey = stringPreferencesKey("accent_custom_seed_hex")
     private val accentMonochromeKey = booleanPreferencesKey("accent_monochrome")
 
     val accentAppearance: Flow<AccentAppearance> = context.themeDataStore.data.map { preferences ->
-        AccentAppearance.fromStorage(preferences[accentEnabledKey], preferences[accentSeedKey], preferences[accentMonochromeKey])
+        AccentAppearance.fromStorage(
+            enabled = preferences[accentEnabledKey],
+            hex = preferences[accentSeedKey],
+            monochrome = preferences[accentMonochromeKey],
+            customHex = preferences[customAccentSeedKey],
+        )
     }
 
     suspend fun setAccentEnabled(enabled: Boolean) =
@@ -91,6 +97,14 @@ class ThemePreferences(
     suspend fun setAccentColor(seedArgb: Long) {
         val hex = AccentAppearance(seedArgb = seedArgb).seedHex
         context.themeDataStore.edit { it[accentSeedKey] = hex }
+    }
+
+    suspend fun setCustomAccentColor(seedArgb: Long) {
+        val hex = AccentAppearance(seedArgb = seedArgb).seedHex
+        context.themeDataStore.edit {
+            it[accentSeedKey] = hex
+            it[customAccentSeedKey] = hex
+        }
     }
 
     private val themeKey = stringPreferencesKey("theme_mode")

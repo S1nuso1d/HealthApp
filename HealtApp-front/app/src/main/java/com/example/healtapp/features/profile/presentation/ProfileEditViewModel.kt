@@ -86,6 +86,10 @@ class ProfileEditViewModel @Inject constructor(
         viewModelScope.launch { themePreferences.setAccentColor(seedArgb) }
     }
 
+    fun setCustomAccentColor(seedArgb: Long) {
+        viewModelScope.launch { themePreferences.setCustomAccentColor(seedArgb) }
+    }
+
     val seasonalAppearance = themePreferences.seasonalAppearance
 
     fun setSeasonalEnabled(enabled: Boolean) {

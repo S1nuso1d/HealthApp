@@ -103,3 +103,6 @@
 
 - [x] Iteration 13 theme and chart preview cards, appearance accordion, animated dismiss, QA installed.
 - [ ] Physical manual verification of accordion, preview layout and reduced motion; run compiled Compose test when UI test activity can launch reliably.
+
+- [x] Iteration 14 splash brand and custom color visual picker, pure HSV/persistence regression; QA installed.
+- [ ] Physical palette select/cancel/apply/reopen, preset switching and rotation/keyboard manual review.

@@ -8,6 +8,7 @@ data class AccentAppearance(
     val enabled: Boolean = false,
     val seedArgb: Long = DEFAULT_SEED_ARGB,
     val monochrome: Boolean = false,
+    val customSeedArgb: Long? = null,
 ) {
     val mode: AccentMode get() = when {
         !enabled -> AccentMode.CLASSIC
@@ -26,11 +27,17 @@ data class AccentAppearance(
             return if (hexColor.matches(value)) 0xFF000000L or value.toLong(16) else null
         }
 
-        fun fromStorage(enabled: Boolean?, hex: String?, monochrome: Boolean? = null): AccentAppearance =
+        fun fromStorage(
+            enabled: Boolean?,
+            hex: String?,
+            monochrome: Boolean? = null,
+            customHex: String? = null,
+        ): AccentAppearance =
             AccentAppearance(
                 enabled = enabled == true,
                 seedArgb = parseHex(hex) ?: DEFAULT_SEED_ARGB,
                 monochrome = enabled == true && monochrome == true,
+                customSeedArgb = parseHex(customHex),
             )
     }
 }

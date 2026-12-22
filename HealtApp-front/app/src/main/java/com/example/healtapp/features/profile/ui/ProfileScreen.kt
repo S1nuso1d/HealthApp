@@ -527,6 +527,7 @@ fun ProfileScreen(
                     appearance = accent,
                     onMode = viewModel::setAccentMode,
                     onColor = viewModel::setAccentColor,
+                    onCustomColor = viewModel::setCustomAccentColor,
                 )
             },
             festive = {

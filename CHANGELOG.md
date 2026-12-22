@@ -87,3 +87,5 @@
 - Combined appearance settings into one three-section sheet. Added guarded local QA data scripts and opt-in instrumented weight history fixture (test only). QA 133 unit tests, lint 0 errors, instrumented test PASS twice; no production changes.
 
 - Appearance: outlined preview cards and single animated accordion; collapsed again after reopening. 133 Android tests passed and exact QA launched; isolated UI test host blocked.
+
+- Replaced splash placeholder with existing HealthApp brand. Added interactive custom color dialog from plus tile, saved custom seed independent of presets. 138 Android tests PASS; exact QA installed and launched.

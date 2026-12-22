@@ -2,11 +2,11 @@ package com.example.healtapp.features.profile.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.RadioButton
@@ -30,11 +31,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.theme.deriveAccentPalette
 import com.example.healtapp.core.ui.theme.isAppDarkTheme
 import com.example.healtapp.data.preferences.AccentAppearance
@@ -68,17 +68,12 @@ internal fun ProfileAccentSelector(
     appearance: AccentAppearance,
     onMode: (AccentMode) -> Unit,
     onColor: (Long) -> Unit,
+    onCustomColor: (Long) -> Unit,
 ) {
-    var custom by rememberSaveable { mutableStateOf("") }
-    val parsed = if (appearance.mode == AccentMode.UNIFIED) AccentAppearance.parseHex(custom) else null
-    val invalid = custom.isNotBlank() && parsed == null
-    val focusManager = LocalFocusManager.current
-    fun applyCustom() {
-        val color = parsed ?: return
-        onColor(color)
-        custom = ""
-        focusManager.clearFocus()
-    }
+    var showCustomColor by rememberSaveable { mutableStateOf(false) }
+    val activeIsPreset = accentPresets.any { it.first == appearance.seedArgb }
+    val savedCustom = appearance.customSeedArgb ?: appearance.seedArgb.takeUnless { activeIsPreset }
+    val customSelected = !activeIsPreset && savedCustom == appearance.seedArgb
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.fillMaxWidth().selectableGroup()) {
@@ -89,8 +84,6 @@ internal fun ProfileAccentSelector(
                         .heightIn(min = 48.dp)
                         .selectable(selected = selected, role = Role.RadioButton, onClick = {
                             if (!selected) {
-                                custom = ""
-                                focusManager.clearFocus()
                                 onMode(mode)
                             }
                         })
@@ -116,7 +109,7 @@ internal fun ProfileAccentSelector(
             }
         }
 
-        AccentPreview(appearance = appearance, draft = parsed)
+        AccentPreview(appearance = appearance)
         if (appearance.mode == AccentMode.UNIFIED) {
             Text("Цвета", style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -137,9 +130,7 @@ internal fun ProfileAccentSelector(
                                 modifier = Modifier.weight(1f)
                                     .heightIn(min = 48.dp)
                                     .selectable(selected = selected, role = Role.RadioButton, onClick = {
-                                        custom = ""
                                         onColor(argb)
-                                        focusManager.clearFocus()
                                     }),
                             ) {
                                 Row(
@@ -152,39 +143,62 @@ internal fun ProfileAccentSelector(
                                 }
                             }
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        if (pair.size == 1) {
+                            Surface(
+                                shape = MaterialTheme.shapes.medium,
+                                color = if (customSelected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surface,
+                                contentColor = if (customSelected) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurface,
+                                border = BorderStroke(
+                                    1.dp, if (customSelected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.outlineVariant,
+                                ),
+                                modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                                    .clickable(role = Role.Button, onClickLabel = "Открыть палитру") {
+                                        showCustomColor = true
+                                    }
+                                    .semantics {
+                                        if (customSelected) stateDescription = "Свой цвет выбран"
+                                    },
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Add,
+                                        contentDescription = if (savedCustom != null) "Изменить свой цвет" else "Добавить свой цвет",
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    if (savedCustom != null) {
+                                        Box(Modifier.size(12.dp).background(Color(savedCustom), CircleShape))
+                                        Text(appearance.copy(seedArgb = savedCustom).seedHex, style = MaterialTheme.typography.bodySmall)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
 
-            AppTextField(
-                value = custom,
-                onValueChange = { custom = it.take(24) },
-                label = "Свой цвет (HEX)",
-                placeholder = appearance.seedHex,
-                imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { applyCustom() }),
-                isError = invalid,
-            )
-            Text(
-                if (invalid) "Введите 6 шестнадцатеричных цифр, например #167D76."
-                else "Например, #167D76. Цвет изменится после применения.",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (invalid) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Button(
-                onClick = ::applyCustom,
-                enabled = parsed != null,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text("Применить свой цвет")
-            }
         }
+    }
+    if (showCustomColor && appearance.mode == AccentMode.UNIFIED) {
+        ProfileCustomColorDialog(
+            appearance = appearance.copy(seedArgb = savedCustom ?: appearance.seedArgb),
+            onDismiss = { showCustomColor = false },
+            onApply = { seed ->
+                showCustomColor = false
+                onCustomColor(seed)
+            },
+        )
     }
 }
 
 @Composable
-private fun AccentPreview(appearance: AccentAppearance, draft: Long?) {
+internal fun AccentPreview(appearance: AccentAppearance, draft: Long? = null) {
     val scheme = MaterialTheme.colorScheme
     val mode = appearance.mode
     val seed = when (mode) {

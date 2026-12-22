@@ -94,4 +94,13 @@ class AccentPaletteTest {
             assertEquals(unified.foreground, unified.areaFood)
         }
     }
+    @Test fun customHexIsIndependentOfTheActivePreset() {
+        val appearance = AccentAppearance.fromStorage(true, "#167D76", false, customHex = " #aB1234 ")
+        assertEquals(AccentMode.UNIFIED, appearance.mode)
+        assertEquals(0xFF167D76L, appearance.seedArgb)
+        assertEquals(0xFFAB1234L, appearance.customSeedArgb)
+        assertNull(AccentAppearance.fromStorage(true, "#167D76").customSeedArgb)
+        assertNull(AccentAppearance.fromStorage(true, "#167D76", customHex = "bad").customSeedArgb)
+        assertEquals(0xFFAB1234L, AccentAppearance.fromStorage(false, null, customHex = "#AB1234").customSeedArgb)
+    }
 }
