@@ -1,6 +1,7 @@
 package com.example.healtapp.features.meal.ui
 
 import androidx.activity.compose.BackHandler
+import com.example.healtapp.features.meal.presentation.isFoodProviderUnavailable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
@@ -88,6 +89,17 @@ fun MealSearchSheet(
     if (!visible) return
     var libraryTab by remember { mutableIntStateOf(-1) }
     var searching by remember { mutableStateOf(false) }
+    var focusSearch by remember { mutableStateOf(false) }
+    val browseScroll = rememberScrollState()
+    val portionScroll = rememberScrollState()
+    val retryAt = uiState.foodSearchRetryAtMillis
+    var retryReady by remember(retryAt) {
+        mutableStateOf(retryAt <= android.os.SystemClock.elapsedRealtime())
+    }
+    LaunchedEffect(retryAt) {
+        delay((retryAt - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+        retryReady = true
+    }
     var manual by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf(requestPhoto) }
     val selected = uiState.mealName.isNotBlank() || manual
@@ -104,12 +116,15 @@ fun MealSearchSheet(
             onPhotoHandled()
         }
     }
-    LaunchedEffect(searching, query, selected) {
-        if (searching && !selected && query.length >= 2) {
+    LaunchedEffect(searching, query) {
+        if (searching && query.length >= 2) {
             delay(450)
             onSearchDebounced()
         }
     }
+    LaunchedEffect(searching, libraryTab, query) { browseScroll.scrollTo(0) }
+    LaunchedEffect(selected) { if (selected) portionScroll.scrollTo(0) }
+    val providerUnavailable = isFoodProviderUnavailable(uiState.foodSearchRemoteStatus)
     fun back() {
         when {
             uiState.isSaving -> Unit
@@ -152,16 +167,20 @@ fun MealSearchSheet(
                         trailingIcon = { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, "Очистить") } },
                         modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
                     )
-                    AppButton(
+                    if (!providerUnavailable) AppButton(
                         text = "Искать во внешнем каталоге",
                         onClick = { focus.clearFocus(); onSearchNow() },
-                        enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
+                        enabled = query.length >= 2 && !uiState.isFoodSearchLoading && retryReady,
                         isSecondary = true,
                     )
-                    LaunchedEffect(Unit) { requester.requestFocus() }
+                    LaunchedEffect(focusSearch) {
+                        if (focusSearch) {
+                            requester.requestFocus()
+                            focusSearch = false
+                        }
+                    }
                 }
-                val scroll = rememberScrollState()
-                LaunchedEffect(selected, searching, libraryTab, query) { scroll.scrollTo(0) }
+                val scroll = if (selected) portionScroll else browseScroll
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -169,7 +188,27 @@ fun MealSearchSheet(
                     if (uiState.isFoodSearchLoading || uiState.loadingLibrary) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    uiState.foodSearchError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (searching && !selected && providerUnavailable) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (uiState.foodSearchRemoteStatus == "rate_limited" && !retryReady)
+                                    "Лимит внешнего поиска. Повтори через минуту."
+                                else "Внешний каталог временно недоступен.",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(
+                                enabled = retryReady && !uiState.isFoodSearchLoading,
+                                onClick = {
+                                    if (uiState.foodSearchNextOffset != null) viewModel.loadMoreFoodResults()
+                                    else onSearchNow()
+                                },
+                            ) { Text("Повторить") }
+                        }
+                    } else {
+                        uiState.foodSearchError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
                     uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (selected) {
                         val item = uiState.selectedCatalogItem
@@ -244,7 +283,7 @@ fun MealSearchSheet(
                         items.forEach { item ->
                             MealFoodCatalogHitRow(item) { onSelectFood(item) }
                         }
-                        if (searching && uiState.foodSearchNextOffset != null) {
+                        if (searching && !providerUnavailable && uiState.foodSearchNextOffset != null) {
                             TextButton(
                                 onClick = viewModel::loadMoreFoodResults,
                                 enabled = !uiState.isFoodSearchLoading,
@@ -292,7 +331,7 @@ fun MealSearchSheet(
                         FoodTabs(tabs, libraryTab) { index -> libraryTab = if (libraryTab == index) -1 else index }
                         FoodEntryMethods(
                             enabled = !uiState.isFoodSearchLoading,
-                            onSearch = { searching = true },
+                            onSearch = { focusSearch = true; searching = true },
                             onBarcode = onOpenBarcode,
                             onCamera = { camera = true },
                         )

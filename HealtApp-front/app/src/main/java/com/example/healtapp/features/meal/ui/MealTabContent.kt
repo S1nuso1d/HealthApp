@@ -505,18 +505,18 @@ private fun MealTabContentBody(
                         AppTextField(editMealName, { editMealName = it }, label = "Название", enabled = !saving)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppTextField(editCal, { editCal = it }, label = "Ккал", keyboardType = KeyboardType.Decimal,
-                                enabled = !saving, modifier = Modifier.weight(1f))
+                                isError = !isValidOptionalMealNumber(editCal), enabled = !saving, modifier = Modifier.weight(1f))
                             AppTextField(editProt, { editProt = it }, label = "Белки, г", keyboardType = KeyboardType.Decimal,
-                                enabled = !saving, modifier = Modifier.weight(1f))
+                                isError = !isValidOptionalMealNumber(editProt), enabled = !saving, modifier = Modifier.weight(1f))
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             AppTextField(editFat, { editFat = it }, label = "Жиры, г", keyboardType = KeyboardType.Decimal,
-                                enabled = !saving, modifier = Modifier.weight(1f))
+                                isError = !isValidOptionalMealNumber(editFat), enabled = !saving, modifier = Modifier.weight(1f))
                             AppTextField(editCarb, { editCarb = it }, label = "Углеводы, г", keyboardType = KeyboardType.Decimal,
-                                enabled = !saving, modifier = Modifier.weight(1f))
+                                isError = !isValidOptionalMealNumber(editCarb), enabled = !saving, modifier = Modifier.weight(1f))
                         }
                         AppTextField(editCaf, { editCaf = it }, label = "Кофеин, мг (необязательно)",
-                            keyboardType = KeyboardType.Decimal, enabled = !saving)
+                            keyboardType = KeyboardType.Decimal, isError = !isValidOptionalMealNumber(editCaf), enabled = !saving)
                         if (!valid) Text("Введите неотрицательные числа. Можно использовать запятую.",
                             color = MaterialTheme.colorScheme.error)
                         mealUiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

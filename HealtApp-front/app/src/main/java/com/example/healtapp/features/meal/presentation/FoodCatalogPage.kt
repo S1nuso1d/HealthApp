@@ -14,10 +14,9 @@ internal fun applyFoodCatalogPage(
     offset: Int,
     response: FoodCatalogSearchResponseDto,
 ): FoodCatalogPage {
-    val transient = response.remote_status == "unavailable" || response.remote_status == "rate_limited"
+    val transient = isFoodProviderUnavailable(response.remote_status)
     if (transient && offset > 0) return FoodCatalogPage(previous, offset)
-    if (transient && response.items.isEmpty()) return FoodCatalogPage(previous, null)
-    val items = (if (offset == 0) response.items else previous + response.items).distinctBy(::foodIdentity)
+    val items = (if (offset == 0 && !transient) response.items else previous + response.items).distinctBy(::foodIdentity)
     val next = (offset + response.items.size).takeIf {
         !transient && response.has_more && response.items.isNotEmpty() && it <= FOOD_CATALOG_MAX_OFFSET
     }

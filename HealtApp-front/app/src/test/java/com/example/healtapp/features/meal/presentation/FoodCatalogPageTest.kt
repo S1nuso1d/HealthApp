@@ -28,6 +28,19 @@ class FoodCatalogPageTest {
     }
 
     @Test
+    fun unavailableOrRateLimitedFirstPageKeepsExistingCardsAndTheirOrder() {
+        for (status in listOf("unavailable", "rate_limited")) {
+            val partialLocal = FoodCatalogSearchResponseDto(listOf(duplicate, second), status)
+            val page = applyFoodCatalogPage(listOf(first), 0, partialLocal)
+            assertEquals(listOf(first, second), page.items)
+            assertNull(page.nextOffset)
+            assertTrue(foodProviderRetryDelayMillis(status) > 0)
+        }
+        assertEquals(60_000L, foodProviderRetryDelayMillis("rate_limited"))
+        assertEquals(0L, foodProviderRetryDelayMillis("success"))
+    }
+
+    @Test
     fun requestedPortionUsesTheAmountAndActualSource() {
         assertEquals(175f, foodPortionGrams(100f, 1.75f))
         assertNull(foodPortionGrams(null, 2f))

@@ -79,6 +79,7 @@ class MealViewModel @Inject constructor(
     }
 
     private var lastExplicitSearch: String? = null
+    private var lastLocalSearch: String? = null
     private var searchGeneration = 0L
     private val searchCache = object : LinkedHashMap<String, FoodCatalogSearchResponseDto>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FoodCatalogSearchResponseDto>): Boolean =
@@ -290,6 +291,7 @@ class MealViewModel @Inject constructor(
         searchGeneration++
         searchJob?.cancel()
         lastExplicitSearch = null
+        lastLocalSearch = null
     }
 
     fun updateFoodSearchQuery(value: String) {
@@ -303,7 +305,8 @@ class MealViewModel @Inject constructor(
     fun searchFoodByNameDebounced() {
         val q = _uiState.value.foodSearchQuery.trim()
         if (q.length < 2) return
-        if (!shouldRunLocalSearch(q, lastExplicitSearch)) return
+        if (!shouldRunLocalSearch(q, lastExplicitSearch) || q == lastLocalSearch) return
+        lastLocalSearch = q
         startFoodSearch(q, remote = false)
     }
 
@@ -313,6 +316,8 @@ class MealViewModel @Inject constructor(
             _uiState.update { it.copy(foodSearchError = "Введите минимум 2 символа") }
             return
         }
+        if (_uiState.value.isFoodSearchLoading && lastExplicitSearch == q) return
+        if (isFoodProviderCoolingDown()) return
         lastExplicitSearch = q
         startFoodSearch(q, remote = true)
     }
@@ -326,7 +331,17 @@ class MealViewModel @Inject constructor(
         startFoodSearch(query, remote = lastExplicitSearch == query, offset = offset)
     }
 
+    private fun isFoodProviderCoolingDown(): Boolean =
+        android.os.SystemClock.elapsedRealtime() < _uiState.value.foodSearchRetryAtMillis
+
+    private fun nextFoodSearchRetryAt(status: String?, previous: Long): Long {
+        val delayMillis = foodProviderRetryDelayMillis(status)
+        return if (delayMillis == 0L) previous else
+            maxOf(previous, android.os.SystemClock.elapsedRealtime() + delayMillis)
+    }
+
     private fun startFoodSearch(query: String, remote: Boolean, offset: Int = 0) {
+        if (remote && isFoodProviderCoolingDown()) return
         searchJob?.cancel()
         val generation = ++searchGeneration
         _uiState.update { it.copy(
@@ -358,6 +373,7 @@ class MealViewModel @Inject constructor(
                     foodSearchResults = page.items,
                     foodSearchNextOffset = page.nextOffset,
                     foodSearchRemoteStatus = response.remote_status ?: if (remote) "success" else "local_only",
+                    foodSearchRetryAtMillis = nextFoodSearchRetryAt(response.remote_status, state.foodSearchRetryAtMillis),
                     foodSearchError = when {
                         response.remote_status == "rate_limited" -> "Внешний каталог ограничил запросы. Попробуй позже."
                         response.remote_status == "unavailable" -> "Внешний каталог недоступен. Попробуй позже."
@@ -367,9 +383,16 @@ class MealViewModel @Inject constructor(
                     },
                 )
             }
-        }.onFailure {
+        }.onFailure { cause ->
+            val status = when ((cause as? retrofit2.HttpException)?.code()) {
+                429 -> "rate_limited"
+                503 -> "unavailable"
+                else -> if (remote) "unavailable" else null
+            }
             _uiState.update { it.copy(
                 isFoodSearchLoading = false,
+                foodSearchRemoteStatus = status ?: it.foodSearchRemoteStatus,
+                foodSearchRetryAtMillis = nextFoodSearchRetryAt(status, it.foodSearchRetryAtMillis),
                 foodSearchError = "Не удалось загрузить каталог. Попробуй ещё раз.",
             ) }
         }

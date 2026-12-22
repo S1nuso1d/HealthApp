@@ -9,6 +9,15 @@ internal fun cacheFoodSearchResult(count: Int, status: String?): Boolean =
     count > 0 && status !in setOf("unavailable", "rate_limited")
 
 
+internal fun isFoodProviderUnavailable(status: String?): Boolean =
+    status == "unavailable" || status == "rate_limited"
+
+internal fun foodProviderRetryDelayMillis(status: String?): Long = when (status) {
+    "rate_limited" -> 60_000L
+    "unavailable" -> 3_000L
+    else -> 0L
+}
+
 internal fun shouldRunLocalSearch(query: String, lastExplicitSearch: String?): Boolean =
     query != lastExplicitSearch
 

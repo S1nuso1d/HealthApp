@@ -37,6 +37,7 @@ fun AppTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     trailingIcon: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier.fillMaxWidth(),
+    isError: Boolean = false,
 ) {
     OutlinedTextField(
         value = value,
@@ -45,6 +46,7 @@ fun AppTextField(
             .fillMaxWidth()
             .heightIn(min = AppFormMetrics.ControlHeight),
         readOnly = readOnly,
+        isError = isError,
         enabled = enabled,
         leadingIcon = leadingIcon?.let { icon ->
             {
