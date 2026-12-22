@@ -38,7 +38,7 @@ def peer(monkeypatch):
         assert req.headers["Authorization"] == "Bearer " + "s" * 40
         path = req.url.path.removeprefix("/api/integration/v1")
         payload = json.loads(req.content) if req.content else dict(req.url.params)
-        assert set(payload) == {"health_ref"}
+        assert set(payload) == ({"health_ref", "limit", "offset"} if path == "/recipes" else {"health_ref"})
         ref = payload["health_ref"]
         assert len(ref) == 64
         seen.append((path, ref))
@@ -50,6 +50,12 @@ def peer(monkeypatch):
         if path == "/links/revoke":
             linked.discard(ref)
             return httpx.Response(200, json={"linked": False})
+        if path == "/recipes" and ref in linked:
+            return httpx.Response(200, json={
+                "items": [{"recipe_id": "r123", "title": "Synthetic recipe", "servings": 4,
+                           "time_minutes": None, "owner_id": "never return this"}],
+                "total": 1, "limit": int(payload["limit"]), "offset": int(payload["offset"]),
+            })
         if path == "/recipes/r123" and ref in linked:
             return httpx.Response(200, json=recipe)
         return httpx.Response(404, json={"secret": "never echo this"})
@@ -147,3 +153,29 @@ def test_reference_not_reused_after_erasure_even_if_peer_unreachable(db_session,
     assert service.account_ref(db_session,new.id) is None
     ref=service.account_ref(db_session,new.id,create=True)
     assert ref!=old_ref and not service.status(ref)
+
+def test_linked_list_is_paginated_and_owner_scoped(client, auth_headers, peer):
+    path = BASE + "/recipes"
+    other = make_user(client)
+    assert client.get(path).status_code == 401
+    assert client.get(path, headers=auth_headers).status_code == 404
+    link(client, auth_headers, peer)
+    assert client.get(path, headers=other).status_code == 404
+    assert client.get(path + "?limit=51", headers=auth_headers).status_code == 422
+    assert client.get(path + "?owner_id=17", headers=auth_headers).status_code == 422
+    response = client.get(path + "?limit=1&offset=0", headers=auth_headers)
+    assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
+    assert response.json() == {"items": [{"recipe_id": "r123", "title": "Synthetic recipe", "servings": 4,
+                                          "time_minutes": None}], "total": 1, "limit": 1, "offset": 0}
+    assert client.post(BASE + "/link/revoke", headers=auth_headers).status_code == 200
+    assert client.get(path, headers=auth_headers).status_code == 404
+
+
+def test_video_only_passes_canonical_links_from_peer(client, auth_headers, peer):
+    link(client, auth_headers, peer)
+    path = BASE + "/recipes/r123"
+    assert client.get(path, headers=auth_headers).json()["video_url"] is None
+    peer[3]["video_url"] = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    assert client.get(path, headers=auth_headers).json()["video_url"] == peer[3]["video_url"]
+    peer[3]["video_url"] = "https://www.youtube.com.example.invalid/watch?v=dQw4w9WgXcQ"
+    assert client.get(path, headers=auth_headers).status_code == 503

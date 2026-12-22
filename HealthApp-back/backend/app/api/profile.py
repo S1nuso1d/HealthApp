@@ -5,6 +5,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.meal_preferences import router as meal_preferences_router
 from app.core.rate_limit import upload_rate_limit
 from app.db.database import get_db
 from app.models.profile import UserProfile
@@ -26,6 +27,7 @@ from app.services.avatar_storage import (
 )
 
 router = APIRouter(prefix="/profile", tags=["Profile"])
+router.include_router(meal_preferences_router)
 
 
 def _gap_is_frozen(db: Session, profile: UserProfile) -> bool:

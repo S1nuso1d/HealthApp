@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Receptoria M04 server contract",
-    "version": "1.0.0-pre",
+    "version": "1.1.0-pre",
     "description": "Draft implementation contract. Server-only; HealthApp sends only a pseudonymous reference. Receptoria is the single source of link status. Separate Telegram-side confirmation is required. No credentials in recipe navigation links. Production/staging configuration and real acceptance are separate."
   },
   "servers": [
@@ -217,6 +217,78 @@
           }
         ]
       }
+    },
+    "/recipes": {
+      "get": {
+        "summary": "Page the consenting owner’s cookbook",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Private owner page",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipePage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated service"
+          },
+          "404": {
+            "description": "Unavailable link"
+          },
+          "422": {
+            "description": "Invalid input"
+          }
+        },
+        "parameters": [
+          {
+            "name": "health_ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 10000,
+              "default": 0
+            }
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -399,6 +471,95 @@
                 "type": "null"
               }
             ]
+          },
+          "video_url": {
+            "description": "Canonical saved direct video link, never generic ingest URLs.",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^https://(?:www\\.youtube\\.com/watch\\?v=[A-Za-z0-9_-]{11}|vkvideo\\.ru/video-?[0-9]{1,20}_[0-9]{1,20})$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RecipeSummary": {
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "title",
+          "servings",
+          "time_minutes"
+        ],
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "servings": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "time_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RecipePage": {
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/RecipeSummary"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
           }
         }
       }

@@ -57,3 +57,5 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 - Iteration 25: simplify weekly review copy only; keep observed-record coverage, period labels, logged-food metric, evidence gating and insufficiency notices. Centered compact header is opt-in; no redesign of other feature headers.
 
 - Iteration 26: localized analytics units at presentation only (legacy proof strings included); canonical API inputs preserved. Removed redundant captions and rank thresholds card without changing actual scoring, confidence, rank or festive selection logic.
+
+- Iteration 27: preferences and planned weekly meals are HealthApp-owned, distinct from consumed diary. Dedicated owner-scoped snapshots and additive migrations, no direct Receptoria DB or new external health-data transmission; linked cookbook read is consent-bound. Legacy allergy/vegetarian constraints remain; no false safety or invented videos.

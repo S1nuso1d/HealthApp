@@ -137,3 +137,7 @@
 
 - [x] Iteration 26: Connections copy and units, meal slot placeholders, achievement segments/rank card, right-aligned holiday selection.
 - [ ] Physical acceptance: populated/empty meal slot, Connections cards, both achievement segments and holiday palettes on a verified synthetic account.
+
+- [x] Iteration 27: primary registration, ten-step persisted questionnaire, local recipes and manual weekly planning + shopping share, read-only M04 cookbook list and stored videos; QA backend and APK updated.
+- [ ] Physical acceptance on verified synthetic account: registration/email/optional avatar, questionnaire edits/invalid input and retry, dated menu/portion replacement and removal, shopping share, timer and actual Telegram staging link/revoke. No actual user inspection.
+- [ ] Extend validated recipe corpus, optional video sources, documented nutrition and evidence-based ranking for actual preferences; preferred-slot guidance, background timer control. No guessed values or allergy guarantees. Bot menu/shopping sync and real Telegram staging remain explicit separate controls.

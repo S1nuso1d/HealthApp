@@ -21,6 +21,10 @@ data class ReceptoriaUiState(
     val busy: Boolean = false,
     val error: String? = null,
     val result: String? = null,
+    val catalog: List<RecipeSummary> = emptyList(),
+    val catalogLoaded: Boolean = false,
+    val catalogNextOffset: Int? = null,
+    val catalogError: String? = null,
     val pendingImport: Boolean = false,
     val imported: Boolean = false,
 )
@@ -41,6 +45,50 @@ class ReceptoriaViewModel @Inject constructor(
         _state.update { it.copy(status = status) }
     }
 
+    fun refreshCatalog() = operation {
+        _state.update { it.copy(catalog = emptyList(), catalogLoaded = false, catalogNextOffset = null, catalogError = null) }
+        val link = api.receptoriaStatus()
+        _state.update { it.copy(status = link) }
+        if (link.enabled && link.linked) loadRecipePage(0)
+    }
+
+    fun loadMoreRecipes() = operation {
+        val current = _state.value
+        if (current.status?.enabled == true && current.status.linked) {
+            current.catalogNextOffset?.let { loadRecipePage(it) }
+        }
+    }
+
+    private suspend fun loadRecipePage(offset: Int) {
+        try {
+            val page = api.receptoriaRecipes(20, offset)
+            check(page.limit == 20 && page.offset == offset && page.items.size <= 20)
+            check(page.items.all { validRecipeId(it.recipe_id) })
+            val next = (offset + page.items.size).takeIf { page.items.isNotEmpty() && it < page.total }
+            _state.update { current ->
+                current.copy(
+                    catalog = (current.catalog + page.items).distinctBy(RecipeSummary::recipe_id),
+                    catalogLoaded = true,
+                    catalogNextOffset = next,
+                    catalogError = null,
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val accessLost = (e as? HttpException)?.code() in listOf(401, 403, 404)
+            _state.update { current ->
+                current.copy(
+                    catalog = if (accessLost) emptyList() else current.catalog,
+                    catalogLoaded = if (accessLost) false else current.catalogLoaded,
+                    catalogNextOffset = if (accessLost) null else current.catalogNextOffset,
+                    catalogError = if (accessLost) "Книга недоступна. Проверьте связь с Telegram."
+                        else "Не удалось загрузить рецепты. Повторите попытку.",
+                )
+            }
+        }
+    }
+
     fun begin(open: (String) -> Unit) = operation {
         val link = api.receptoriaStart()
         val url = java.net.URI(link.telegram_url)
@@ -56,7 +104,10 @@ class ReceptoriaViewModel @Inject constructor(
 
     fun revoke() = operation {
         val status = api.receptoriaRevoke()
-        _state.update { it.copy(status = status, result = "Связь отключена.") }
+        _state.update {
+            it.copy(status = status, result = "Связь отключена.", catalog = emptyList(),
+                catalogLoaded = false, catalogNextOffset = null, catalogError = null)
+        }
     }
 
     fun load(id: String) = operation {

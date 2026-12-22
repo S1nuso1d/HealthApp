@@ -2,7 +2,7 @@
 from datetime import datetime
 import json
 from typing import Annotated
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Path, Query, Response
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.core.config import settings
 from app.db.database import get_db
 from app.models.user import User
 from app.schemas.meal import MealCreate, MealOut
-from app.schemas.receptoria import RecipeImport, RecipeLinkStart, RecipeNutrition, RecipePortion, RecipePreview, RecipeStatus, RecipeView
+from app.schemas.receptoria import RecipeImport, RecipeLinkStart, RecipeNutrition, RecipePage, RecipePageQuery, RecipePortion, RecipePreview, RecipeStatus, RecipeView
 from app.services import receptoria_client
 
 router = APIRouter(prefix="/integrations/receptoria", tags=["Receptoria"])
@@ -49,6 +49,25 @@ def _recipe(db: Session, user_id: int, recipe_id: str) -> RecipeView:
     if ref is None:
         raise HTTPException(404, "Рецепт или связь недоступны.")
     return receptoria_client.recipe(ref, recipe_id)
+
+@router.get("/recipes", response_model=RecipePage)
+def list_recipes(
+    query: Annotated[RecipePageQuery, Query()],
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RecipePage:
+    if not settings.RECEPTORIA_ENABLED:
+        raise HTTPException(503, "Связь с Receptoria пока недоступна.")
+    ref = receptoria_client.account_ref(db, user.id)
+    if ref is None:
+        raise HTTPException(404, "Книга рецептов недоступна.")
+    page = receptoria_client.recipes(ref, query.limit, query.offset)
+    if receptoria_client.account_ref(db, user.id) != ref:
+        raise HTTPException(404, "Книга рецептов недоступна.")
+    response.headers["Cache-Control"] = "no-store"
+    return page
+
 
 @router.get("/recipes/{recipe_id}", response_model=RecipeView)
 def read_recipe(recipe_id: RecipeId, user: User = Depends(get_current_user), db: Session = Depends(get_db)):

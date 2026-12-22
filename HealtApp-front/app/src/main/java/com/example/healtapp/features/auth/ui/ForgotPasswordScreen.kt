@@ -21,7 +21,6 @@ import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.features.auth.presentation.ForgotPasswordViewModel
 import com.example.healtapp.features.auth.ui.components.AuthFormCard
 import com.example.healtapp.features.auth.ui.components.AuthHeroBanner
-import com.example.healtapp.features.auth.ui.components.AuthInfoStepsCard
 import com.example.healtapp.features.auth.ui.components.AuthMessageBanner
 import com.example.healtapp.features.auth.ui.components.AuthMessageType
 import com.example.healtapp.features.auth.ui.components.AuthScaffold
@@ -39,8 +38,6 @@ fun ForgotPasswordScreen(
             title = "Восстановление доступа",
             subtitle = "Пришлём код на почту — пароль изменится только после его ввода",
         )
-
-        AuthInfoStepsCard()
 
         when {
             uiState.passwordChanged -> {

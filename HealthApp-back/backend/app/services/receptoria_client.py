@@ -11,7 +11,7 @@ from app.db.diary_lock import lock_diary_owner
 from app.models.integration_credential import IntegrationCredential
 
 from app.core.config import settings
-from app.schemas.receptoria import RecipeView
+from app.schemas.receptoria import RecipePage, RecipeView
 
 _TICKET = re.compile(r"^[A-Za-z0-9_-]{22,58}$")
 _USERNAME = re.compile(r"^[A-Za-z0-9_]{5,32}$")
@@ -64,7 +64,7 @@ def account_ref(db: Session, user_id: int, *, create: bool = False) -> str | Non
         db.commit()
     return ref
 
-def _call(method: str, op: str, ref: str, *, json_body: bool = False) -> dict:
+def _call(method: str, op: str, ref: str, *, json_body: bool = False, query: dict[str, int] | None = None) -> dict:
     base = _configured_base()
     if not _REF.fullmatch(ref):
         raise HTTPException(404, "Рецепт или связь недоступны.")
@@ -73,7 +73,7 @@ def _call(method: str, op: str, ref: str, *, json_body: bool = False) -> dict:
             response = client.request(
                 method, base + op,
                 headers={"Authorization": "Bearer " + settings.RECEPTORIA_SERVICE_TOKEN},
-                **({"json": {"health_ref": ref}} if json_body else {"params": {"health_ref": ref}}),
+                **({"json": {"health_ref": ref}} if json_body else {"params": {**(query or {}), "health_ref": ref}}),
             )
         if response.status_code in (403, 404):
             raise HTTPException(404, "Рецепт или связь недоступны.")
@@ -120,3 +120,17 @@ def recipe(ref: str, recipe_id: str) -> RecipeView:
     if result.recipe_id != recipe_id:
         raise HTTPException(503, "Receptoria вернула некорректный рецепт.")
     return result
+
+
+
+def recipes(ref: str, limit: int, offset: int) -> RecipePage:
+    data = _call("GET", "/recipes", ref, query={"limit": limit, "offset": offset})
+    try:
+        page = RecipePage.model_validate(data)
+        if (page.limit, page.offset) != (limit, offset) or len(page.items) > min(limit, max(0, page.total - offset)):
+            raise ValueError("invalid page")
+        if len({item.recipe_id for item in page.items}) != len(page.items):
+            raise ValueError("duplicate recipe identifiers")
+        return page
+    except (ValidationError, ValueError):
+        raise HTTPException(503, "Receptoria вернула некорректный список рецептов.") from None

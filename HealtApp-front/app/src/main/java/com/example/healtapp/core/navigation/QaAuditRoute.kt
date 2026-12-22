@@ -7,7 +7,7 @@ internal fun qaAuditDestination(raw: String?): String? {
         "register_setup", "onboarding", "profile", "server_connection", "data_privacy",
         "data_import", "integrations", "miband_ble", "health_vitals", "weekly_review",
         "influence_factors", "notifications", "sleep", "nutrition", "nutrition_photo",
-        "activity", "hydration", "recommendations", "timeline", "meal_planner",
+        "activity", "hydration", "recommendations", "timeline", "meal_planner", "meal_planning",
         "action_plan", "ai_assistant", "achievements", "friends", "clubs", "cycle",
         "pills", "fasting", "own_social_profile", "qa_workout_map",
     )

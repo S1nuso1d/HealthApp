@@ -3,6 +3,9 @@ package com.example.healtapp.features.auth.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
@@ -14,16 +17,25 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAddAlt1
 import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Tag
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.healtapp.core.common.Constants
+import com.example.healtapp.core.legal.LegalLinks
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppPasswordField
 import com.example.healtapp.core.ui.components.AppTextField
@@ -33,18 +45,16 @@ import com.example.healtapp.core.ui.theme.themedCardBlue
 import com.example.healtapp.core.ui.theme.themedCardMint
 import com.example.healtapp.features.auth.presentation.AuthEvent
 import com.example.healtapp.features.auth.presentation.AuthUiState
-import com.example.healtapp.features.auth.presentation.DietaryExclusionCatalog
 import com.example.healtapp.features.auth.presentation.RegisterStep
-import com.example.healtapp.features.onboarding.ui.components.GoalSelector
 
 @Composable
 fun RegisterProfileStep(
     uiState: AuthUiState,
     onEvent: (AuthEvent) -> Unit,
+    onPickAvatar: () -> Unit,
 ) {
     AuthFormCard(
-        sectionTitle = "О вас",
-        sectionSubtitle = "Имя, фамилия, рост, вес, пол и цель для персональных рекомендаций",
+        sectionTitle = "Основные данные",
     ) {
         AppTextField(
             value = uiState.firstName,
@@ -80,7 +90,7 @@ fun RegisterProfileStep(
         DatePickerField(
             value = uiState.birthDate,
             onValueChange = { onEvent(AuthEvent.BirthDateChanged(it)) },
-            label = "Дата рождения (необязательно)",
+            label = "Дата рождения",
         )
         Text(
             text = "Пол",
@@ -119,99 +129,31 @@ fun RegisterProfileStep(
             leadingIcon = Icons.Outlined.MonitorWeight,
             keyboardType = KeyboardType.Decimal,
         )
-        GoalSelector(
-            selectedGoal = uiState.goal,
-            onGoalSelected = { onEvent(AuthEvent.GoalChanged(it)) },
-        )
-    }
-}
-
-@Composable
-fun RegisterDietaryStep(
-    uiState: AuthUiState,
-    onEvent: (AuthEvent) -> Unit,
-) {
-    AuthFormCard(
-        sectionTitle = "Питание и ограничения",
-        sectionSubtitle = "Учтём в рекомендациях и не будем предлагать неподходящие блюда",
-    ) {
-        AuthStepHint(
-            "Отметьте религиозные, этические ограничения и аллергии — приложение будет их избегать",
-        )
-        AuthDietaryExclusionGroup(
-            title = "Религиозные и традиции",
-            options = DietaryExclusionCatalog.religious,
-            selected = uiState.dietaryExclusions,
-            onToggle = { onEvent(AuthEvent.DietaryExclusionToggled(it)) },
-        )
-        AuthDietaryExclusionGroup(
-            title = "Этические предпочтения",
-            options = DietaryExclusionCatalog.ethical,
-            selected = uiState.dietaryExclusions,
-            onToggle = { onEvent(AuthEvent.DietaryExclusionToggled(it)) },
-        )
-        AuthDietaryExclusionGroup(
-            title = "Непереносимость и аллергии",
-            options = DietaryExclusionCatalog.other,
-            selected = uiState.dietaryExclusions,
-            onToggle = { onEvent(AuthEvent.DietaryExclusionToggled(it)) },
-        )
-        AppTextField(
-            value = uiState.allergiesText,
-            onValueChange = { onEvent(AuthEvent.AllergiesTextChanged(it)) },
-            label = "Аллергии и реакции (если есть)",
-            placeholder = "Орехи, морепродукты, лактоза…",
-        )
-        AppTextField(
-            value = uiState.dietaryNotes,
-            onValueChange = { onEvent(AuthEvent.DietaryNotesChanged(it)) },
-            label = "Дополнительно",
-            placeholder = "Пост по пятницам, без острого и т.д.",
-        )
-    }
-}
-
-@Composable
-fun RegisterHealthConnectStep(
-    uiState: AuthUiState,
-    healthConnectAvailable: Boolean,
-    onRequestPermissions: () -> Unit,
-    onSkip: () -> Unit,
-) {
-    AuthFormCard(
-        sectionTitle = "Health Connect",
-        sectionSubtitle = "Синхронизация шагов и сна с вашего устройства",
-    ) {
-        if (!healthConnectAvailable) {
-            AuthMessageBanner(
-                text = "Health Connect недоступен на этом устройстве. Продолжайте регистрацию — подключите позже в профиле.",
-                type = AuthMessageType.Info,
-            )
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Разрешите чтение шагов и сна — данные попадут в сводку и рекомендации. Можно отказаться и настроить позже.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        Text("Фото профиля (необязательно)", style = MaterialTheme.typography.titleMedium)
+        uiState.avatarUri?.let { uri ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AsyncImage(
+                    model = uri,
+                    contentDescription = "Выбранное фото профиля",
+                    modifier = Modifier.size(56.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop,
                 )
-                if (uiState.healthConnectGranted) {
-                    AuthMessageBanner(
-                        text = "Разрешения Android выданы. После входа отдельно включите доступ для аккаунта в «Профиль → Интеграции». Автоматического импорта нет.",
-                        type = AuthMessageType.Success,
-                    )
+                TextButton(onClick = { onEvent(AuthEvent.AvatarChanged(null)) }, enabled = !uiState.isLoading) {
+                    Text("Убрать фото")
                 }
-                AppButton(
-                    text = if (uiState.healthConnectGranted) "Доступ уже выдан" else "Разрешить Health Connect",
-                    onClick = onRequestPermissions,
-                    enabled = !uiState.healthConnectGranted && healthConnectAvailable,
-                )
-                AppButton(
-                    text = "Пропустить",
-                    onClick = onSkip,
-                    isSecondary = true,
-                )
             }
         }
+        AppButton(
+            text = if (uiState.avatarUri == null) "Выбрать фото" else "Заменить фото",
+            onClick = onPickAvatar,
+            isSecondary = true,
+            enabled = !uiState.isLoading,
+        )
+        Text(
+            "Фото отправится только после создания аккаунта. Его можно добавить и позже.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -248,10 +190,26 @@ fun RegisterCredentialsStep(
             AuthMessageBanner(text = "Пароли не совпадают", type = AuthMessageType.Error)
         }
         Text(
-            text = "Минимум 6 символов. На следующем шаге отправим код подтверждения на почту.",
+            "Минимум 6 символов. Код подтверждения придёт на почту.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        val context = LocalContext.current
+        TextButton(onClick = { LegalLinks.openPrivacyPolicy(context) }) { Text("Политика конфиденциальности") }
+        TextButton(onClick = { LegalLinks.openTermsOfService(context) }) { Text("Условия использования") }
+        Row(
+            modifier = Modifier.fillMaxWidth().toggleable(
+                value = uiState.acceptedLegal,
+                enabled = !uiState.isLoading,
+                role = Role.Checkbox,
+                onValueChange = { onEvent(AuthEvent.LegalAcceptedChanged(it)) },
+            ),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = uiState.acceptedLegal, onCheckedChange = null)
+            Text("Принимаю условия использования и политику конфиденциальности.")
+        }
     }
 }
 
@@ -284,21 +242,17 @@ fun RegisterVerifyStep(
 }
 
 @Composable
-fun RegisterWizardNav(
-    uiState: AuthUiState,
-    passwordsMatch: Boolean,
-    onEvent: (AuthEvent) -> Unit,
-    showBack: Boolean,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        uiState.error?.let { err ->
-            AuthMessageBanner(text = err, type = AuthMessageType.Error)
-        }
-        uiState.infoMessage?.let { info ->
-            AuthMessageBanner(text = info, type = AuthMessageType.Info)
-        }
-
+fun RegisterWizardNav(uiState: AuthUiState, passwordsMatch: Boolean, onEvent: (AuthEvent) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        uiState.error?.let { AuthMessageBanner(text = it, type = AuthMessageType.Error) }
+        uiState.infoMessage?.let { AuthMessageBanner(text = it, type = AuthMessageType.Info) }
         when (uiState.registerStep) {
+            RegisterStep.Credentials -> AppButton(
+                text = if (uiState.isLoading) "Отправляем код…" else "Получить код",
+                onClick = { onEvent(AuthEvent.SubmitRegisterSendCode) },
+                enabled = uiState.acceptedLegal && passwordsMatch && !uiState.isLoading &&
+                    uiState.email.isNotBlank() && uiState.password.isNotBlank() && uiState.repeatPassword.isNotBlank(),
+            )
             RegisterStep.Verify -> {
                 AppButton(
                     text = "Далее",
@@ -311,68 +265,17 @@ fun RegisterWizardNav(
                     enabled = !uiState.isLoading,
                     isSecondary = true,
                 )
-                AppButton(
-                    text = "Изменить email или пароль",
+                TextButton(
                     onClick = { onEvent(AuthEvent.RegisterEditCredentials) },
                     enabled = !uiState.isLoading,
-                    isSecondary = true,
-                )
-            }
-            RegisterStep.Credentials -> {
-                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (showBack) {
-                        AppButton(
-                            text = "Назад",
-                            onClick = { onEvent(AuthEvent.SubmitRegisterBack) },
-                            enabled = !uiState.isLoading,
-                            isSecondary = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    AppButton(
-                        text = if (uiState.isLoading) "Отправляем код…" else "Получить код на почту",
-                        onClick = { onEvent(AuthEvent.SubmitRegisterSendCode) },
-                        enabled = passwordsMatch && !uiState.isLoading,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                ) { Text("Изменить email или пароль") }
             }
-            else -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (showBack) {
-                        AppButton(
-                            text = "Назад",
-                            onClick = { onEvent(AuthEvent.SubmitRegisterBack) },
-                            enabled = !uiState.isLoading,
-                            isSecondary = true,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    val isFinal = uiState.registerStep == RegisterStep.HealthConnect
-                    AppButton(
-                        text = when {
-                            uiState.isLoading && isFinal -> "Регистрируем…"
-                            isFinal -> "Завершить регистрацию"
-                            else -> "Далее"
-                        },
-                        onClick = {
-                            if (isFinal) {
-                                onEvent(AuthEvent.SubmitRegisterConfirm)
-                            } else {
-                                onEvent(AuthEvent.SubmitRegisterNext)
-                            }
-                        },
-                        enabled = !uiState.isLoading,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+            RegisterStep.Profile -> AppButton(
+                text = if (uiState.isLoading) "Создаём аккаунт…" else "Создать аккаунт",
+                onClick = { onEvent(AuthEvent.SubmitRegisterConfirm) },
+                enabled = !uiState.isLoading && !uiState.nicknameChecking,
+            )
         }
     }
 }

@@ -21,6 +21,9 @@ interface IntegrationsApi {
     @POST("integrations/receptoria/link/revoke")
     suspend fun receptoriaRevoke(): RecipeLinkStatus
 
+    @GET("integrations/receptoria/recipes")
+    suspend fun receptoriaRecipes(@Query("limit") limit: Int, @Query("offset") offset: Int): RecipePage
+
     @GET("integrations/receptoria/recipes/{id}")
     suspend fun receptoriaRecipe(@Path("id") id: String): RecipeCard
 

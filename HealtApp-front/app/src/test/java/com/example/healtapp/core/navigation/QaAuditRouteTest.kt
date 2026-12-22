@@ -6,6 +6,7 @@ import org.junit.Test
 class QaAuditRouteTest {
     @Test fun onlyRegisteredReadNavigationTargetsAreAllowed() {
         assertEquals("sleep", qaAuditDestination("sleep"))
+        assertEquals("meal_planning", qaAuditDestination("meal_planning"))
         assertEquals("own_social_profile", qaAuditDestination("own_social_profile"))
         assertEquals("qa_workout_map", qaAuditDestination("qa_workout_map"))
         assertEquals("club_detail/42", qaAuditDestination("club_detail/42"))

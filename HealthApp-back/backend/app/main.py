@@ -31,6 +31,7 @@ from app.api.profile import router as profile_router
 from app.api.sleep import router as sleep_router
 from app.api.hydration import router as hydration_router
 from app.api.meal import router as meal_router
+from app.api.meal_planning import router as meal_planning_router
 from app.api.food_catalog import router as food_catalog_router
 from app.api.activity import router as activity_router
 from app.api.states import router as states_router
@@ -143,6 +144,7 @@ app.include_router(profile_router)
 app.include_router(sleep_router)
 app.include_router(hydration_router)
 app.include_router(meal_router)
+app.include_router(meal_planning_router)
 app.include_router(food_catalog_router)
 app.include_router(activity_router)
 app.include_router(states_router)

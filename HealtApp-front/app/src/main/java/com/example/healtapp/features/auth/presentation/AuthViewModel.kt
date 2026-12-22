@@ -2,10 +2,17 @@ package com.example.healtapp.features.auth.presentation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.healtapp.core.common.AgeUtils
+import android.content.Context
+import com.example.healtapp.core.common.AvatarJpegBytes
+import com.example.healtapp.core.common.Constants
 import com.example.healtapp.core.common.UserFacingMessages
 import com.example.healtapp.domain.repository.AuthRepository
+import com.example.healtapp.domain.repository.ProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +24,8 @@ import javax.inject.Inject
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val authRepository: AuthRepository,
+    private val profileRepository: ProfileRepository,
+    @ApplicationContext private val context: Context,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
@@ -24,6 +33,7 @@ class AuthViewModel @Inject constructor(
     private var nicknameCheckJob: Job? = null
 
     fun onEvent(event: AuthEvent) {
+        if (_uiState.value.isLoading) return
         when (event) {
             is AuthEvent.EmailChanged -> {
                 _uiState.value = _uiState.value.copy(email = event.value, error = null, infoMessage = null)
@@ -35,7 +45,7 @@ class AuthViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(repeatPassword = event.value, error = null)
             }
             is AuthEvent.VerificationCodeChanged -> {
-                val filtered = event.value.filter { it.isDigit() }.take(6)
+                val filtered = event.value.filter { it in '0'..'9' }.take(6)
                 _uiState.value = _uiState.value.copy(verificationCode = filtered, error = null)
             }
             is AuthEvent.FirstNameChanged -> {
@@ -54,58 +64,20 @@ class AuthViewModel @Inject constructor(
             is AuthEvent.WeightChanged -> {
                 _uiState.value = _uiState.value.copy(weight = event.value, error = null)
             }
-            is AuthEvent.GoalChanged -> {
-                _uiState.value = _uiState.value.copy(goal = event.value, error = null)
-            }
             is AuthEvent.BirthDateChanged -> {
                 _uiState.value = _uiState.value.copy(birthDate = event.value, error = null)
             }
-            is AuthEvent.IsVegetarianChanged -> {
-                _uiState.value = _uiState.value.copy(isVegetarian = event.value, error = null)
+            is AuthEvent.LegalAcceptedChanged -> {
+                _uiState.value = _uiState.value.copy(acceptedLegal = event.accepted, error = null)
             }
-            is AuthEvent.HasAllergiesChanged -> {
-                _uiState.value = _uiState.value.copy(hasAllergies = event.value, error = null)
-            }
-            is AuthEvent.AllergiesTextChanged -> {
-                _uiState.value = _uiState.value.copy(
-                    allergiesText = event.value,
-                    hasAllergies = event.value.isNotBlank(),
-                    error = null,
-                )
-            }
-            is AuthEvent.DietaryNotesChanged -> {
-                _uiState.value = _uiState.value.copy(dietaryNotes = event.value, error = null)
-            }
-            is AuthEvent.DietaryExclusionToggled -> {
-                val current = _uiState.value.dietaryExclusions
-                val next = if (event.id in current) current - event.id else current + event.id
-                val vegetarian = "vegetarian" in next || "vegan" in next
-                _uiState.value = _uiState.value.copy(
-                    dietaryExclusions = next,
-                    isVegetarian = vegetarian,
-                    error = null,
-                )
+            is AuthEvent.AvatarChanged -> {
+                _uiState.value = _uiState.value.copy(avatarUri = event.uri)
             }
             AuthEvent.SubmitLogin -> login()
             AuthEvent.SubmitRegisterNext -> advanceRegisterStep()
             AuthEvent.SubmitRegisterBack -> goBackRegisterStep()
             AuthEvent.SubmitRegisterSendCode -> sendRegistrationCode()
             AuthEvent.SubmitRegisterConfirm -> confirmRegistration()
-            AuthEvent.HealthConnectSkip -> {
-                _uiState.value = _uiState.value.copy(
-                    healthConnectSkipped = true,
-                    healthConnectGranted = false,
-                    error = null,
-                )
-                advanceRegisterStep(skipValidation = true)
-            }
-            is AuthEvent.HealthConnectPermissionsResult -> {
-                _uiState.value = _uiState.value.copy(
-                    healthConnectGranted = event.granted,
-                    healthConnectSkipped = !event.granted,
-                    error = if (event.granted) null else "Разрешения не выданы — можно подключить позже в профиле",
-                )
-            }
             AuthEvent.RegisterEditCredentials -> {
                 _uiState.value = _uiState.value.copy(
                     registerStep = RegisterStep.Credentials,
@@ -121,6 +93,7 @@ class AuthViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(
             nickname = value,
             nicknameError = null,
+            nicknameChecking = false,
             error = null,
         )
         nicknameCheckJob?.cancel()
@@ -169,65 +142,18 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    private fun advanceRegisterStep(skipValidation: Boolean = false) {
+    private fun advanceRegisterStep() {
         val state = _uiState.value
-        if (state.isLoading) return
         when (state.registerStep) {
             RegisterStep.Credentials -> sendRegistrationCode()
             RegisterStep.Verify -> {
                 if (state.verificationCode.length < 6) {
-                    _uiState.value = state.copy(error = "Введи 6-значный код из письма")
-                    return
+                    _uiState.value = state.copy(error = "Введите 6-значный код из письма")
+                } else {
+                    _uiState.value = state.copy(registerStep = RegisterStep.Profile, error = null)
                 }
-                _uiState.value = state.copy(registerStep = RegisterStep.Profile, error = null)
             }
-            RegisterStep.Profile -> {
-                if (!skipValidation) {
-                    validateProfileStep(state)?.let { message ->
-                        _uiState.value = state.copy(error = message)
-                        return
-                    }
-                    val nick = state.nickname.trim()
-                    if (nick.isNotEmpty()) {
-                        viewModelScope.launch {
-                            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
-                            authRepository.checkNickname(nick)
-                                .onSuccess { availability ->
-                                    if (!availability.available) {
-                                        val message = availability.message ?: "Этот никнейм уже занят"
-                                        _uiState.value = _uiState.value.copy(
-                                            isLoading = false,
-                                            nicknameError = message,
-                                            error = message,
-                                        )
-                                    } else {
-                                        _uiState.value = _uiState.value.copy(
-                                            isLoading = false,
-                                            registerStep = RegisterStep.Dietary,
-                                            error = null,
-                                            nicknameError = null,
-                                        )
-                                    }
-                                }
-                                .onFailure { throwable ->
-                                    _uiState.value = _uiState.value.copy(
-                                        isLoading = false,
-                                        error = UserFacingMessages.fromThrowable(
-                                            throwable,
-                                            "Не удалось проверить никнейм",
-                                        ),
-                                    )
-                                }
-                        }
-                        return
-                    }
-                }
-                _uiState.value = state.copy(registerStep = RegisterStep.Dietary, error = null)
-            }
-            RegisterStep.Dietary -> {
-                _uiState.value = state.copy(registerStep = RegisterStep.HealthConnect, error = null)
-            }
-            RegisterStep.HealthConnect -> confirmRegistration()
+            RegisterStep.Profile -> confirmRegistration()
         }
     }
 
@@ -246,8 +172,11 @@ class AuthViewModel @Inject constructor(
         if (weight == null) {
             return "Укажите вес от 30 до 300 кг"
         }
-        if (state.birthDate.isNotBlank() && AgeUtils.ageFromBirthDate(state.birthDate) == null) {
-            return "Проверьте дату рождения"
+        if (AuthRegistrationMapper.ageAtRegistration(state.birthDate) == null) {
+            return "Укажите корректную дату рождения"
+        }
+        if (state.sex !in setOf(Constants.Sex.MALE, Constants.Sex.FEMALE)) {
+            return "Укажите пол"
         }
         if (state.nicknameError != null) {
             return state.nicknameError
@@ -264,8 +193,6 @@ class AuthViewModel @Inject constructor(
             RegisterStep.Credentials -> null
             RegisterStep.Verify -> RegisterStep.Credentials
             RegisterStep.Profile -> RegisterStep.Verify
-            RegisterStep.Dietary -> RegisterStep.Profile
-            RegisterStep.HealthConnect -> RegisterStep.Dietary
         }
         if (previous != null) {
             _uiState.value = state.copy(registerStep = previous, error = null, infoMessage = null)
@@ -275,6 +202,10 @@ class AuthViewModel @Inject constructor(
     private fun sendRegistrationCode() {
         val state = _uiState.value
         if (state.isLoading) return
+        if (!state.acceptedLegal) {
+            _uiState.value = state.copy(error = "Ознакомьтесь с политикой и условиями использования")
+            return
+        }
         if (state.email.isBlank() || state.password.isBlank() || state.repeatPassword.isBlank()) {
             _uiState.value = state.copy(error = "Заполни email и пароль")
             return
@@ -312,6 +243,11 @@ class AuthViewModel @Inject constructor(
     private fun confirmRegistration() {
         val state = _uiState.value
         if (state.isLoading) return
+        if (state.registerStep != RegisterStep.Profile || !state.acceptedLegal) return
+        validateProfileStep(state)?.let { message ->
+            _uiState.value = state.copy(error = message)
+            return
+        }
         if (state.verificationCode.length < 6) {
             _uiState.value = state.copy(error = "Введи 6-значный код из письма")
             return
@@ -327,9 +263,24 @@ class AuthViewModel @Inject constructor(
                 profile = profile,
             )
                 .onSuccess {
+                    val avatarFailed = state.avatarUri?.let { uri ->
+                        try {
+                            withContext(Dispatchers.IO) {
+                                val bytes = AvatarJpegBytes.fromUri(context, uri)
+                                profileRepository.uploadAvatar(bytes, "image/jpeg").getOrThrow()
+                            }
+                            false
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            true
+                        }
+                    } ?: false
                     _uiState.value = _uiState.value.copy(
                         isLoading = false,
                         error = null,
+                        avatarUploadFailed = avatarFailed,
+                        avatarUri = null,
                         isAuthorized = true,
                     )
                 }

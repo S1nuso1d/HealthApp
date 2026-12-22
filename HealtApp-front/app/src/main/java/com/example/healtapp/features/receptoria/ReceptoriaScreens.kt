@@ -42,11 +42,10 @@ fun ReceptoriaLinkScreen(onBack: () -> Unit, onRecipe: (String) -> Unit,
     var revoke by remember { mutableStateOf(false) }
     // Returning from Telegram must read status from the single source, not infer linking.
     DisposableEffect(owner) {
-        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) vm.status() }
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) vm.refreshCatalog() }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(Unit) { vm.status() }
     FeatureScreenShell(title = "Receptoria", subtitle = "Ваши рецепты из Telegram", icon = Icons.Filled.Restaurant,
         onBack = onBack, compactHeader = true) {
         state.error?.let { FeatureInlineNotice(text = it, isError = true) }
@@ -57,7 +56,7 @@ fun ReceptoriaLinkScreen(onBack: () -> Unit, onRecipe: (String) -> Unit,
             Text("Receptoria получает только непрозрачный идентификатор связи, не ваш профиль здоровья или дневник.")
             val info = state.status
             when {
-                info == null -> AppButton("Обновить статус", onClick = vm::status, enabled = !state.busy)
+                info == null -> AppButton("Обновить статус", onClick = vm::refreshCatalog, enabled = !state.busy)
                 !info.enabled -> Text("Интеграция пока выключена.")
                 !info.linked -> AppButton("Подключить в Telegram", enabled = !state.busy, onClick = {
                     vm.begin { url -> context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -69,6 +68,37 @@ fun ReceptoriaLinkScreen(onBack: () -> Unit, onRecipe: (String) -> Unit,
             }
         }
         if (state.status?.linked == true) {
+            Text("Мои рецепты", style = MaterialTheme.typography.titleLarge)
+            state.catalogError?.let {
+                FeatureInlineNotice(text = it, isError = true)
+                AppButton(
+                    "Повторить",
+                    onClick = if (state.catalogNextOffset != null) vm::loadMoreRecipes else vm::refreshCatalog,
+                    isSecondary = true,
+                    enabled = !state.busy,
+                )
+            }
+            if (state.catalogLoaded && state.catalog.isEmpty()) {
+                Text("В вашей книге пока нет рецептов. Сохраните рецепт в боте Receptoria.")
+            }
+            state.catalog.forEach { recipe ->
+                key(recipe.recipe_id) {
+                    AppCard(onClick = { onRecipe(recipe.recipe_id) }) {
+                        Text(recipe.title, style = MaterialTheme.typography.titleMedium)
+                        val details = listOfNotNull(
+                            recipe.servings?.let { "Порции: ${it}" },
+                            recipe.time_minutes?.let { "Время: ${it} мин" },
+                        )
+                        if (details.isNotEmpty()) {
+                            Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                }
+            }
+            if (state.catalogNextOffset != null && state.catalogError == null) {
+                AppButton("Показать ещё", onClick = vm::loadMoreRecipes, isSecondary = true, enabled = !state.busy)
+            }
+
             AppCard {
                 Text("Открыть рецепт", style = MaterialTheme.typography.titleMedium)
                 Text("Откройте ссылку из бота или вставьте её здесь.")
@@ -98,6 +128,7 @@ private fun NutritionRow(value: RecipeNutrition?) {
 @Composable
 fun ReceptoriaRecipeScreen(id: String, onBack: () -> Unit, onConnect: () -> Unit,
                            vm: ReceptoriaViewModel = hiltViewModel()) {
+    val context = LocalContext.current
     val state by vm.state.collectAsStateWithLifecycle()
     var portions by rememberSaveable(id) { mutableStateOf("1") }
     var meal by rememberSaveable(id) { mutableStateOf("lunch") }
@@ -114,6 +145,14 @@ fun ReceptoriaRecipeScreen(id: String, onBack: () -> Unit, onConnect: () -> Unit
             AppButton("Управление связью", onClick = onConnect, isSecondary = true)
         }
         recipe?.let { r ->
+            r.video_url?.takeIf {
+                Regex("""https://(?:www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}|vkvideo\.ru/video-?[0-9]{1,20}_[0-9]{1,20})""")
+                    .matches(it)
+            }?.let { url ->
+                AppButton("Открыть видео", isSecondary = true, onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                })
+            }
             AppCard {
                 Text(r.title, style = MaterialTheme.typography.titleLarge)
                 Text(r.servings?.let { "Порций: $it" } ?: "Количество порций не указано")

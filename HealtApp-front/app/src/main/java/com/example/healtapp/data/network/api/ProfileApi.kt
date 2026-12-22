@@ -3,6 +3,9 @@ package com.example.healtapp.data.network.api
 import com.example.healtapp.data.network.dto.profile.ProfileDto
 import com.example.healtapp.data.network.dto.profile.NutritionTargetsUpdateDto
 import com.example.healtapp.data.network.dto.profile.UpdateProfileRequestDto
+import com.example.healtapp.data.network.dto.profile.MealPreferencesDto
+import okhttp3.RequestBody
+import retrofit2.Response
 import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -13,6 +16,12 @@ import retrofit2.http.PUT
 import retrofit2.http.Part
 
 interface ProfileApi {
+
+    @GET("profile/meal-preferences")
+    suspend fun getMealPreferences(): Response<MealPreferencesDto?>
+
+    @PUT("profile/meal-preferences")
+    suspend fun updateMealPreferences(@Body request: RequestBody): MealPreferencesDto
 
     @GET("profile/me")
     suspend fun getMyProfile(): ProfileDto

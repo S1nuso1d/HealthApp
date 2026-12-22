@@ -98,7 +98,7 @@ fun AuthScaffold(
                 IconButton(
                     onClick = onBack,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
                 ) {
@@ -130,8 +130,6 @@ fun AuthWizardProgress(
     currentStep: RegisterStep,
     modifier: Modifier = Modifier,
 ) {
-    if (currentStep == RegisterStep.Verify) return
-
     val index = RegisterStep.wizardSteps.indexOf(currentStep).coerceAtLeast(0)
     val progress = (index + 1).toFloat() / RegisterStep.totalWizardSteps.toFloat()
 

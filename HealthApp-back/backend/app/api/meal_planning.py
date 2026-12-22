@@ -1,0 +1,187 @@
+"""Manual recipe planning is separate from the food diary and from Receptoria writes."""
+
+from datetime import date, timedelta
+from math import fsum, isfinite
+from unicodedata import normalize
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import ValidationError
+from sqlalchemy.exc import NoResultFound
+from sqlalchemy.orm import Session
+
+from app.api import receptoria
+from app.api.deps import get_current_user
+from app.db.database import get_db
+from app.db.diary_lock import lock_diary_owner
+from app.models.meal_plan_entry import MealPlanEntry
+from app.models.meal_preferences import MealPreferences
+from app.models.profile import UserProfile
+from app.models.user import User
+from app.schemas.meal_planning import (
+    GroceryItem, Ingredient, Recipe, RecipeCatalog, SlotEntry, SlotPut, Step, WeekPlan,
+)
+from app.schemas.meal_preferences import MealPreferencesSnapshot, MealSlot
+from app.services.local_recipe_catalog import BY_ID, CATALOG
+
+router = APIRouter(prefix="/meal-planning", tags=["Meal planning"])
+FIRST_WEEK, LAST_WEEK = date(2000, 1, 3), date(2100, 12, 27)
+SLOT_ORDER = {slot: index for index, slot in enumerate(("breakfast", "snack_1", "lunch", "snack_2", "dinner"))}
+SKILL = {"beginner": 0, "basic": 1, "intermediate": 2, "advanced": 3}
+CUISINE_ALIASES = {"home": {"home", "домашняя"}, "russian": {"russian", "русская"}, "mediterranean": {"mediterranean", "средиземноморская"}}
+
+
+def _key(text: str) -> str:
+    return " ".join(normalize("NFKC", text).casefold().split())
+
+
+def _week_end(start: date, day: date | None = None) -> date:
+    if not FIRST_WEEK <= start <= LAST_WEEK or start.weekday() != 0:
+        raise HTTPException(422, "Укажите понедельник в допустимом диапазоне дат.")
+    end = start + timedelta(days=6)
+    if day is not None and not start <= day <= end:
+        raise HTTPException(422, "День должен входить в выбранную неделю.")
+    return end
+
+
+def _matches(recipe: Recipe, preferences: MealPreferencesSnapshot | None) -> bool | None:
+    if preferences is None:
+        return None
+    # Free-text exclusions/allergies and certification constraints cannot be guaranteed
+    # by a small static catalog. Manual browse remains available without recommendation.
+    if preferences.restrictions or preferences.allergies or preferences.excluded_foods:
+        return False
+    if preferences.diet_style not in recipe.diet_styles or not preferences.equipment:
+        return False
+    if recipe.skill is None or SKILL[recipe.skill] > SKILL[preferences.skill]:
+        return False
+    if set(recipe.equipment) != {"no_equipment"} and not set(recipe.equipment) <= set(preferences.equipment):
+        return False
+    maximum = preferences.max_cooking_minutes
+    if maximum is not None and (recipe.cooking_minutes is None or recipe.cooking_minutes > maximum):
+        return False
+    cuisine_names = CUISINE_ALIASES.get(recipe.cuisine, set())
+    if preferences.disliked_cuisines:
+        known = set().union(*CUISINE_ALIASES.values())
+        dislikes = {_key(value) for value in preferences.disliked_cuisines}
+        if dislikes - known or cuisine_names & dislikes:
+            return False
+    likes = {_key(value) for value in preferences.liked_cuisines}
+    return not likes or bool(cuisine_names & likes)
+
+
+@router.get("/recipes", response_model=RecipeCatalog)
+def recipes(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> RecipeCatalog:
+    row = db.get(MealPreferences, user.id)
+    preferences = None
+    if row is not None:
+        try:
+            preferences = MealPreferencesSnapshot.model_validate(row.snapshot)
+        except ValidationError:
+            pass  # An unreadable preference set never endorses a recipe.
+    profile = db.query(UserProfile).filter_by(user_id=user.id).first()
+    legacy_allergy = bool(profile and (profile.has_allergies or (profile.allergies_text or "").strip()))
+    legacy_vegetarian = bool(profile and profile.is_vegetarian)
+    return RecipeCatalog(items=[
+        recipe.model_copy(update={"matches_preferences": (
+            False if legacy_allergy or (legacy_vegetarian and "vegetarian" not in recipe.diet_styles)
+            else _matches(recipe, preferences)
+        )})
+        for recipe in CATALOG
+    ])
+
+
+def _recipe_snapshot(db: Session, owner: int, body: SlotPut) -> Recipe:
+    if body.source == "local":
+        base = BY_ID.get(body.recipe_id)
+        if base is None:
+            raise HTTPException(404, "Рецепт не найден.")
+    else:
+        external = receptoria._recipe(db, owner, body.recipe_id)
+        if external.recipe_id != body.recipe_id:
+            raise HTTPException(503, "Не удалось подтвердить рецепт.")
+        if external.servings is None:
+            raise HTTPException(422, "Неизвестны исходные порции. Рецепт нельзя пересчитать для плана.")
+        base = Recipe(
+            recipe_id=external.recipe_id, version=external.version, title=external.title,
+            servings=external.servings, ingredients=[
+                Ingredient(name=item.name, amount=item.amount, unit=item.unit) for item in external.ingredients
+            ], steps=[Step(text=text) for text in external.steps], source="receptoria", video_url=getattr(external, "video_url", None),
+        )
+    if body.version != base.version:
+        raise HTTPException(409, "Рецепт изменился. Откройте его заново.")
+    ratio = body.servings / base.servings
+    if not isfinite(ratio):
+        raise HTTPException(422, "Не удалось пересчитать исходные порции.")
+    ingredients = []
+    for item in base.ingredients:
+        amount = item.amount * ratio if item.amount is not None else None
+        if amount is not None and (not isfinite(amount) or amount > 20_000_000 or (amount == 0 and item.amount > 0)):
+            raise HTTPException(422, "Количество ингредиента выходит за допустимые пределы.")
+        ingredients.append(item.model_copy(update={"amount": amount}))
+    return base.model_copy(update={"servings": body.servings, "ingredients": ingredients})
+
+
+def _grocery(entries: list[SlotEntry]) -> list[GroceryItem]:
+    grouped: dict[tuple[str, str], list[Ingredient]] = {}
+    for entry in entries:
+        for ingredient in entry.recipe.ingredients:
+            grouped.setdefault((_key(ingredient.name), _key(ingredient.unit or "")), []).append(ingredient)
+    result = []
+    for (_, unit), items in sorted(grouped.items()):
+        complete = bool(unit) and all(ingredient.amount is not None for ingredient in items)
+        result.append(GroceryItem(
+            name=items[0].name.strip(), amount=fsum(item.amount for item in items) if complete else None,
+            unit=(items[0].unit or "").strip() if unit else None, complete=complete,
+        ))
+    return result
+
+
+def _read_week(db: Session, owner: int, start: date, end: date) -> WeekPlan:
+    rows = db.query(MealPlanEntry).filter(
+        MealPlanEntry.user_id == owner, MealPlanEntry.date.between(start, end),
+    ).all()
+    entries = [
+        SlotEntry(date=row.date, slot=row.slot, recipe=Recipe.model_validate(row.recipe_snapshot))
+        for row in sorted(rows, key=lambda row: (row.date, SLOT_ORDER[row.slot]))
+    ]
+    return WeekPlan(week_start=start, entries=entries, grocery_list=_grocery(entries))
+
+
+def _lock_owner(db: Session, owner: int) -> None:
+    try:
+        lock_diary_owner(db, owner)
+    except NoResultFound:
+        raise HTTPException(401, "Сеанс больше недействителен.") from None
+
+
+@router.get("/week", response_model=WeekPlan)
+def get_week(week_start: date, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> WeekPlan:
+    return _read_week(db, user.id, week_start, _week_end(week_start))
+
+
+@router.put("/week/entries", response_model=WeekPlan)
+def save_entry(body: SlotPut, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> WeekPlan:
+    end = _week_end(body.week_start, body.date)
+    owner = user.id
+    snapshot = _recipe_snapshot(db, owner, body)
+    _lock_owner(db, owner)
+    entry = db.get(MealPlanEntry, (owner, body.date, body.slot))
+    if entry is None:
+        entry = MealPlanEntry(user_id=owner, date=body.date, slot=body.slot)
+        db.add(entry)
+    entry.recipe_snapshot = snapshot.model_dump(mode="json")
+    db.commit()
+    return _read_week(db, owner, body.week_start, end)
+
+
+@router.delete("/week/entries", response_model=WeekPlan)
+def remove_entry(week_start: date, date: date, slot: MealSlot, user: User = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> WeekPlan:
+    end = _week_end(week_start, date)
+    owner = user.id
+    _lock_owner(db, owner)
+    entry = db.get(MealPlanEntry, (owner, date, slot))
+    if entry is not None:
+        db.delete(entry)
+    db.commit()
+    return _read_week(db, owner, week_start, end)

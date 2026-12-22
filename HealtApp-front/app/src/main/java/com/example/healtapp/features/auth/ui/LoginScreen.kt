@@ -20,13 +20,11 @@ import com.example.healtapp.core.ui.components.AppPasswordField
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.features.auth.presentation.AuthEvent
 import com.example.healtapp.features.auth.presentation.AuthViewModel
-import com.example.healtapp.features.auth.ui.components.AuthFeatureStrip
 import com.example.healtapp.features.auth.ui.components.AuthFormCard
 import com.example.healtapp.features.auth.ui.components.AuthHeroBanner
 import com.example.healtapp.features.auth.ui.components.AuthMessageBanner
 import com.example.healtapp.features.auth.ui.components.AuthMessageType
 import com.example.healtapp.features.auth.ui.components.AuthScaffold
-import com.example.healtapp.features.auth.ui.components.AuthStepHint
 
 @Composable
 fun LoginScreen(
@@ -46,18 +44,14 @@ fun LoginScreen(
 
     AuthScaffold {
         AuthHeroBanner(
-            title = "Добро пожаловать",
-            subtitle = "Сон, питание и активность — в одной персональной сводке",
+            title = "Войти в HealthApp",
+            subtitle = "Используйте почту своего аккаунта",
         )
-
-        AuthFeatureStrip()
 
         AuthFormCard(
             sectionTitle = "Вход",
             sectionSubtitle = "Email и пароль от вашего аккаунта",
         ) {
-            AuthStepHint("После входа данные синхронизируются с сервером")
-
             AppTextField(
                 value = uiState.email,
                 onValueChange = { viewModel.onEvent(AuthEvent.EmailChanged(it)) },
@@ -79,7 +73,7 @@ fun LoginScreen(
             AppButton(
                 text = if (uiState.isLoading) "Входим…" else "Войти",
                 onClick = { viewModel.onEvent(AuthEvent.SubmitLogin) },
-                enabled = !uiState.isLoading,
+                enabled = !uiState.isLoading && uiState.email.isNotBlank() && uiState.password.isNotBlank(),
             )
 
             TextButton(

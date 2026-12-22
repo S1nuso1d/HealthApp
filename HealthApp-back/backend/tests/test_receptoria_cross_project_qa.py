@@ -79,7 +79,11 @@ def receptoria_peer(tmp_path, monkeypatch):
             assert request.url.host == "127.0.0.1" and request.url.port == 18006
             assert request.headers.get("authorization") == f"Bearer {TOKEN}"
             wire = json.loads(request.content) if request.content else dict(request.url.params)
-            assert set(wire) == {"health_ref"}
+            if request.url.path == "/api/integration/v1/recipes":
+                assert set(wire) == {"health_ref", "limit", "offset"}
+                assert 1 <= int(wire["limit"]) <= 50 and int(wire["offset"]) >= 0
+            else:
+                assert set(wire) == {"health_ref"}
             ref = wire["health_ref"]
             assert re.fullmatch(r"[a-f0-9]{64}", ref)
             seen.append((request.method, request.url.path, ref))
@@ -143,9 +147,23 @@ def test_actual_healthapp_to_receptoria_asgi(client, auth_headers, receptoria_pe
     assert recipe.status_code == 200, recipe.text
     data = recipe.json()
     assert set(data) == {"recipe_id", "version", "title", "servings", "ingredients", "steps",
-                         "updated_at", "nutrition_per_serving"}
+                         "updated_at", "nutrition_per_serving", "video_url"}
     assert data["recipe_id"] == recipe_id and data["title"] == "Synthetic cookbook dish"
     assert data["steps"] == ["Mix the ingredients"] and data["nutrition_per_serving"] is None
+    page = client.get(BASE + "/recipes", headers=owner, params={"limit": 1, "offset": 0})
+    assert page.status_code == 200 and page.json()["total"] == 1
+    assert page.json()["items"][0]["recipe_id"] == recipe_id
+    assert client.get(BASE + "/recipes", headers=other).status_code == 404
+    planned = {"week_start": "2026-12-21", "date": "2026-12-22", "slot": "lunch", "source": "receptoria",
+               "recipe_id": recipe_id, "version": data["version"], "servings": 2}
+    week = client.put("/meal-planning/week/entries", headers=owner, json=planned)
+    assert week.status_code == 200, week.text
+    assert week.json()["entries"][0]["recipe"]["ingredients"][0]["amount"] == 100
+    shopping = {item["name"]: item for item in week.json()["grocery_list"]}
+    assert shopping["Seasoning"]["complete"] is False and shopping["Seasoning"]["amount"] is None
+    assert client.put("/meal-planning/week/entries", headers=other, json=planned).status_code == 404
+    assert client.get("/meal-planning/week", headers=other, params={"week_start": planned["week_start"]}).json()["entries"] == []
+    assert client.get("/meal/history", headers=owner).json() == []
     portion = {"version": data["version"], "servings": 2}
     response = client.post(path + "/preview", headers=owner, json=portion)
     assert response.status_code == 200
@@ -163,6 +181,9 @@ def test_actual_healthapp_to_receptoria_asgi(client, auth_headers, receptoria_pe
     assert client.get("/meal/history", headers=other).json() == []
 
     assert client.post(BASE + "/link/revoke", headers=owner).json()["linked"] is False
+    assert client.get(BASE + "/recipes", headers=owner).status_code == 404
+    assert client.put("/meal-planning/week/entries", headers=owner, json=planned).status_code == 404
+    assert client.get("/meal-planning/week", headers=owner, params={"week_start": planned["week_start"]}).json() == week.json()
     assert client.get(path, headers=owner).status_code == 404
     assert client.get(path, headers=other).status_code == 404
     peer_starts = [ref for method, route, ref in seen if method == "POST" and route.endswith("/links/start")]

@@ -34,3 +34,7 @@ M04 link truth is Receptoria-side sidecar. HealthApp only stores random immutabl
 
 ## Iteration 22 — shared UI entry points
 The current account's social projection opens a private route using existing ProfileEditViewModel / ProfilePersonalDataFields; the existing profile API and refresh bus remain the source of truth. Nutrition day summary shares its present/historical visual component while keeping the selected date and confirmed coverage separate from current goal references.
+
+## Meal planning ownership (Iteration 27)
+
+Owner-scoped `meal_preferences` and `meal_plan_entries` are HealthApp snapshots separate from MealRecord and legacy profile options. `/meal-planning` offers a local curated catalog and manual week assignments with versioned local/voluntarily linked recipes, immutable ingredient snapshots and derived grocery list. Receptoria remains authoritative for link status and recipe catalog; the health API transmits only pseudonymous link reference. No direct database access or implied external nutrition calculation. Migrations 0012 → 0013 additive.

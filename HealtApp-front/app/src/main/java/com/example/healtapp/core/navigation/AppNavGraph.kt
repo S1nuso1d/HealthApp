@@ -381,7 +381,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                 RegisterScreen(
                     onRegisterSuccess = {
                         navController.navigate(NavRoutes.Dashboard.route) {
-                            popUpTo(NavRoutes.Register.route) { inclusive = true }
+                            popUpTo(navController.graph.id) { inclusive = true }
                             launchSingleTop = true
                         }
                     },
@@ -551,7 +551,14 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             }
             composable(NavRoutes.MealPlanner.route) {
                 com.example.healtapp.features.meal.ui.MealPlannerScreen(
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onRecipePlanning = { navController.navigate(NavRoutes.MealPlanning.route) { launchSingleTop = true } },
+                )
+            }
+            composable(NavRoutes.MealPlanning.route) {
+                com.example.healtapp.features.mealplanning.MealPlanningScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenReceptoria = { navController.navigate(NavRoutes.ReceptoriaLink.route) { launchSingleTop = true } },
                 )
             }
             composable(

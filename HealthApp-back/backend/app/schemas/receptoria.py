@@ -25,7 +25,28 @@ class RecipeView(BaseModel):
     ingredients: list[RecipeIngredient] = Field(max_length=300)
     steps: list[str] = Field(max_length=300)
     updated_at: datetime
+    video_url: str | None = Field(default=None, pattern=r'^https://(?:www\.youtube\.com/watch\?v=[A-Za-z0-9_-]{11}|vkvideo\.ru/video-?[0-9]{1,20}_[0-9]{1,20})$')
     nutrition_per_serving: RecipeNutrition | None = None
+
+class RecipeSummary(BaseModel):
+    recipe_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    title: str = Field(min_length=1, max_length=255)
+    servings: int | None = Field(default=None, gt=0, le=10000)
+    time_minutes: int | None = Field(default=None, gt=0, le=100000)
+
+
+class RecipePage(BaseModel):
+    items: list[RecipeSummary] = Field(max_length=50)
+    total: int = Field(ge=0, le=10000)
+    limit: int = Field(ge=1, le=50)
+    offset: int = Field(ge=0, le=10000)
+
+
+class RecipePageQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    limit: int = Field(default=20, ge=1, le=50)
+    offset: int = Field(default=0, ge=0, le=10000)
+
 
 class RecipeStatus(BaseModel):
     enabled: bool

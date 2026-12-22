@@ -17,6 +17,7 @@ sealed class NavRoute(val route: String) {
     data object Recommendations : NavRoute("recommendations")
     data object Timeline : NavRoute("timeline")
     data object MealPlanner : NavRoute("meal_planner")
+    data object MealPlanning : NavRoute("meal_planning")
     data object ActionPlan : NavRoute("action_plan")
     data object DataPrivacy : NavRoute("data_privacy")
     data object DataImport : NavRoute("data_import")
@@ -72,6 +73,7 @@ object NavRoutes {
     val Activity = NavRoute.Activity
     val Recommendations = NavRoute.Recommendations
     val MealPlanner = NavRoute.MealPlanner
+    val MealPlanning = NavRoute.MealPlanning
     val Timeline = NavRoute.Timeline
     val ActionPlan = NavRoute.ActionPlan
     val DataPrivacy = NavRoute.DataPrivacy

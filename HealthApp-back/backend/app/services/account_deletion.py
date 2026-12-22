@@ -28,6 +28,8 @@ from app.models.hydration import HydrationRecord
 from app.models.insight import Insight
 from app.models.integration_credential import IntegrationCredential
 from app.models.meal import MealRecord
+from app.models.meal_preferences import MealPreferences
+from app.models.meal_plan_entry import MealPlanEntry
 from app.models.profile import UserProfile
 from app.models.refresh_token import RevokedRefreshToken
 from app.models.saved_dish import SavedDish
@@ -172,6 +174,8 @@ def delete_user_and_related_data(db: Session, user_id: int) -> None:
 
     db.query(SleepRecord).filter(SleepRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(MealRecord).filter(MealRecord.user_id == user_id).delete(synchronize_session=False)
+    db.query(MealPreferences).filter(MealPreferences.user_id == user_id).delete(synchronize_session=False)
+    db.query(MealPlanEntry).filter(MealPlanEntry.user_id == user_id).delete(synchronize_session=False)
     db.query(SavedDish).filter(SavedDish.user_id == user_id).delete(synchronize_session=False)
     db.query(HydrationRecord).filter(HydrationRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(ActivityRecord).filter(ActivityRecord.user_id == user_id).delete(synchronize_session=False)

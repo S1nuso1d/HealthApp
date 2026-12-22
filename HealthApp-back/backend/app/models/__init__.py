@@ -2,6 +2,8 @@ from app.models.user import User
 from app.models.profile import UserProfile
 from app.models.sleep import SleepRecord
 from app.models.meal import MealRecord
+from app.models.meal_preferences import MealPreferences
+from app.models.meal_plan_entry import MealPlanEntry
 from app.models.saved_dish import SavedDish
 from app.models.hydration import HydrationRecord
 from app.models.activity import ActivityRecord
