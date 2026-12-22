@@ -382,7 +382,6 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                             launchSingleTop = true
                         }
                     },
-                    onOpenDataImport = { navController.navigateFeature(NavRoutes.DataImport.route) },
                 )
             }
             composable(NavRoutes.DataImport.route) {

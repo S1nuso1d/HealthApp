@@ -305,15 +305,33 @@ private fun WeightTrends(history: List<WeightEntry>, period: Int) {
             (0..3).forEach { i -> Text(start.plusDays((period - 1L) * i / 3).format(formatter), style = MaterialTheme.typography.labelSmall, color = muted) }
         }
     }
-    AppCard {
-        SectionHeader("Изменения")
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(color = track)
-        Spacer(Modifier.height(12.dp))
-        val delta = if (entries.size >= 2) entries.last().weightKg - entries.first().weightKg else null
-        Text(delta?.let { (if (it > 0) "+" else "") + format(it) + " кг" } ?: "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-        Text(if (delta == null) "Нужно минимум два измерения" else "Изменение веса за период", style = MaterialTheme.typography.bodySmall, color = muted)
+    meaningfulWeightTrendDelta(entries)?.let { delta ->
+        val formatted = (if (delta > 0f) "+" else "") + format(delta) + " кг"
+        val description = if (delta > 0f) "Увеличение за период" else "Снижение за период"
+        AppCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Изменения", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(description, style = MaterialTheme.typography.bodyMedium, color = muted)
+                }
+                Text(formatted, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+        }
     }
+}
+
+internal fun meaningfulWeightTrendDelta(entries: List<WeightEntry>): Float? {
+    if (entries.size < 2) return null
+    val first = entries.first().weightKg
+    val last = entries.last().weightKg
+    if (!first.isFinite() || !last.isFinite()) return null
+    // Compare the stored measurements' decimal values, not binary Float rounding.
+    val delta = last.toString().toBigDecimal() - first.toString().toBigDecimal()
+    return delta.toFloat().takeIf { it.isFinite() && delta.abs() >= "0.05".toBigDecimal() }
 }
 
 @Composable

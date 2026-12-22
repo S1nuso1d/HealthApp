@@ -314,56 +314,70 @@ class ProfileEditViewModel @Inject constructor(
         }
     }
 
-    fun save() {
+    fun savePersonalData() = save(ProfileEditSection.Personal)
+
+    fun saveHealthTargets() = save(ProfileEditSection.Goals)
+
+    fun saveDiet() = save(ProfileEditSection.Diet)
+
+    private enum class ProfileEditSection { Personal, Goals, Diet }
+
+    private fun save(section: ProfileEditSection) {
         val state = _uiState.value
+        if (state.isLoading || state.isSaving) return
+        val personal = section == ProfileEditSection.Personal
+        val goals = section == ProfileEditSection.Goals
+        val diet = section == ProfileEditSection.Diet
         viewModelScope.launch {
             _uiState.value = state.copy(isSaving = true, error = null, success = null)
 
-            if (state.firstName.isBlank()) {
+            if (personal && state.firstName.isBlank()) {
                 _uiState.value = state.copy(isSaving = false, error = "Укажите имя")
                 return@launch
             }
-            if (state.lastName.isBlank()) {
+            if (personal && state.lastName.isBlank()) {
                 _uiState.value = state.copy(isSaving = false, error = "Укажите фамилию")
                 return@launch
             }
 
-            val ageYears = AgeUtils.ageFromBirthDate(state.birthDate)
-                ?: state.age.toIntOrNull()
+            val previous = cachedProfile
+            val previousBirthDate = previous?.birth_date?.take(10)
+                ?: previous?.age?.let(AgeUtils::estimatedBirthDateFromAge)
+            val birthDate = state.birthDate.trim().take(10)
+                .takeIf { personal && it.isNotBlank() && it != previousBirthDate }
+            val weightKg = state.weight.toFloatOrNull()
+                ?.takeIf { personal && it != previous?.weight_kg }
 
+            // Only submit fields owned by the active form. In particular, resending
+            // profile demographics would recalculate unrelated nutrition targets.
             val result = updateProfileUseCase(
-                firstName = state.firstName.trim().ifBlank { null },
-                lastName = state.lastName.trim().ifBlank { null },
-                nickname = state.nickname.trim().ifBlank { null },
-                age = ageYears,
-                birthDate = state.birthDate.trim().take(10).ifBlank { null },
-                sex = state.sex,
-                heightCm = state.height.toFloatOrNull(),
-                weightKg = state.weight.toFloatOrNull(),
-                goal = state.goal,
-                activityLevel = state.activityLevel,
-                targetSleepHours = state.targetSleep.toFloatOrNull(),
-                targetWaterMl = state.targetWater.toFloatOrNull(),
-                targetSteps = state.targetSteps.toIntOrNull()?.takeIf { it >= 1000 },
-                targetDailyCalories = state.targetCalories.toIntOrNull(),
-                targetProteinG = state.targetProtein.toFloatOrNull(),
-                targetFatG = state.targetFat.toFloatOrNull(),
-                targetCarbsG = state.targetCarbs.toFloatOrNull(),
-                isVegetarian = state.isVegetarian,
-                hasAllergies = state.hasAllergies,
-                allergiesText = if (state.hasAllergies) state.allergiesText.trim().take(500).ifBlank { null } else null,
+                firstName = state.firstName.trim().takeIf { personal && it.isNotBlank() },
+                lastName = state.lastName.trim().takeIf { personal && it.isNotBlank() },
+                nickname = state.nickname.trim().takeIf { personal && it.isNotBlank() },
+                age = birthDate?.let(AgeUtils::ageFromBirthDate),
+                birthDate = birthDate,
+                sex = state.sex.takeIf { personal && it != (previous?.sex ?: Constants.Sex.MALE) },
+                heightCm = state.height.toFloatOrNull()?.takeIf { personal && it != previous?.height_cm },
+                weightKg = weightKg,
+                targetSleepHours = state.targetSleep.toFloatOrNull()?.takeIf { goals },
+                targetWaterMl = state.targetWater.toFloatOrNull()?.takeIf { goals },
+                targetSteps = state.targetSteps.toIntOrNull()?.takeIf { goals && it >= 1000 },
+                isVegetarian = state.isVegetarian.takeIf { diet },
+                hasAllergies = state.hasAllergies.takeIf { diet },
+                allergiesText = state.allergiesText.trim().take(500)
+                    .takeIf { diet && state.hasAllergies && it.isNotBlank() },
             )
 
             result.onSuccess { profile ->
                 cachedProfile = profile
                 tokenStorage.setUserId(profile.user_id)
-                val newWeight = state.weight.toFloatOrNull()
+                val newWeight = weightKg
                 val previousWeight = savedWeightKg
                 if (newWeight != null && (previousWeight == null || kotlin.math.abs(newWeight - previousWeight) > 0.05f)) {
                     weightHistoryStore.append(newWeight)
                 }
                 savedWeightKg = newWeight ?: previousWeight
-                weightHistoryStore.markWeeklyPromptShown()
+                if (personal) weightHistoryStore.markWeeklyPromptShown()
                 val ageStr = AgeUtils.ageFromBirthDate(state.birthDate)?.toString()
                     ?: profile.age?.toString()
                     ?: state.age
@@ -378,7 +392,7 @@ class ProfileEditViewModel @Inject constructor(
                         ?: state.birthDate.trim().take(10),
                     age = ageStr,
                     weightHistory = weightHistoryStore.loadEntries(),
-                    weightWeeklyReminder = null,
+                    weightWeeklyReminder = if (personal) null else state.weightWeeklyReminder,
                 )
                 AppRefreshBus.notifyDataChanged()
             }.onFailure { t ->

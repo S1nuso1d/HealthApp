@@ -36,7 +36,6 @@ import com.example.healtapp.features.settings.ui.components.SettingsInfoText
 fun DataPrivacyScreen(
     onBack: () -> Unit,
     onAccountDeleted: () -> Unit = {},
-    onOpenDataImport: () -> Unit = {},
 ) {
     val viewModel: DataPrivacyViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -102,31 +101,6 @@ fun DataPrivacyScreen(
                     "• Использовать отдельный пароль для приложения.\n" +
                     "• На новом телефоне войти в тот же аккаунт — данные подтянутся с сервера.",
             )
-        }
-
-        FeatureSectionTitle(
-            title = "Перенос данных",
-            subtitle = "Импорт файлов и экспорт отчёта",
-        )
-
-        FeatureGlassCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                SettingsInfoText(
-                    text = "Импорт CSV открывается отдельно. Экспорт создаёт отчёт и откроет системное меню «Поделиться».",
-                )
-                AppButton(
-                    text = "Открыть импорт",
-                    onClick = onOpenDataImport,
-                    isSecondary = true,
-                )
-                uiState.exportError?.let { FeatureInlineNotice(text = it, isError = true) }
-                AppButton(
-                    text = if (uiState.isExportingReport) "Готовим отчёт…" else "Экспорт отчёта",
-                    enabled = !uiState.isExportingReport,
-                    onClick = viewModel::exportHealthReport,
-                    isSecondary = true,
-                )
-            }
         }
 
         FeatureSectionTitle(

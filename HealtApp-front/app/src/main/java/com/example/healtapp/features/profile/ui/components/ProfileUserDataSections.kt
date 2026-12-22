@@ -28,8 +28,6 @@ import com.example.healtapp.core.ui.components.DatePickerField
 import com.example.healtapp.core.ui.theme.chipSelectedColor
 import com.example.healtapp.core.ui.theme.themedCardBlue
 import com.example.healtapp.core.ui.theme.themedCardMint
-import com.example.healtapp.features.onboarding.ui.components.ActivityLevelSelector
-import com.example.healtapp.features.onboarding.ui.components.GoalSelector
 import com.example.healtapp.features.profile.presentation.ProfileEditUiState
 
 @Composable
@@ -118,40 +116,6 @@ fun ProfilePersonalDataFields(
                 onClick = onSave,
             )
         }
-    }
-}
-
-@Composable
-fun ProfileGoalsHabitsFields(
-    uiState: ProfileEditUiState,
-    onGoalChange: (String) -> Unit,
-    onActivityLevelChange: (String) -> Unit,
-    onSave: () -> Unit,
-    includeSave: Boolean = true,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(
-            text = "Цель и уровень активности",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        GoalSelector(
-            selectedGoal = uiState.goal.ifBlank { Constants.Goals.IMPROVE_ENERGY },
-            onGoalSelected = onGoalChange,
-        )
-        ActivityLevelSelector(
-            selected = uiState.activityLevel.ifBlank { Constants.ActivityLevel.MEDIUM },
-            onSelected = onActivityLevelChange,
-        )
-        if (includeSave) AppButton(
-            text = when {
-                uiState.isSaving -> "Сохраняем..."
-                uiState.isLoading -> "Загрузка..."
-                else -> "Сохранить"
-            },
-            enabled = !uiState.isSaving && !uiState.isLoading && !uiState.isChangingPassword,
-            onClick = onSave,
-        )
     }
 }
 

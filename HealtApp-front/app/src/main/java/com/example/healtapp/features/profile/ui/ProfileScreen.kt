@@ -2,12 +2,9 @@ package com.example.healtapp.features.profile.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.text.style.TextAlign
@@ -111,7 +108,6 @@ import com.example.healtapp.features.profile.ui.components.ProfileWeightDetail
 import com.example.healtapp.features.profile.ui.components.ProfileBodyStatsCard
 import com.example.healtapp.features.profile.ui.components.ProfileFormSheet
 import com.example.healtapp.features.profile.ui.components.ProfileGoalsEditSheet
-import com.example.healtapp.features.profile.ui.components.ProfileGoalsHabitsFields
 import com.example.healtapp.features.profile.ui.components.ProfileGoalsStrip
 import com.example.healtapp.features.profile.ui.components.ProfileHeroBlock
 import com.example.healtapp.features.profile.ui.components.ProfileLogoutCard
@@ -324,7 +320,6 @@ fun ProfileScreen(
                     }
                 } else Spacer(Modifier.size(48.dp))
                 Text(when (page) {
-                    "settings" -> "Настройки"
                     "body" -> "Показатели здоровья"
                     "weight" -> "Вес"
                     "health" -> "Здоровье"
@@ -332,11 +327,7 @@ fun ProfileScreen(
                     else -> "Профиль"
                 }, Modifier.weight(1f), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (page == "home") {
-                    IconButton(onClick = { page = "settings" }, modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .25f), CircleShape)) {
-                        Icon(Icons.Outlined.Settings, "Настройки")
-                    }
-                } else Spacer(Modifier.size(48.dp))
+                Spacer(Modifier.size(48.dp))
             }
             if (page == "weight" && weightTab == 1) {
                 val end = java.time.LocalDate.now()
@@ -424,30 +415,24 @@ fun ProfileScreen(
                         ProfileNavLink(Icons.Filled.Group, "Сообщество", onClick = { page = "community" }, showDivider = false, grouped = true)
                         ProfileNavLink(Icons.Filled.EmojiEvents, "Достижения", onClick = onOpenAchievements, showDivider = false, grouped = true)
                     }
-                    ProfileSectionTitle("Аккаунт")
+                    ProfileSectionTitle("Персонализация")
                     AppCard {
-                        ProfileNavLink(Icons.Filled.Description, "Конфиденциальность", onClick = onOpenDataPrivacy, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
+                        ProfileNavLink(Icons.Filled.Notifications, "Уведомления", onClick = onOpenNotifications, showDivider = false, grouped = true)
                     }
+                    ProfileSectionTitle("Безопасность и данные")
+                    ProfileAccountGroup(
+                        uiState, onOpenDataPrivacy, { showPasswordSheet = true }, onOpenServerConnection,
+                        { FeatureGuidePrefs.requestShowAllAgain(context); showGuide = true },
+                        { viewModel.logout(onLogout) },
+                    )
                 }
                 "body" -> ProfileBodyStatsCard(heightCm = uiState.height, weightKg = uiState.weight, weightHistory = uiState.weightHistory, weightWeeklyReminder = uiState.weightWeeklyReminder, age = uiState.age, onOpenWeight = { weightTab = 0; page = "weight" })
                 "weight" -> ProfileWeightDetail(uiState.weight, uiState.weightHistory, uiState.height, uiState.age, weightTab, { weightTab = it }, weightPeriod)
                 "health" -> ProfileHealthTab(uiState, onOpenPills, onOpenCycle, onOpenNotifications) {
                     viewModel.onSyncHealthConnectClicked { requestHealthPermissions.launch(it) }
                 }
-                "community" -> ProfileCircleTab(onOpenCommunity, onOpenAchievements, onOpenFriends, onOpenClubs)
-                "settings" -> {
-                    ProfileSectionTitle("Персонализация")
-                    AppCard {
-                        ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
-                        ProfileNavLink(Icons.Filled.Notifications, "Уведомления", onClick = onOpenNotifications, showDivider = false, grouped = true)
-                    }
-
-                    ProfileSectionTitle("Безопасность и данные")
-                    ProfileMoreTab(uiState, onOpenDataPrivacy, { showPasswordSheet = true },
-                        onOpenServerConnection, onOpenIntegrations,
-                        { FeatureGuidePrefs.requestShowAllAgain(context); showGuide = true },
-                        { viewModel.logout(onLogout) })
-                }
+                "community" -> ProfileCircleTab(onOpenCommunity, onOpenFriends, onOpenClubs)
             }
         }
 
@@ -467,16 +452,7 @@ fun ProfileScreen(
             onStepsChange = viewModel::updateTargetSteps,
             onSave = {
                 goalsSavePending = true
-                viewModel.save()
-            },
-            additionalFields = {
-                ProfileGoalsHabitsFields(
-                    uiState = uiState,
-                    onGoalChange = viewModel::updateGoal,
-                    onActivityLevelChange = viewModel::updateActivityLevel,
-                    onSave = {},
-                    includeSave = false,
-                )
+                viewModel.saveHealthTargets()
             },
         )
 
@@ -500,7 +476,7 @@ fun ProfileScreen(
                 onAllergiesTextChange = viewModel::updateAllergiesText,
                 onSave = {
                     pendingFormSheet = true
-                    viewModel.save()
+                    viewModel.savePersonalData()
                 },
             )
         }
@@ -515,7 +491,7 @@ fun ProfileScreen(
                 onIsVegetarianChange = viewModel::updateIsVegetarian,
                 onHasAllergiesChange = viewModel::updateHasAllergies,
                 onAllergiesTextChange = viewModel::updateAllergiesText,
-                onSave = { pendingFormSheet = true; viewModel.save() },
+                onSave = { pendingFormSheet = true; viewModel.saveDiet() },
             )
         }
 
@@ -628,7 +604,6 @@ private fun ProfileHealthTab(
 @Composable
 private fun ProfileCircleTab(
     onOpenCommunity: () -> Unit,
-    onOpenAchievements: () -> Unit,
     onOpenFriends: () -> Unit,
     onOpenClubs: () -> Unit,
 ) {
@@ -649,28 +624,20 @@ private fun ProfileCircleTab(
             )
             ProfileNavLink(
                 icon = Icons.Filled.Groups,
-                title = "Клубы",
+                title = "Каналы",
                 subtitle = "Обсуждения, опросы и достижения",
                 onClick = onOpenClubs,
-                showDivider = false,
-            )
-            ProfileNavLink(
-                icon = Icons.Filled.EmojiEvents,
-                title = "Достижения",
-                subtitle = "Серии, цели и рекорды",
-                onClick = onOpenAchievements,
                 showDivider = false,
             )
     }
 }
 
 @Composable
-private fun ProfileMoreTab(
+private fun ProfileAccountGroup(
     uiState: ProfileEditUiState,
     onOpenDataPrivacy: () -> Unit,
     onChangePassword: () -> Unit,
     onOpenServerConnection: () -> Unit,
-    onOpenIntegrations: () -> Unit,
     onShowGuides: () -> Unit,
     onLogout: () -> Unit,
 ) {
@@ -678,7 +645,7 @@ private fun ProfileMoreTab(
             ProfileNavLink(
                 icon = Icons.Filled.Description,
                 title = "Конфиденциальность",
-                subtitle = "Управление данными и экспортом",
+                subtitle = "Политика, разрешения и удаление аккаунта",
                 onClick = onOpenDataPrivacy,
                 showDivider = false,
                 grouped = true,
@@ -687,14 +654,6 @@ private fun ProfileMoreTab(
                 icon = Icons.Filled.Lock,
                 title = "Пароль",
                 onClick = onChangePassword,
-                showDivider = false,
-                grouped = true,
-            )
-            ProfileNavLink(
-                icon = Icons.Filled.Watch,
-                title = "Устройства и интеграции",
-                subtitle = "Health Connect и подключённые сервисы",
-                onClick = onOpenIntegrations,
                 showDivider = false,
                 grouped = true,
             )
@@ -707,7 +666,7 @@ private fun ProfileMoreTab(
                     showDivider = false,
                     grouped = true,
                 )
-                }
+            }
             ProfileNavLink(
                 icon = Icons.AutoMirrored.Filled.MenuBook,
                 title = "Обучение по разделам",
