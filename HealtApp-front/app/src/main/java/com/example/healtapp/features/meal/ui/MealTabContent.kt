@@ -77,6 +77,31 @@ fun MealTabContent(
     openFoodCamera: Boolean = false,
     onManageDishes: () -> Unit,
 ) {
+    val accent = com.example.healtapp.core.ui.theme.areaFoodColor()
+    val scheme = MaterialTheme.colorScheme
+    val onAccent = if (com.example.healtapp.core.ui.theme.isAppDarkTheme())
+        androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+    MaterialTheme(colorScheme = scheme.copy(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
+        onPrimaryContainer = scheme.onSurface,
+        secondary = accent,
+        onSecondary = onAccent,
+        secondaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
+        onSecondaryContainer = scheme.onSurface,
+    )) {
+        MealTabContentBody(snackbarHostState, onOpenPlanner, openFoodCamera, onManageDishes)
+    }
+}
+
+@Composable
+private fun MealTabContentBody(
+    snackbarHostState: SnackbarHostState,
+    onOpenPlanner: () -> Unit,
+    openFoodCamera: Boolean,
+    onManageDishes: () -> Unit,
+) {
     val water: com.example.healtapp.features.hydration.presentation.HydrationViewModel = hiltViewModel()
     val hydration by water.uiState.collectAsStateWithLifecycle()
     val mealViewModel: MealViewModel = hiltViewModel()

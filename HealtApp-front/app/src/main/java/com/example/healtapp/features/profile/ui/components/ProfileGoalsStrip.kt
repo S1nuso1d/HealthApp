@@ -47,7 +47,7 @@ fun ProfileGoalsStrip(
     val steps = targetSteps.toIntOrNull()?.let { "%,d".format(it).replace(',', '\u00A0') } ?: "—"
 
     AppCard(
-        modifier = Modifier.clickable(onClick = onEditClick),
+        animateEnter = false,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
@@ -55,7 +55,7 @@ fun ProfileGoalsStrip(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(Modifier.weight(1f)) {
                     Text(
                         text = "Твои цели",
                         style = MaterialTheme.typography.titleMedium,
@@ -66,32 +66,9 @@ fun ProfileGoalsStrip(
                     Icon(Icons.Outlined.Edit, contentDescription = "Изменить цели")
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ProfileGoalChip(
-                    icon = Icons.Filled.Bedtime,
-                    label = "Сон",
-                    value = "$sleep ч",
-                    gradient = metricIconGradient(themedCardLavender()),
-                    modifier = Modifier.weight(1f),
-                )
-                ProfileGoalChip(
-                    icon = Icons.Filled.WaterDrop,
-                    label = "Вода",
-                    value = "$water мл",
-                    gradient = metricIconGradient(themedCardBlue()),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            ProfileGoalChip(
-                icon = Icons.AutoMirrored.Filled.DirectionsWalk,
-                label = "Шаги",
-                value = steps,
-                gradient = metricIconGradient(themedCardMint(), mintTint = true),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            ProfileGoalChip(Icons.Filled.Bedtime, "Сон", "$sleep ч", metricIconGradient(themedCardLavender()))
+            ProfileGoalChip(Icons.Filled.WaterDrop, "Вода", "$water мл", metricIconGradient(themedCardBlue()))
+            ProfileGoalChip(Icons.AutoMirrored.Filled.DirectionsWalk, "Шаги", steps, metricIconGradient(themedCardMint(), mintTint = true))
         }
     }
 }
@@ -104,30 +81,17 @@ private fun ProfileGoalChip(
     gradient: List<androidx.compose.ui.graphics.Color>,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
+    Row(
+        modifier = modifier.fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(Brush.linearGradient(gradient))
-            .padding(horizontal = 10.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(value, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End,
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
     }
 }

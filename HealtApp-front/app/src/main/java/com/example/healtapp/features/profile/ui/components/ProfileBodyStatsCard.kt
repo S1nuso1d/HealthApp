@@ -1,58 +1,38 @@
 package com.example.healtapp.features.profile.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.floor
+import kotlin.math.ceil
+import java.util.Locale
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.healtapp.R
-import com.example.healtapp.data.preferences.GentleMode
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.Size
+import java.time.format.DateTimeFormatter
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.common.BmiHelper
-import com.example.healtapp.core.common.LocaleRu
-import com.example.healtapp.data.preferences.WeightEntry
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.SectionHeader
-import com.example.healtapp.core.ui.theme.bmiCategoryColor
-import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.components.NumericRingField
+import com.example.healtapp.data.preferences.GentleMode
+import com.example.healtapp.data.preferences.WeightEntry
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private val chartDateFormatter = DateTimeFormatter.ofPattern("dd.MM", LocaleRu)
-
-private data class BmiPoint(
-    val date: String,
-    val bmi: Float,
-)
 
 @Composable
 fun ProfileBodyStatsCard(
@@ -61,471 +41,293 @@ fun ProfileBodyStatsCard(
     weightHistory: List<WeightEntry> = emptyList(),
     weightWeeklyReminder: String? = null,
     modifier: Modifier = Modifier,
+    age: String = "",
+    onOpenWeight: (() -> Unit)? = null,
 ) {
     val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
     if (gentle) {
-        // «Мягкий режим»: вместо веса, ИМТ и графика — спокойное пояснение
-        com.example.healtapp.core.ui.components.AppCard(modifier = modifier) {
-            Text(
-                text = stringResource(R.string.gentle_body_hidden),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        AppCard(modifier = modifier) { Text("Показатели тела скрыты") }
         return
     }
-    val height = BmiHelper.parseMetric(heightCm)
-    val weight = BmiHelper.parseMetric(weightKg)
-    val bmi = BmiHelper.calculate(height, weight)
-    val range = height?.let { BmiHelper.healthyWeightRangeKg(it) }
-    val recentWeights = weightHistory.takeLast(8)
-    val bmiPoints = buildBmiPoints(height, recentWeights, bmi?.value)
-    val showWeightTrend = recentWeights.size >= 2
-
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AppCard {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                SectionHeader(
-                    title = "Показатели тела",
-                    subtitle = "Рост, вес и ИМТ",
-                )
-
-                weightWeeklyReminder?.let { reminder ->
-                    Text(
-                        text = reminder,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    VerticalBmiChart(
-                        points = bmiPoints,
-                        currentCategory = bmi?.category,
-                        modifier = Modifier.width(96.dp),
-                    )
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        MetricLine(label = "Рост", value = if (heightCm.isBlank()) "—" else "$heightCm см")
-                        MetricLine(label = "Вес", value = if (weightKg.isBlank()) "—" else "$weightKg кг")
-                        if (bmi != null) {
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = "ИМТ ${BmiHelper.formatValue(bmi.value)}",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                    Text(
-                                        text = bmi.labelRu,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
-                            Text(
-                                text = bmi.hintRu,
-                                modifier = Modifier.fillMaxWidth(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            range?.let { (lo, hi) ->
-                                Text(
-                                    text = "Норма веса: ${"%.0f".format(lo)}–${"%.0f".format(hi)} кг",
-                                    modifier = Modifier.fillMaxWidth(),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            Text(
-                                text = "Укажите рост и вес в «Основных данных».",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+    val bmi = BmiHelper.calculate(BmiHelper.parseMetric(heightCm), BmiHelper.parseMetric(weightKg))
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        AppCard(animateEnter = false) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Показатели тела")
+                MetricLine("Рост", heightCm.ifBlank { "—" } + " см")
+                if (bmi != null) {
+                    BmiScale(bmi, (age.toIntOrNull() ?: 0) >= 20)
+                } else {
+                    MetricLine("ИМТ", "—")
                 }
             }
         }
-
-        if (showWeightTrend) {
-            AppCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SectionHeader(
-                        title = "Изменение веса",
-                        subtitle = "После обновления данных в профиле",
-                    )
-                    WeightTrendChart(
-                        entries = recentWeights,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
-                            .padding(horizontal = 10.dp, vertical = 10.dp),
-                    )
+        AppCard(onClick = onOpenWeight, animateEnter = false) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader("Вес")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(weightKg.ifBlank { "—" } + " кг", style = MaterialTheme.typography.headlineMedium)
+                        Text(weightHistory.maxByOrNull { it.date }?.takeIf { it.weightKg == BmiHelper.parseMetric(weightKg) }?.date ?: "Текущий вес", style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (onOpenWeight != null) Text("›", style = MaterialTheme.typography.headlineMedium)
                 }
+                WeightSparkline(weightHistory.sortedBy { it.date }.takeLast(8), Modifier.fillMaxWidth().height(88.dp), BmiHelper.parseMetric(weightKg))
+                weightWeeklyReminder?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
     }
 }
 
-private fun buildBmiPoints(
-    heightCm: Float?,
-    weightEntries: List<WeightEntry>,
-    currentBmi: Float?,
-): List<BmiPoint> {
-    if (heightCm == null || heightCm <= 0f) return emptyList()
-    val fromHistory = weightEntries.mapNotNull { entry ->
-        BmiHelper.calculate(heightCm, entry.weightKg)?.value?.let { value ->
-            BmiPoint(entry.date, value)
+private fun bmiColor(category: BmiHelper.Category): Color = when (category) {
+    BmiHelper.Category.UNDERWEIGHT -> Color(0xFF397EBA)
+    BmiHelper.Category.NORMAL -> Color(0xFF25855B)
+    BmiHelper.Category.OVERWEIGHT -> Color(0xFFB36B16)
+    BmiHelper.Category.OBESE -> Color(0xFFC64C4C)
+}
+
+@Composable
+private fun BmiScale(bmi: BmiHelper.Result, adult: Boolean) {
+    val colors = listOf(Color(0xFF40A9E8), Color(0xFF30C96B), Color(0xFFFFBE00), Color(0xFFFF8900))
+    val names = listOf("Недостаток веса", "Норма", "Лишний вес", "Ожирение")
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val marker = MaterialTheme.colorScheme.onSurface
+    val neutral = MaterialTheme.colorScheme.outlineVariant
+    val surface = MaterialTheme.colorScheme.surface
+    val position = when {
+        bmi.value < 18.5f -> .25f * ((bmi.value - 12f) / 6.5f).coerceIn(0f, 1f)
+        bmi.value < 25f -> .25f + .29f * (bmi.value - 18.5f) / 6.5f
+        bmi.value < 30f -> .54f + .21f * (bmi.value - 25f) / 5f
+        else -> .75f + .25f * ((bmi.value - 30f) / 10f).coerceIn(0f, 1f)
+    }
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(BmiHelper.formatValue(bmi.value), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            Text("ИМТ", style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        Box(Modifier.width(1.dp).height(42.dp).background(neutral))
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(if (adult) bmi.labelRu else "Не определён", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = if (adult) bmiColor(bmi.category) else marker)
+            Text("Уровень", style = MaterialTheme.typography.bodySmall, color = muted)
         }
     }
-    if (fromHistory.isNotEmpty()) return fromHistory
-    return currentBmi?.let { listOf(BmiPoint(LocalDate.now().toString(), it)) } ?: emptyList()
+    HorizontalDivider(color = neutral)
+    Spacer(Modifier.height(8.dp))
+    Canvas(Modifier.fillMaxWidth().height(34.dp)) {
+        val pad = 7.dp.toPx()
+        val w = (size.width - 2 * pad).coerceAtLeast(1f)
+        val y = 12.dp.toPx()
+        val h = 20.dp.toPx()
+        val radius = h / 2f
+        drawRoundRect(if (adult) colors.last() else neutral, Offset(pad, y), Size(w, h), androidx.compose.ui.geometry.CornerRadius(radius))
+        if (adult) {
+            drawRoundRect(colors[0], Offset(pad, y), Size(w * .25f, h), androidx.compose.ui.geometry.CornerRadius(radius))
+            drawRect(colors[0], Offset(pad + radius, y), Size((w * .25f - radius).coerceAtLeast(0f), h))
+            drawRect(colors[1], Offset(pad + w * .25f, y), Size(w * .29f, h))
+            drawRect(colors[2], Offset(pad + w * .54f, y), Size(w * .21f, h))
+            listOf(.25f, .54f, .75f).forEach { f -> drawLine(surface, Offset(pad + w*f, y), Offset(pad + w*f, y+h), 1.5.dp.toPx()) }
+        }
+        val x = pad + w * position
+        val arrow = Path().apply { moveTo(x-5.dp.toPx(), 2.dp.toPx()); lineTo(x+5.dp.toPx(), 2.dp.toPx()); lineTo(x, y); close() }
+        drawPath(arrow, marker)
+    }
+    if (adult) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(20.dp)) {
+            val w = maxWidth - 14.dp
+            listOf(.25f to "18,5", .54f to "25,0", .75f to "30,0").forEach { (f, label) ->
+                Text(label, Modifier.offset(x = 7.dp + w*f - 18.dp).width(36.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall, color = muted)
+            }
+        }
+        for (row in 0..1) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (i in row*2..row*2+1) {
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(10.dp).background(colors[i], RoundedCornerShape(3.dp)))
+                        Text(names[i], style = MaterialTheme.typography.labelSmall, color = muted)
+                    }
+                }
+            }
+        }
+    } else {
+        Text("Для определения уровня необходим возраст от 20 лет", style = MaterialTheme.typography.labelSmall, color = muted)
+    }
 }
 
 @Composable
 private fun MetricLine(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.titleMedium)
     }
-}
-
-private const val HEALTHY_BMI_LO = 18.5f
-private const val HEALTHY_BMI_HI = 24.9f
-
-private data class BmiChartRange(
-    val min: Float,
-    val max: Float,
-) {
-    val span: Float get() = (max - min).coerceAtLeast(1f)
-
-    fun fraction(value: Float): Float = ((value - min) / span).coerceIn(0f, 1f)
-}
-
-private fun computeBmiChartRange(values: List<Float>): BmiChartRange {
-    val dataMin = values.minOrNull() ?: HEALTHY_BMI_LO
-    val dataMax = values.maxOrNull() ?: HEALTHY_BMI_HI
-    val margin = 2.5f
-    var min = minOf(dataMin, HEALTHY_BMI_LO) - margin
-    var max = maxOf(dataMax, HEALTHY_BMI_HI) + margin
-    if (max - min < 12f) {
-        val center = (max + min) / 2f
-        min = center - 6f
-        max = center + 6f
-    }
-    return BmiChartRange(
-        min = min.coerceAtLeast(12f),
-        max = max.coerceAtMost(42f),
-    )
 }
 
 @Composable
-private fun VerticalBmiChart(
-    points: List<BmiPoint>,
-    currentCategory: BmiHelper.Category?,
-    modifier: Modifier = Modifier,
-) {
-    val values = points.map { it.bmi }
-    if (values.isEmpty()) {
-        Box(
-            modifier = modifier
-                .clip(RoundedCornerShape(16.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("—", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun WeightSparkline(entries: List<WeightEntry>, modifier: Modifier, currentWeight: Float? = null) {
+    val valid = entries.filter { it.weightKg.isFinite() && it.weightKg > 0 && runCatching { LocalDate.parse(it.date) }.isSuccess }.sortedBy { it.date }
+    val recorded = valid.map { it.weightKg }
+    val values = recorded.ifEmpty { listOfNotNull(currentWeight?.takeIf { it.isFinite() && it > 0f }) }
+    val color = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Column {
+    Canvas(modifier) {
+        val pad = 5.dp.toPx()
+        for (fraction in listOf(.2f, .5f, .8f)) {
+            val y = size.height * fraction
+            drawLine(track, Offset(pad, y), Offset(size.width - pad, y), 1.dp.toPx())
         }
+        val lo = values.minOrNull() ?: return@Canvas
+        val hi = values.maxOrNull() ?: return@Canvas
+        val span = (hi - lo).coerceAtLeast(.5f)
+        val points = values.mapIndexed { i, v -> Offset(if (values.size == 1) size.width / 2f else pad + (size.width - 2*pad) * i / values.lastIndex, size.height/2 - (v - (hi+lo)/2)/span * (size.height-2*pad)) }
+        if (points.size > 1) {
+            val area = Path().apply {
+                moveTo(points.first().x, size.height - pad)
+                points.forEach { lineTo(it.x, it.y) }
+                lineTo(points.last().x, size.height - pad)
+                close()
+            }
+            drawPath(area, Brush.verticalGradient(listOf(color.copy(alpha = .26f), color.copy(alpha = 0f))))
+        }
+        points.zipWithNext().forEach { (a,b) -> drawLine(color,a,b, 2.dp.toPx(), StrokeCap.Round) }
+        points.forEach { drawCircle(color, 3.dp.toPx(), it) }
+    }
+    if (valid.isNotEmpty()) {
+        val format = DateTimeFormatter.ofPattern("dd.MM")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = if (valid.size == 1) Arrangement.Center else Arrangement.SpaceBetween) {
+            Text(LocalDate.parse(valid.first().date).format(format), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (valid.size > 1) Text(LocalDate.parse(valid.last().date).format(format), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    }
+}
+
+@Composable
+fun ProfileWeightDetail(weight: String, history: List<WeightEntry>, height: String, age: String, tab: Int = 0, onTabChange: (Int) -> Unit = {}, period: Int = 30) {
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
+    if (gentle) return
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(18.dp)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        listOf("Последний", "Тренды").forEachIndexed { i, label ->
+            Surface(onClick = { onTabChange(i) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), color = if (tab == i) MaterialTheme.colorScheme.surface else Color.Transparent) {
+                Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) { Text(label, fontWeight = if (tab == i) FontWeight.SemiBold else FontWeight.Normal) }
+            }
+        }
+    }
+    if (tab == 1) {
+        WeightTrends(history, period)
         return
     }
-
-    val chartRange = computeBmiChartRange(values)
-    val currentBmi = values.last()
-    val gradient = brandingGradient()
-    val markerColor = when {
-        currentCategory != null -> bmiCategoryColor(currentCategory)
-        else -> gradient.first()
+    AppCard {
+        Text(weight.ifBlank { "—" } + " кг", style = MaterialTheme.typography.displaySmall)
+        Text(history.maxByOrNull { it.date }?.takeIf { it.weightKg == BmiHelper.parseMetric(weight) }?.date ?: "Текущий вес")
+        WeightSparkline(history.sortedBy { it.date }.takeLast(8), Modifier.fillMaxWidth().height(100.dp), BmiHelper.parseMetric(weight))
     }
-    val axisColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp)
-    val axisLabels = buildBmiAxisLabels(chartRange)
-
-    Surface(
-        modifier = modifier.heightIn(min = 148.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-    ) {
-        Column(
-            modifier = Modifier
-                .height(148.dp)
-                .padding(horizontal = 4.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = markerColor.copy(alpha = 0.18f),
-            ) {
-                Text(
-                    text = BmiHelper.formatValue(currentBmi),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = markerColor,
-                    textAlign = TextAlign.Center,
-                )
+    val bmi = BmiHelper.calculate(height, weight)
+    val adult = (age.toIntOrNull() ?: 0) >= 20
+    val range = if (adult) BmiHelper.parseMetric(height)?.let { BmiHelper.healthyWeightRangeKg(it) } else null
+    AppCard {
+        SectionHeader("Состав тела")
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(range?.let { "%.0f–%.0f кг".format(it.first, it.second) } ?: "—", style = MaterialTheme.typography.titleLarge)
+                Text("Диапазон веса", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .width(30.dp)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    axisLabels.forEach { label ->
-                        Text(
-                            text = label,
-                            style = labelStyle,
-                            color = axisColor,
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Clip,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .padding(start = 4.dp),
-                ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val trackWidth = size.width * 0.42f
-                        val trackLeft = (size.width - trackWidth) / 2f
-                        val chartHeight = size.height
-
-                        fun yFor(value: Float): Float =
-                            chartHeight * (1f - chartRange.fraction(value))
-
-                        drawRoundRect(
-                            color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.4f),
-                            topLeft = Offset(trackLeft, 0f),
-                            size = Size(trackWidth, chartHeight),
-                            cornerRadius = CornerRadius(trackWidth / 2f, trackWidth / 2f),
-                        )
-
-                        val healthyTop = yFor(HEALTHY_BMI_HI)
-                        val healthyBottom = yFor(HEALTHY_BMI_LO)
-                        drawRoundRect(
-                            color = androidx.compose.ui.graphics.Color(0xFF7AD9B6).copy(alpha = 0.45f),
-                            topLeft = Offset(trackLeft, healthyTop),
-                            size = Size(trackWidth, (healthyBottom - healthyTop).coerceAtLeast(6f)),
-                            cornerRadius = CornerRadius(8f, 8f),
-                        )
-
-                        listOf(HEALTHY_BMI_LO, HEALTHY_BMI_HI).forEach { tick ->
-                            val y = yFor(tick)
-                            drawLine(
-                                color = axisColor.copy(alpha = 0.35f),
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = 1f,
-                            )
-                        }
-
-                        values.forEachIndexed { index, value ->
-                            val y = yFor(value)
-                            val isLast = index == values.lastIndex
-                            drawCircle(
-                                color = if (isLast) markerColor else gradient.last().copy(alpha = 0.8f),
-                                radius = if (isLast) 6.dp.toPx() else 4.dp.toPx(),
-                                center = Offset(size.width / 2f, y),
-                            )
-                            if (isLast) {
-                                drawCircle(
-                                    color = androidx.compose.ui.graphics.Color.White,
-                                    radius = 2.5.dp.toPx(),
-                                    center = Offset(size.width / 2f, y),
-                                )
-                            }
-                        }
-                    }
-                }
+            Box(Modifier.width(1.dp).height(44.dp).background(MaterialTheme.colorScheme.outlineVariant))
+            Column(Modifier.weight(1f).padding(start = 16.dp)) {
+                val tint = if (adult && bmi != null) bmiColor(bmi.category) else MaterialTheme.colorScheme.onSurface
+                Text(bmi?.let { BmiHelper.formatValue(it.value) } ?: "—", style = MaterialTheme.typography.titleLarge, color = tint)
+                Text(if (adult && bmi != null) "ИМТ · ${bmi.labelRu}" else "ИМТ", style = MaterialTheme.typography.labelSmall, color = tint)
             }
-
-            Text(
-                text = "ИМТ",
-                style = labelStyle,
-                color = axisColor,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
         }
     }
-}
-
-private fun buildBmiAxisLabels(range: BmiChartRange): List<String> {
-    return listOf(
-        "%.0f".format(range.max),
-        "%.0f".format(HEALTHY_BMI_HI),
-        "%.0f".format(HEALTHY_BMI_LO),
-        "%.0f".format(range.min),
-    )
 }
 
 @Composable
-private fun WeightTrendChart(
-    entries: List<WeightEntry>,
-    modifier: Modifier = Modifier,
-) {
-    if (entries.size < 2) return
-
-    val weights = entries.map { it.weightKg }
-    val minW = weights.minOrNull() ?: return
-    val maxW = weights.maxOrNull() ?: return
-    val midW = (minW + maxW) / 2f
-    val range = (maxW - minW).coerceAtLeast(0.5f)
-    val lineColor = MaterialTheme.colorScheme.primary
-    val axisColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-    val labelStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
-    fun formatDate(iso: String): String =
-        runCatching { LocalDate.parse(iso).format(chartDateFormatter) }.getOrDefault(iso.takeLast(5))
-
-    val xLabels = when {
-        entries.size <= 3 -> entries.map { formatDate(it.date) }
-        else -> listOf(
-            formatDate(entries.first().date),
-            formatDate(entries[entries.size / 2].date),
-            formatDate(entries.last().date),
-        )
+private fun WeightTrends(history: List<WeightEntry>, period: Int) {
+    val end = LocalDate.now()
+    val start = end.minusDays(period.toLong() - 1)
+    val entries = history.filter { entry ->
+        entry.weightKg.isFinite() && entry.weightKg > 0f && runCatching {
+            LocalDate.parse(entry.date) in start..end
+        }.getOrDefault(false)
+    }.sortedBy { it.date }
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val accent = MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val surface = MaterialTheme.colorScheme.surface
+    fun format(v: Float) = String.format(Locale.forLanguageTag("ru-RU"), "%.1f", v)
+    Text("Вес", Modifier.fillMaxWidth().padding(top = 18.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        listOf("Начальный вес" to entries.firstOrNull(), "Последний вес" to entries.lastOrNull()).forEach { (label, entry) ->
+            Column(Modifier.weight(1f)) {
+                Text(entry?.let { format(it.weightKg) + " кг" } ?: "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text(label, style = MaterialTheme.typography.bodySmall, color = muted)
+            }
+        }
     }
-
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = "Вес, кг",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(100.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier
-                    .width(34.dp)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text("%.1f".format(maxW), style = labelStyle, color = axisColor, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                Text("%.1f".format(midW), style = labelStyle, color = axisColor, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
-                Text("%.1f".format(minW), style = labelStyle, color = axisColor, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+    if (entries.isEmpty()) {
+        Box(Modifier.fillMaxWidth().height(240.dp), contentAlignment = Alignment.Center) { Text("Нет измерений за период", color = muted) }
+    } else {
+        val min = entries.minOf { it.weightKg }
+        val max = entries.maxOf { it.weightKg }
+        val step = ceil(((max - min) / 3f).coerceAtLeast(.5f) * 2f) / 2f
+        val low = floor((min - step / 2f) / step) * step
+        val high = ceil((max + step / 2f) / step) * step
+        val ticks = (0..4).map { high - (high - low) * it / 4f }
+        Row(Modifier.fillMaxWidth().height(240.dp)) {
+            Canvas(Modifier.weight(1f).fillMaxHeight()) {
+                val pad = 6.dp.toPx()
+                val bottom = size.height - pad
+                fun y(v: Float) = pad + (high - v) / (high - low) * (bottom - pad)
+                ticks.forEach { drawLine(track, Offset(pad, y(it)), Offset(size.width - pad, y(it)), 1.dp.toPx()) }
+                val points = entries.map { entry ->
+                    val fraction = (LocalDate.parse(entry.date).toEpochDay() - start.toEpochDay()).toFloat() / (period - 1).coerceAtLeast(1)
+                    Offset(pad + fraction * (size.width - 2 * pad), y(entry.weightKg))
+                }
+                if (points.size > 1) {
+                    val area = Path().apply {
+                        moveTo(points.first().x, bottom)
+                        points.forEach { lineTo(it.x, it.y) }
+                        lineTo(points.last().x, bottom)
+                        close()
+                    }
+                    drawPath(area, Brush.verticalGradient(listOf(accent.copy(alpha = .38f), accent.copy(alpha = .02f))))
+                    points.zipWithNext().forEach { (a, b) -> drawLine(accent, a, b, 2.5.dp.toPx(), StrokeCap.Round) }
+                }
+                points.forEach { drawCircle(accent, 4.dp.toPx(), it); drawCircle(surface, 2.dp.toPx(), it) }
             }
-            Canvas(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(start = 4.dp),
-            ) {
-                val leftPad = 4f
-                val bottomPad = 8f
-                val chartW = size.width - leftPad
-                val chartH = size.height - bottomPad
-
-                drawLine(
-                    color = axisColor,
-                    start = Offset(leftPad, 0f),
-                    end = Offset(leftPad, chartH),
-                    strokeWidth = 1.5f,
-                )
-                drawLine(
-                    color = axisColor,
-                    start = Offset(leftPad, chartH),
-                    end = Offset(size.width, chartH),
-                    strokeWidth = 1.5f,
-                )
-
-                listOf(0f, 0.5f, 1f).forEach { frac ->
-                    val y = chartH * (1f - frac)
-                    drawLine(
-                        color = axisColor.copy(alpha = 0.25f),
-                        start = Offset(leftPad, y),
-                        end = Offset(size.width, y),
-                        strokeWidth = 1f,
-                    )
-                }
-
-                val stepX = chartW / (weights.size - 1).coerceAtLeast(1)
-                val path = Path()
-                weights.forEachIndexed { index, w ->
-                    val x = leftPad + index * stepX
-                    val y = chartH - ((w - minW) / range) * chartH
-                    if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                    drawCircle(
-                        color = lineColor,
-                        radius = 4.dp.toPx(),
-                        center = Offset(x, y),
-                    )
-                }
-                drawPath(
-                    path = path,
-                    color = lineColor,
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                )
+            Column(Modifier.width(42.dp).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+                ticks.forEach { Text(format(it), style = MaterialTheme.typography.labelSmall, color = muted) }
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 38.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            xLabels.forEach { label ->
-                Text(label, style = labelStyle, color = axisColor)
-            }
+        Row(Modifier.fillMaxWidth().padding(end = 42.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            val formatter = DateTimeFormatter.ofPattern("dd.MM")
+            (0..3).forEach { i -> Text(start.plusDays((period - 1L) * i / 3).format(formatter), style = MaterialTheme.typography.labelSmall, color = muted) }
         }
-        Text(
-            text = "Дата",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 38.dp),
-            textAlign = TextAlign.Center,
-        )
+    }
+    AppCard {
+        SectionHeader("Изменения")
+        Spacer(Modifier.height(12.dp))
+        HorizontalDivider(color = track)
+        Spacer(Modifier.height(12.dp))
+        val delta = if (entries.size >= 2) entries.last().weightKg - entries.first().weightKg else null
+        Text(delta?.let { (if (it > 0) "+" else "") + format(it) + " кг" } ?: "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(if (delta == null) "Нужно минимум два измерения" else "Изменение веса за период", style = MaterialTheme.typography.bodySmall, color = muted)
+    }
+}
+
+@Composable
+fun ProfileWeightAddButton(weight: String, saving: Boolean, onSave: (String) -> Unit, modifier: Modifier = Modifier) {
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
+    if (gentle) return
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    FloatingActionButton(modifier = modifier, shape = RoundedCornerShape(28.dp), onClick = { if (!saving) { draft = weight; editing = true } }) { Icon(Icons.Filled.Add, contentDescription = "Добавить вес") }
+    if (editing) {
+        AlertDialog(onDismissRequest = { editing = false }, title = { Text("Добавить вес") }, text = {
+            NumericRingField("Вес", draft, "кг", 200, 3500, scale = 10, initial = 700, onValueChange = { draft = it })
+        }, confirmButton = {
+            TextButton(enabled = !saving && BmiHelper.parseMetric(draft)?.let { it in 20f..350f } == true, onClick = { onSave(draft.replace(',', '.')); editing = false }) { Text("Сохранить") }
+        }, dismissButton = { TextButton(onClick = { editing = false }) { Text("Отмена") } })
     }
 }

@@ -57,7 +57,7 @@ import coil.compose.AsyncImage
 import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.ShimmerBox
-import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.theme.areaFoodColor
 import com.example.healtapp.core.ui.theme.chartSweepGradient
 import com.example.healtapp.core.ui.theme.sliderAccentColor
 import com.example.healtapp.data.network.dto.meal.MealDto
@@ -234,13 +234,13 @@ fun MealSlotSection(
                         modifier = Modifier
                             .size(64.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Brush.linearGradient(brandingGradient().map { it.copy(alpha = 0.35f) })),
+                            .background(areaFoodColor().copy(alpha = 0.13f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Outlined.Restaurant,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = areaFoodColor(),
                             modifier = Modifier.size(28.dp),
                         )
                     }
@@ -405,13 +405,6 @@ fun MealFatSecretHitRow(hit: FatSecretFoodHit, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .width(4.dp)
-                    .height(40.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(brandingGradient())),
-            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = hit.name,
@@ -454,13 +447,6 @@ fun MealDiaryRowCompact(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .height(44.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(Brush.verticalGradient(brandingGradient())),
-        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = meal.name,

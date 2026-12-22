@@ -136,6 +136,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     var hideBottomBar by remember { mutableStateOf(false) }
+    var profileRootRequested by remember { mutableStateOf(false) }
     LaunchedEffect(currentRoute) {
         if (currentRoute != NavRoutes.Activity.route) hideBottomBar = false
     }
@@ -186,7 +187,12 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     currentRoute = currentRoute,
                     white = whiteBottomBar,
                     onItemClick = { item ->
-                        navController.navigateBottomTab(item.route)
+                        if (item.route == NavRoutes.Profile.route && currentRoute == NavRoutes.Profile.route) {
+                            profileRootRequested = true
+                        } else {
+                            if (item.route == NavRoutes.Profile.route) profileRootRequested = true
+                            navController.navigateBottomTab(item.route)
+                        }
                     },
                 )
             }
@@ -336,6 +342,8 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             }
             composable(NavRoutes.Profile.route) {
                 ProfileScreen(
+                    rootRequested = profileRootRequested,
+                    onRootRequestHandled = { profileRootRequested = false },
                     onOpenDataPrivacy = { navController.navigateFeature(NavRoutes.DataPrivacy.route) },
                     onOpenIntegrations = { navController.navigateFeature(NavRoutes.Integrations.route) },
                     onOpenMiBandBle = { navController.navigateFeature(NavRoutes.MiBandBle.route) },

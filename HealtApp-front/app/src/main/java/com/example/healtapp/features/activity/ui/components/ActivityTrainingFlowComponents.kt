@@ -60,6 +60,7 @@ import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.cardHeaderGradient
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
@@ -146,14 +147,14 @@ private fun TrainingStatTile(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+        color = areaMoveColor().copy(alpha = 0.10f),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = areaMoveColor(), modifier = Modifier.size(20.dp))
             Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(label, style = MaterialTheme.typography.labelSmall, color = contentSecondaryColor())
         }
@@ -205,24 +206,23 @@ private fun TrainingTypeTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val grad = cardHeaderGradient(themedCardMint(), 0.5f)
+    val accent = areaMoveColor()
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 6.dp),
+            .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.linearGradient(grad)),
+                .size(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = iconTintColor(), modifier = Modifier.size(24.dp))
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
         }
         Row(
             horizontalArrangement = Arrangement.Center,
@@ -232,7 +232,7 @@ private fun TrainingTypeTile(
                 Icon(
                     Icons.Filled.Star,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = accent,
                     modifier = Modifier.size(12.dp),
                 )
                 Spacer(Modifier.width(2.dp))
@@ -255,24 +255,23 @@ private fun TrainingMoreTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val grad = cardHeaderGradient(themedCardMint(), 0.5f)
+    val accent = areaMoveColor()
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 6.dp),
+            .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Brush.linearGradient(grad)),
+                .size(48.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Filled.GridView, contentDescription = null, tint = iconTintColor(), modifier = Modifier.size(24.dp))
+            Icon(Icons.Filled.GridView, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
         }
         Text(
             text = "Ещё",
@@ -574,15 +573,6 @@ fun ActivityTrainingSection(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SectionHeader(title = "Тренировки")
-        ActivityTrainingStatsCard(
-            minutesToday = minutesToday,
-            countToday = countToday,
-            caloriesToday = caloriesToday,
-            minutesWeek = minutesWeek,
-            countWeek = countWeek,
-            caloriesWeek = caloriesWeek,
-        )
         ActivityTrainingQuickPickRow(
             quickPicks = quickPicks,
             favoriteSlugs = favoriteSlugs,

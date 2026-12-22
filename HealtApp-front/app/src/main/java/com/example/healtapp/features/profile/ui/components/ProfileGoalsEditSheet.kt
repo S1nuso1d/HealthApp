@@ -1,5 +1,7 @@
 package com.example.healtapp.features.profile.ui.components
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.AppTextField
+import com.example.healtapp.core.ui.components.NumericRingField
+import com.example.healtapp.core.ui.theme.areaMoveColor
+import com.example.healtapp.core.ui.theme.areaSleepColor
+import com.example.healtapp.core.ui.theme.areaWaterColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,6 +40,7 @@ fun ProfileGoalsEditSheet(
     onWaterChange: (String) -> Unit,
     onStepsChange: (String) -> Unit,
     onSave: () -> Unit,
+    additionalFields: @Composable () -> Unit = {},
 ) {
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -47,6 +52,7 @@ fun ProfileGoalsEditSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -58,14 +64,9 @@ fun ProfileGoalsEditSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Твои цели",
+                        text = "Дневные цели",
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "Быстрое изменение дневных ориентиров",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 IconButton(onClick = onDismiss) {
@@ -73,49 +74,26 @@ fun ProfileGoalsEditSheet(
                 }
             }
 
-            Text(
-                text = "Шаги в день",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            NumericRingField(
+                label = "Шаги", value = targetSteps, unit = "шагов",
+                min = 1000, max = 100_000, initial = 8000, step = 100,
+                accentColor = areaMoveColor(), enabled = !isSaving,
+                onValueChange = onStepsChange,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(5_000, 8_000, 10_000, 12_000).forEach { preset ->
-                    FilterChip(
-                        selected = targetSteps.toIntOrNull() == preset,
-                        onClick = { onStepsChange(preset.toString()) },
-                        label = { Text("%,d".format(preset).replace(',', '\u00A0')) },
-                    )
-                }
-            }
-
-            AppTextField(targetSteps, onStepsChange, label = "Цель шагов")
-
-            Text(
-                text = "Сон и вода",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            NumericRingField(
+                label = "Сон", value = targetSleep, unit = "ч",
+                min = 1, max = 96, scale = 4, initial = 32,
+                accentColor = areaSleepColor(), enabled = !isSaving,
+                onValueChange = onSleepChange,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("7", "8", "9").forEach { h ->
-                    FilterChip(
-                        selected = targetSleep.toFloatOrNull()?.let { it == h.toFloat() } == true,
-                        onClick = { onSleepChange(h) },
-                        label = { Text("$h ч") },
-                    )
-                }
-            }
-            AppTextField(targetSleep, onSleepChange, label = "Цель сна (часы)")
+            NumericRingField(
+                label = "Вода", value = targetWater, unit = "мл",
+                min = 50, max = 10_000, initial = 2000, step = 50,
+                accentColor = areaWaterColor(), enabled = !isSaving,
+                onValueChange = onWaterChange,
+            )
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(2_000, 2_500, 3_000).forEach { ml ->
-                    FilterChip(
-                        selected = targetWater.toIntOrNull() == ml,
-                        onClick = { onWaterChange(ml.toString()) },
-                        label = { Text("%,d".format(ml).replace(',', '\u00A0')) },
-                    )
-                }
-            }
-            AppTextField(targetWater, onWaterChange, label = "Цель воды (мл)")
+            additionalFields()
 
             AppButton(
                 text = if (isSaving) "Сохраняем…" else "Сохранить цели",

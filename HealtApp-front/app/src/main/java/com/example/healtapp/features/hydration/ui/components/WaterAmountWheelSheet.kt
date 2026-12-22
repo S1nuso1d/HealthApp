@@ -28,6 +28,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import kotlinx.coroutines.flow.collect
 import kotlin.math.abs
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -73,10 +80,20 @@ fun WaterAmountWheelSheet(
     }
     val amount = if (manual) input.toIntOrNull()?.takeIf { it in 50..2000 } else values[centeredIndex]
     val moving = !manual && listState.isScrollInProgress
+    val haptic = LocalHapticFeedback.current
+    LaunchedEffect(listState, manual) {
+        var previous = centeredIndex
+        snapshotFlow { centeredIndex }.collect { index ->
+            if (!manual && index != previous && listState.isScrollInProgress) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+            previous = index
+        }
+    }
 
     fun select(index: Int) {
         manual = false
-        scope.launch { listState.scrollToItem(index) }
+        scope.launch { listState.animateScrollToItem(index) }
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
@@ -119,6 +136,15 @@ fun WaterAmountWheelSheet(
                 ) {
                     itemsIndexed(values) { index, value ->
                         val selected = index == centeredIndex
+                        val emphasis by remember(index, listState) {
+                            derivedStateOf {
+                                val layout = listState.layoutInfo
+                                val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                                val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                                if (item == null || item.size == 0) 0f else
+                                    (1f - abs(item.offset + item.size / 2f - center) / (item.size * 2f)).coerceIn(0f, 1f)
+                            }
+                        }
                         TextButton(
                             onClick = { select(index) },
                             enabled = !saving,
@@ -127,8 +153,13 @@ fun WaterAmountWheelSheet(
                         ) {
                             Text(
                                 if (selected) "$value мл" else value.toString(),
-                                style = if (selected) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = 0.88f + emphasis * 0.34f
+                                    scaleY = scaleX
+                                    alpha = 0.45f + emphasis * 0.55f
+                                },
+                                color = lerp(MaterialTheme.colorScheme.onSurfaceVariant, MaterialTheme.colorScheme.primary, emphasis),
                             )
                         }
                     }

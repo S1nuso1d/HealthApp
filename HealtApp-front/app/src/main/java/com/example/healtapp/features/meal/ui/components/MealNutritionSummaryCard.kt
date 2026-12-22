@@ -75,24 +75,12 @@ fun MealNutritionSummaryCard(
             AppCard(modifier = Modifier.progressCelebrateEffect(celebrateToken)) {
                 val remaining = caloriesTarget - caloriesConsumed
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            caloriesTarget <= 0 -> "Съедено"
-                            remaining < 0 -> "Сверх дневной нормы"
-                            remaining == 0 -> "Цель достигнута"
-                            else -> "Остаток калорий"
-                        },
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    IconButton(onClick = onEditTargets) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Изменить ориентиры")
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         val value = if (caloriesTarget > 0) kotlin.math.abs(remaining) else caloriesConsumed
-                        Text("$value ккал", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (remaining < 0 && caloriesTarget > 0) "+$value ккал" else "$value ккал",
+                            style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+                        )
                         Text(
                             if (caloriesTarget > 0) "Съедено $caloriesConsumed из $caloriesTarget ккал" else stringResource(R.string.meal_no_target),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

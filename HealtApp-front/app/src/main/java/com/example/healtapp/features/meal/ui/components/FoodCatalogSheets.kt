@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,7 +55,6 @@ import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.GradientFormPanel
-import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
 import com.example.healtapp.features.meal.presentation.MealUiState
 import com.example.healtapp.features.meal.ui.BarcodeScannerSheet
@@ -79,14 +77,6 @@ fun MealFoodCatalogHitRow(hit: FoodCatalogItemDto, onClick: () -> Unit) {
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(10.dp)),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .width(4.dp)
-                        .size(width = 4.dp, height = 40.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Brush.verticalGradient(brandingGradient())),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {

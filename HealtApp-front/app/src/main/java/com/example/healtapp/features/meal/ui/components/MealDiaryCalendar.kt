@@ -85,8 +85,6 @@ fun MealDiaryCalendar(
 ) {
     val context = LocalContext.current
     val today = LocalDate.now()
-    var yearMonth by remember { mutableStateOf(YearMonth.now()) }
-    var showMonth by remember { mutableStateOf(false) }
     var detailDate by remember { mutableStateOf<LocalDate?>(null) }
 
     val byDate = remember(meals) {
@@ -119,11 +117,6 @@ fun MealDiaryCalendar(
         visibleWeek.month == visibleEnd.month -> "${visibleWeek.dayOfMonth}–${visibleEnd.format(dayMonth)}"
         else -> "${visibleWeek.format(dayMonth)} – ${visibleEnd.format(dayMonth)}"
     } + if (visibleWeek.year == visibleEnd.year && visibleWeek.year != today.year) " ${visibleWeek.year}" else ""
-    val monthTitle = yearMonth.month.getDisplayName(TextStyle.FULL_STANDALONE, LocaleRu)
-        .replaceFirstChar { it.uppercase() }
-    val canGoNext = yearMonth.isBefore(YearMonth.now())
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
         AppCard {
@@ -134,21 +127,19 @@ fun MealDiaryCalendar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = if (showMonth) "$monthTitle ${yearMonth.year}" else weekTitle,
+                        text = weekTitle,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     IconButton(onClick = {
-                        if (!showMonth) yearMonth = YearMonth.from(visibleWeek)
-                        showMonth = !showMonth
+                        detailDate = if (visibleWeek == weekStart) today else visibleWeek
                     }) {
                         Icon(Icons.Outlined.DateRange,
-                            contentDescription = if (showMonth) "Показать неделю" else "Показать месяц",
+                            contentDescription = "Календарь питания",
                             tint = areaFoodColor(), modifier = Modifier.size(22.dp))
                     }
                 }
 
-                if (!showMonth) {
                     HorizontalPager(state = pagerState, modifier = Modifier.fillMaxWidth()) { page ->
                         val pageStart = firstMonday.plusWeeks(page.toLong())
                         Row(
@@ -166,101 +157,31 @@ fun MealDiaryCalendar(
                                     progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
                                     hasPhoto = hasPhoto,
                                     isToday = date == today,
-                                    onClick = { detailDate = date },
+                                    onClick = { if (!date.isAfter(today)) detailDate = date },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
                         }
                     }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        IconButton(onClick = { yearMonth = yearMonth.minusMonths(1) }) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Предыдущий месяц")
-                        }
-                        Text(
-                            text = "$monthTitle ${yearMonth.year}",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        IconButton(
-                            onClick = { yearMonth = yearMonth.plusMonths(1) },
-                            enabled = canGoNext,
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Следующий месяц")
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс").forEach { label ->
-                            Text(
-                                text = label,
-                                modifier = Modifier.weight(1f),
-                                textAlign = TextAlign.Center,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = muted,
-                            )
-                        }
-                    }
-                    val firstOfMonth = yearMonth.atDay(1)
-                    val startOffset = (firstOfMonth.dayOfWeek.value + 6) % 7
-                    val daysInMonth = yearMonth.lengthOfMonth()
-                    val totalCells = ((startOffset + daysInMonth + 6) / 7) * 7
-                    for (week in 0 until totalCells / 7) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            for (dow in 0 until 7) {
-                                val cell = week * 7 + dow
-                                val dayNum = cell - startOffset + 1
-                                if (dayNum in 1..daysInMonth) {
-                                    val date = yearMonth.atDay(dayNum)
-                                    val bucket = byDate[date.toString()]
-                                    val hasPhoto = remember(date, photoTick) {
-                                        MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty()
-                                    }
-                                    MealMonthDayCell(
-                                        day = dayNum,
-                                        hasMeals = bucket != null,
-                                        progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
-                                        hasPhoto = hasPhoto,
-                                        isToday = date == today,
-                                        onClick = { detailDate = date },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                } else {
-                                    Box(Modifier.weight(1f).aspectRatio(1f))
-                                }
-                            }
-                        }
-                    }
-                }
+
             }
         }
     }
 
-    detailDate?.let { date ->
-        val bucket = byDate[date.toString()]
-        val photos = remember(date, photoTick) {
-            MealSlotPhotoStore.photosForDate(context, date.toString())
-        }
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
-            onDismissRequest = { detailDate = null },
-            sheetState = sheetState,
-        ) {
-            MealDayDetailSheet(
-                date = date,
-                bucket = bucket,
-                photos = photos,
-                onClose = { detailDate = null },
-            )
+    detailDate?.let { initial ->
+        com.example.healtapp.core.ui.components.ModuleHistoryCalendar(
+            title = "Календарь питания", accent = areaFoodColor(), initialDate = initial,
+            earliest = minOf(initial, firstMonday),
+            hasRecords = { date -> byDate.containsKey(date.toString()) || MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty() },
+            goalReached = { date -> target > 0 && (byDate[date.toString()]?.kcal ?: 0) >= target },
+            onDismiss = { detailDate = null },
+        ) { date ->
+            val photos = remember(date, photoTick) { MealSlotPhotoStore.photosForDate(context, date.toString()) }
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = areaFoodColor().copy(alpha = .045f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, areaFoodColor().copy(alpha = .12f)),
+            ) { MealDayDetailSheet(date, byDate[date.toString()], photos) { detailDate = null } }
         }
     }
 }
@@ -290,7 +211,7 @@ private fun MealWeekDayCell(
         .take(2)
         .replaceFirstChar { it.uppercase() }
     val fill = when {
-        hasMeals -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+        hasMeals -> com.example.healtapp.core.ui.theme.areaFoodColor().copy(alpha = 0.13f)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     }
     Column(
@@ -306,7 +227,7 @@ private fun MealWeekDayCell(
                 .background(fill)
                 .border(
                     1.dp,
-                    if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    if (isToday) com.example.healtapp.core.ui.theme.areaFoodColor() else Color.Transparent,
                     CircleShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -345,13 +266,13 @@ private fun MealMonthDayCell(
             .clip(RoundedCornerShape(12.dp))
             .background(
                 when {
-                    hasMeals -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                    hasMeals -> com.example.healtapp.core.ui.theme.areaFoodColor().copy(alpha = 0.13f)
                     else -> Color.Transparent
                 },
             )
             .border(
                 width = if (isToday) 1.5.dp else 0.dp,
-                color = if (isToday) MaterialTheme.colorScheme.primary else Color.Transparent,
+                color = if (isToday) com.example.healtapp.core.ui.theme.areaFoodColor() else Color.Transparent,
                 shape = RoundedCornerShape(12.dp),
             )
             .clickable(onClick = onClick),
@@ -391,11 +312,6 @@ private fun MealDayDetailSheet(
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(
-            text = date.format(dayTitleFormatter),
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
         if (bucket == null && photos.isEmpty()) {
             Text(
                 text = "За этот день пока нет записей и фото.",

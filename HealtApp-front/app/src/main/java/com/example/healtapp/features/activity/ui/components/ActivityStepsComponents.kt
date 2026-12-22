@@ -1,6 +1,31 @@
 package com.example.healtapp.features.activity.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.healtapp.features.activity.presentation.ActivityStepsHelper
+import com.example.healtapp.data.network.dto.activity.ActivityDto
+import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,12 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.R
-import com.example.healtapp.core.ui.design.AreaSummaryCard
 import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.data.preferences.GentleMode
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxHeight
-import kotlin.math.min
 import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
@@ -94,44 +117,35 @@ fun ActivityStepsHeroCard(
     val goalReached = stepsToday >= stepsGoal && stepsGoal > 0
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AreaSummaryCard(
-            title = stringResource(R.string.steps_today),
-            value = formatStepsCount(stepsToday),
-            caption = when {
-                goalReached -> stringResource(R.string.steps_goal_done)
-                stepsGoal > 0 -> stringResource(R.string.steps_caption_left, formatStepsCount(remaining), formatStepsCount(stepsGoal))
-                else -> stringResource(R.string.steps_caption_nogoal)
-            },
-            accent = areaMoveColor(),
-            progress = if (stepsGoal > 0) (stepsToday / stepsGoal.toFloat()).coerceIn(0f, 1f) else null,
-            modifier = Modifier.progressCelebrateEffect(celebrateToken),
-        )
-
-        // «Мягкий режим» скрывает калории, в том числе сожжённые
-        if (!gentle) {
-            AreaSummaryCard(
-                title = stringResource(R.string.burn_today),
-                value = stringResource(R.string.burn_value, caloriesBurnedToday),
-                caption = stringResource(R.string.burn_caption, caloriesBurnGoal, trainingCaloriesToday),
-                accent = areaMoveColor(),
-                progress = if (caloriesBurnGoal > 0) (caloriesBurnedToday / caloriesBurnGoal.toFloat()).coerceIn(0f, 1f) else null,
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ActivityMiniStat(
-                label = "Тренировки",
-                value = "$trainingMinutesToday мин",
-                modifier = Modifier.weight(1f),
-            )
-            if (!gentle) {
-                ActivityMiniStat(
-                    label = "Шаги → ккал",
-                    value = "~${(caloriesBurnedToday - trainingCaloriesToday).coerceAtLeast(0)}",
-                    modifier = Modifier.weight(1f),
+        AppCard(modifier = Modifier.progressCelebrateEffect(celebrateToken)) {
+            val accent = areaMoveColor()
+            val energyAccent = lerp(accent, Color(0xFF009688), 0.45f)
+            val steps by animateIntAsState(stepsToday, tween(450), label = "steps")
+            val minutes by animateIntAsState(trainingMinutesToday, tween(450), label = "minutes")
+            val calories by animateIntAsState(caloriesBurnedToday, tween(450), label = "calories")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Активность сегодня", style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ActivityDailyMetric("${formatStepsCount(steps)} шаг.", Icons.AutoMirrored.Filled.DirectionsWalk, accent)
+                        ActivityDailyMetric("$minutes мин.", Icons.Filled.Timer, accent)
+                        if (!gentle) ActivityDailyMetric("$calories ккал", Icons.Filled.LocalFireDepartment, energyAccent)
+                    }
+                    ActivitySummaryRings(
+                        stepsProgress = if (stepsGoal > 0) stepsToday / stepsGoal.toFloat() else null,
+                        energyProgress = if (!gentle && caloriesBurnGoal > 0) caloriesBurnedToday / caloriesBurnGoal.toFloat() else null,
+                        accent = accent,
+                        energyAccent = energyAccent,
+                    )
+                }
+                Text(
+                    text = when {
+                        goalReached -> stringResource(R.string.steps_goal_done)
+                        stepsGoal > 0 -> stringResource(R.string.steps_caption_left, formatStepsCount(remaining), formatStepsCount(stepsGoal))
+                        else -> stringResource(R.string.steps_caption_nogoal)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -144,15 +158,35 @@ fun ActivityStepsHeroCard(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
+    }
+}
 
-        TextButton(onClick = onEditGoalInProfile) {
-            Icon(
-                Icons.Outlined.Flag,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-            )
-            Text("  Цель: ${formatStepsCount(stepsGoal)} · изменить")
+@Composable
+private fun ActivityDailyMetric(value: String, icon: androidx.compose.ui.graphics.vector.ImageVector, accent: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(28.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
         }
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun ActivitySummaryRings(stepsProgress: Float?, energyProgress: Float?, accent: Color, energyAccent: Color) {
+    val steps by animateFloatAsState(stepsProgress?.coerceIn(0f, 1f) ?: 0f, tween(450), label = "stepsRing")
+    val energy by animateFloatAsState(energyProgress?.coerceIn(0f, 1f) ?: 0f, tween(450), label = "energyRing")
+    Canvas(Modifier.size(108.dp)) {
+        val stroke = 8.dp.toPx()
+        fun ring(inset: Float, color: Color, progress: Float) {
+            val diameter = size.minDimension - 2 * inset - stroke
+            val origin = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+            val bounds = Size(diameter, diameter)
+            val style = Stroke(stroke, cap = StrokeCap.Round)
+            drawArc(color.copy(alpha = 0.18f), -90f, 360f, false, origin, bounds, style = style)
+            if (progress > 0f) drawArc(color, -90f, progress * 360f, false, origin, bounds, style = style)
+        }
+        if (stepsProgress != null) ring(0f, accent, steps)
+        if (energyProgress != null) ring(if (stepsProgress != null) 12.dp.toPx() else 0f, energyAccent, energy)
     }
 }
 
@@ -216,20 +250,94 @@ private fun StepsProgressRing(progress: Float, percent: Int) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun WeeklyStepsBarChart(
     days: List<DaySteps>,
+    history: List<ActivityDto>,
     goal: Int,
+    onEditGoal: () -> Unit,
+    onEditActivity: (ActivityDto) -> Unit,
+    onDeleteActivity: (ActivityDto) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val points = days.takeLast(7).map { day ->
-        val count = day.steps.takeIf { it > 0 || day.recorded }
-        WeeklyPoint(
-            day.dateKey, count?.toFloat(), count?.let(::formatShortSteps) ?: "—",
-            count?.let { "Шаги · ${formatStepsCount(it)}" } ?: "Нет записи",
-        )
+    val today = LocalDate.now()
+    val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val stored = remember(history, days) {
+        val grouped = history.filter { it.steps != null }.groupBy { ActivityStepsHelper.activityDateKey(it.start_time) }
+        grouped.mapValues { (date, rows) -> DaySteps(date, "", ActivityStepsHelper.sumStepsForDate(rows, date), true) } +
+            days.filter { it.recorded || it.steps > 0 }.associateBy { it.dateKey }
     }
-    WeeklyChart(ChartMetric.STEPS, points, goal.toFloat(), modifier) { formatStepsCount(it.toInt()) }
+    val earliest = (stored.keys + history.filter { !ActivityStepsHelper.isDailySteps(it) && it.duration_minutes > 0 }.map { ActivityStepsHelper.activityDateKey(it.start_time) }).mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull() ?: today
+    val firstMonday = earliest.minusDays((earliest.dayOfWeek.value - 1).toLong())
+    val pageCount = (ChronoUnit.WEEKS.between(firstMonday, monday).coerceAtLeast(0) + 1).toInt()
+    val pager = rememberPagerState(pageCount = { pageCount })
+    val scope = rememberCoroutineScope()
+    var calendarOpen by remember { mutableStateOf(false) }
+    fun pointsForPage(page: Int): List<WeeklyPoint> = (0..6).map { offset ->
+        val date = monday.minusWeeks(page.toLong()).plusDays(offset.toLong())
+        val day = stored[date.toString()]
+        val count = if (date.isAfter(today)) null else day?.steps
+        WeeklyPoint(date.toString(), count?.toFloat(), count?.let(::formatShortSteps) ?: "—",
+            count?.let { "Шаги · ${formatStepsCount(it)}" } ?: "Нет записи")
+    }
+    WeeklyChart(ChartMetric.STEPS, pointsForPage(pager.currentPage), goal.toFloat(), modifier,
+        sleepPagerState = pager, sleepPagePoints = ::pointsForPage,
+        headerAction = {
+            IconButton(onClick = { calendarOpen = true }) {
+                Icon(Icons.Outlined.DateRange, "Выбрать неделю", modifier = Modifier.size(18.dp), tint = areaMoveColor())
+            }
+            IconButton(onClick = onEditGoal) {
+                Icon(Icons.Outlined.Flag, "Изменить цель шагов", modifier = Modifier.size(18.dp), tint = areaMoveColor())
+            }
+        },
+    ) { formatStepsCount(it.toInt()) }
+    if (calendarOpen) {
+        val grouped = history.filter { !ActivityStepsHelper.isDailySteps(it) && it.duration_minutes > 0 }.groupBy { ActivityStepsHelper.activityDateKey(it.start_time) }
+        val initial = if (pager.currentPage == 0) today else monday.minusWeeks(pager.currentPage.toLong())
+        com.example.healtapp.core.ui.components.ModuleHistoryCalendar(
+            title = "Календарь активности", accent = areaMoveColor(), initialDate = initial,
+            earliest = minOf(firstMonday, grouped.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull() ?: today),
+            hasRecords = { date -> stored.containsKey(date.toString()) || grouped.containsKey(date.toString()) },
+            goalReached = { date -> goal > 0 && (stored[date.toString()]?.steps ?: 0) >= goal },
+            onDismiss = { calendarOpen = false },
+            onSelect = { date ->
+                val selectedMonday = date.minusDays((date.dayOfWeek.value - 1).toLong())
+                val page = ChronoUnit.WEEKS.between(selectedMonday, monday).toInt().coerceIn(0, pageCount - 1)
+                scope.launch { pager.scrollToPage(page) }
+            },
+        ) { date ->
+            val rows = grouped[date.toString()].orEmpty()
+            val steps = stored[date.toString()]?.steps
+            var expanded by remember(date) { mutableStateOf(false) }
+            AppCard {
+                Text("Шаги · ${steps?.let(::formatStepsCount) ?: "—"}", style = MaterialTheme.typography.titleMedium)
+            }
+            if (rows.isNotEmpty()) {
+                AppCard {
+                    Column {
+                        Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Text("Тренировки · ${rows.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Icon(if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                                if (expanded) "Свернуть" else "Развернуть", tint = areaMoveColor())
+                        }
+                        androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rows.forEach { activity ->
+                                    ActivityTrainingHistoryRow(activity = activity,
+                                        onEdit = { calendarOpen = false; onEditActivity(activity) },
+                                        onDelete = { calendarOpen = false; onDeleteActivity(activity) })
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("Нет тренировок", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
 
 private fun formatShortSteps(steps: Int): String = when {

@@ -5,7 +5,11 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.material3.Surface
@@ -41,6 +45,7 @@ internal data class WeeklyPoint(val date: String, val value: Float?, val short: 
 private val dayFormat = DateTimeFormatter.ofPattern("d MMMM", LocaleRu)
 private val weekday = DateTimeFormatter.ofPattern("EE", LocaleRu)
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun WeeklyChart(
     metric: ChartMetric,
@@ -49,6 +54,10 @@ internal fun WeeklyChart(
     modifier: Modifier,
     headerAction: (@Composable () -> Unit)? = null,
     chartGesture: Modifier = Modifier,
+    scaleFloor: Float = 1f,
+    controls: (@Composable () -> Unit)? = null,
+    sleepPagerState: PagerState? = null,
+    sleepPagePoints: ((Int) -> List<WeeklyPoint>)? = null,
     format: (Float) -> String,
 ) {
     if (points.isEmpty()) return
@@ -64,6 +73,7 @@ internal fun WeeklyChart(
                     headerAction()
                 }
             }
+            controls?.invoke()
             if (metric != ChartMetric.SLEEP) {
                 val summary = listOfNotNull(
                     if (values.isNotEmpty()) "Среднее · ${format(values.average().toFloat())}" else null,
@@ -71,31 +81,41 @@ internal fun WeeklyChart(
                 )
                 if (summary.isNotEmpty()) Text(summary.joinToString("   "), style = MaterialTheme.typography.bodySmall, color = muted)
             }
-            if (metric == ChartMetric.SLEEP) {
+            if (sleepPagerState != null && sleepPagePoints != null) {
+                HorizontalPager(state = sleepPagerState, reverseLayout = true, modifier = Modifier.fillMaxWidth()) { page ->
+                    WeeklyChartBody(metric, sleepPagePoints(page), goal, Modifier, scaleFloor)
+                }
+            } else if (metric == ChartMetric.SLEEP) {
                 AnimatedContent(targetState = points, contentKey = { it.last().date },
                     transitionSpec = {
                         val direction = if (targetState.last().date < initialState.last().date) -1 else 1
                         slideInHorizontally(tween(280)) { it * direction } togetherWith
                             slideOutHorizontally(tween(280)) { -it * direction }
                     }, label = "sleep-week") { displayed ->
-                    WeeklyChartBody(metric, displayed, goal, chartGesture)
+                    WeeklyChartBody(metric, displayed, goal, chartGesture, scaleFloor)
                 }
             } else {
-                WeeklyChartBody(metric, points, goal, chartGesture)
+                WeeklyChartBody(metric, points, goal, chartGesture, scaleFloor)
             }
         }
     }
 }
 
 @Composable
-private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal: Float, chartGesture: Modifier) {
+private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal: Float, chartGesture: Modifier, scaleFloor: Float) {
     val style = LocalChartStyles.current[metric] ?: ChartStyle.BARS
     val accent = if (metric == ChartMetric.SLEEP) areaSleepColor() else areaMoveColor()
     val guide = chartBarGuideColor()
     val values = points.mapNotNull { it.value }
-    val max = maxOf(goal, values.maxOrNull() ?: 0f, 1f) * 1.08f
+    val max = maxOf(goal, values.maxOrNull() ?: 0f, scaleFloor, 1f) * 1.08f
+    val fractions = points.map { point ->
+        key(point.date) {
+            val fraction = ((point.value ?: 0f) / max).coerceIn(0f, 1f)
+            if (metric == ChartMetric.SLEEP || metric == ChartMetric.STEPS) animateFloatAsState(fraction, tween(380), label = "sleep-bar").value else fraction
+        }
+    }
     var choice by rememberSaveable(metric, points.last().date) { mutableStateOf<String?>(null) }
-    val compactBars = metric == ChartMetric.SLEEP && style == ChartStyle.BARS
+    val compactBars = (metric == ChartMetric.SLEEP || metric == ChartMetric.STEPS) && style == ChartStyle.BARS
     val selected = points.firstOrNull { it.date == choice } ?: if (compactBars) null else points.lastOrNull { it.value != null } ?: points.last()
     val dismissSignal = LocalSleepChartDismiss.current
     LaunchedEffect(dismissSignal) { if (compactBars) choice = null }
@@ -107,7 +127,7 @@ private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal
     }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
-            if (metric == ChartMetric.SLEEP) {
+            if (metric == ChartMetric.SLEEP || (metric == ChartMetric.STEPS && compactBars)) {
                 val formatter = DateTimeFormatter.ofPattern("d MMM", LocaleRu)
                 Text("${LocalDate.parse(points.first().date).format(formatter)} – ${LocalDate.parse(points.last().date).format(formatter)}",
                     Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = TextAlign.Center,
@@ -128,7 +148,7 @@ private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal
                             previous = null
                             return@forEachIndexed
                         }
-                        val pos = Offset(cell * (index + 0.5f), y(value))
+                        val pos = Offset(cell * (index + 0.5f), size.height * (1f - fractions[index]))
                         if (style == ChartStyle.BARS) {
                             val barColor = accent.copy(alpha = if (point == selected) 1f else 0.58f)
                             val topLeft = Offset(pos.x - cell * 0.28f, pos.y)
@@ -175,11 +195,11 @@ private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal
                 }
                 if (compactBars) {
                     Row(Modifier.matchParentSize().padding(top = 28.dp, bottom = 32.dp)) {
-                        points.forEach { point ->
+                        points.forEachIndexed { index, point ->
                             BoxWithConstraints(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.BottomCenter) {
                                 val value = point.value
                                 if (value != null && value > 0f) {
-                                    Box(Modifier.width(maxWidth * 0.56f).height(maxHeight * (value / max).coerceIn(0f, 1f))
+                                    Box(Modifier.width(maxWidth * 0.56f).height(maxHeight * fractions[index])
                                         .semantics { contentDescription = "${LocalDate.parse(point.date).format(dayFormat)} · ${point.detail}" }
                                         .clickable { choice = if (choice == point.date) null else point.date })
                                 }

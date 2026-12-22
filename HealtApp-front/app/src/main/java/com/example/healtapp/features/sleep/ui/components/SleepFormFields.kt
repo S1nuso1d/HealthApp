@@ -1,11 +1,30 @@
 package com.example.healtapp.features.sleep.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -186,6 +205,7 @@ internal fun SleepTimeDial(
     enabled: Boolean,
     sleepDate: String,
 ) {
+    var editingStart by remember { mutableStateOf<Boolean?>(null) }
     val haptic = LocalHapticFeedback.current
     val start by rememberUpdatedState(parseSleepTime(sleepStart)?.toSecondOfDay()?.div(60))
     val end by rememberUpdatedState(parseSleepTime(sleepEnd)?.toSecondOfDay()?.div(60))
@@ -233,7 +253,7 @@ internal fun SleepTimeDial(
                     val next = desired
                     if (next != last) {
                         if (movingStart) changeStart((next % 1440).toClock()) else changeEnd((next % 1440).toClock())
-                        if (next / 60 != last / 60) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (next / 5 != last / 5) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         last = next
                     }
                 }
@@ -278,15 +298,33 @@ internal fun SleepTimeDial(
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.clickable(enabled = enabled, onClickLabel = "Ввести время вручную") { editingStart = true }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Bedtime, contentDescription = "Засыпание", modifier = Modifier.size(18.dp), tint = label)
                 Text(sleepStart, style = MaterialTheme.typography.headlineSmall)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(modifier = Modifier.clickable(enabled = enabled, onClickLabel = "Ввести время вручную") { editingStart = false }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Schedule, contentDescription = "Пробуждение", modifier = Modifier.size(18.dp), tint = label)
                 Text(sleepEnd, style = MaterialTheme.typography.headlineSmall)
             }
         }
+        }
+    }
+    editingStart?.let { isStart ->
+        if (enabled) {
+            val initial = parseSleepTime(if (isStart) sleepStart else sleepEnd)
+            SleepTimeWheelSheet(
+                title = if (isStart) "Время засыпания" else "Время пробуждения",
+                initial = initial ?: LocalTime.MIDNIGHT,
+                validate = { candidate -> sleepInputIssue(
+                    sleepDate, if (isStart) candidate else sleepStart,
+                    if (isStart) sleepEnd else candidate, "",
+                ) },
+                onDismiss = { editingStart = null },
+                onConfirm = { candidate ->
+                    if (isStart) onSleepStartChange(candidate) else onSleepEndChange(candidate)
+                    editingStart = null
+                },
+            )
         }
     }
     Text(
@@ -296,6 +334,119 @@ internal fun SleepTimeDial(
         style = MaterialTheme.typography.bodyMedium,
         color = sleep,
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SleepTimeWheelSheet(
+    title: String,
+    initial: LocalTime,
+    validate: (String) -> String?,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
+    var hour by remember { mutableStateOf(initial.hour) }
+    var minute by remember { mutableStateOf(initial.minute) }
+    var hourMoving by remember { mutableStateOf(false) }
+    var minuteMoving by remember { mutableStateOf(false) }
+    val candidate = LocalTime.of(hour, minute).format(sleepTimeFormatter)
+    val issue = validate(candidate)
+    val accent = areaSleepColor()
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.headlineSmall)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                SleepTimeWheel("Часы", 24, initial.hour, Modifier.weight(1f)) { value, moving ->
+                    hour = value; hourMoving = moving
+                }
+                Text(":", style = MaterialTheme.typography.headlineMedium, color = accent)
+                SleepTimeWheel("Минуты", 60, initial.minute, Modifier.weight(1f)) { value, moving ->
+                    minute = value; minuteMoving = moving
+                }
+            }
+            if (issue != null) Text(issue, color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("Отмена") }
+                TextButton(onClick = { onConfirm(candidate) }, modifier = Modifier.weight(1f),
+                    enabled = issue == null && !hourMoving && !minuteMoving) {
+                    Text("Готово", color = if (issue == null && !hourMoving && !minuteMoving) accent else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SleepTimeWheel(
+    label: String,
+    count: Int,
+    initial: Int,
+    modifier: Modifier,
+    onSelection: (Int, Boolean) -> Unit,
+) {
+    val middle = (Int.MAX_VALUE / 2 / count) * count
+    val initialIndex = middle + initial
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val centered by remember(state) {
+        derivedStateOf {
+            val layout = state.layoutInfo
+            val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
+            layout.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - center) }?.index
+                ?: state.firstVisibleItemIndex
+        }
+    }
+    val moving = state.isScrollInProgress
+    val callback by rememberUpdatedState(onSelection)
+    var previous by remember { mutableStateOf(initialIndex) }
+    LaunchedEffect(centered, moving) {
+        callback(centered % count, moving)
+        if (centered != previous && moving) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        previous = centered
+    }
+    val rowHeight = 48.dp
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(
+            state = state,
+            flingBehavior = rememberSnapFlingBehavior(lazyListState = state),
+            modifier = Modifier.fillMaxWidth().height(rowHeight * 5),
+            contentPadding = PaddingValues(vertical = rowHeight * 2),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            items(Int.MAX_VALUE) { index ->
+                val proximity by remember(state, index) {
+                    derivedStateOf {
+                        val layout = state.layoutInfo
+                        val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2f
+                        val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+                        if (item == null) 0f else (1f - abs(item.offset + item.size / 2f - center) /
+                            (item.size.coerceAtLeast(1) * 2f)).coerceIn(0f, 1f)
+                    }
+                }
+                TextButton(onClick = { scope.launch { state.animateScrollToItem(index) } },
+                    modifier = Modifier.fillMaxWidth().height(rowHeight), contentPadding = PaddingValues(0.dp)) {
+                    Text((index % count).toString().padStart(2, '0'),
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = 0.72f + 0.28f * proximity
+                            scaleY = scaleX
+                            alpha = 0.35f + 0.65f * proximity
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = lerp(MaterialTheme.colorScheme.onSurfaceVariant, areaSleepColor(), proximity))
+                }
+            }
+        }
+    }
 }
 
 private fun Int.toClock(): String = LocalTime.of((this / 60) % 24, this % 60).format(sleepTimeFormatter)

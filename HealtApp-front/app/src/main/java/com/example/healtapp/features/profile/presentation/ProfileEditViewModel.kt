@@ -77,6 +77,11 @@ class ProfileEditViewModel @Inject constructor(
 
     val whiteBottomBar = themePreferences.whiteBottomBar
     val charts = themePreferences.charts
+    val profileLayout = themePreferences.profileLayout
+
+    fun setProfileLayout(style: com.example.healtapp.data.preferences.ProfileLayoutStyle) {
+        viewModelScope.launch { themePreferences.setProfileLayout(style) }
+    }
 
     fun setChart(metric: ChartMetric, style: ChartStyle) {
         viewModelScope.launch { themePreferences.setChart(metric, style) }
@@ -305,6 +310,29 @@ class ProfileEditViewModel @Inject constructor(
     fun updateNewPassword(value: String) = update { copy(newPassword = value, error = null, success = null) }
     fun updateConfirmPassword(value: String) = update { copy(confirmPassword = value, error = null, success = null) }
 
+    fun saveWeightMeasurement(value: String) {
+        val weight = value.toFloatOrNull()?.takeIf { it.isFinite() && it in 20f..350f } ?: return
+        if (_uiState.value.isSaving) return
+        _uiState.value = _uiState.value.copy(isSaving = true, error = null, success = null)
+        viewModelScope.launch {
+            updateProfileUseCase(weightKg = weight).onSuccess { profile ->
+                cachedProfile = profile
+                savedWeightKg = weight
+                val historyResult = runCatching {
+                    weightHistoryStore.append(weight)
+                    weightHistoryStore.loadEntries()
+                }
+                _uiState.value = _uiState.value.copy(isSaving = false, weight = value,
+                    weightHistory = historyResult.getOrDefault(_uiState.value.weightHistory),
+                    error = if (historyResult.isFailure) "Вес сохранён, но история недоступна" else null,
+                    success = if (historyResult.isSuccess) PROFILE_SAVE_SUCCESS else null)
+                AppRefreshBus.notifyDataChanged()
+            }.onFailure { t ->
+                _uiState.value = _uiState.value.copy(isSaving = false, error = UserFacingMessages.fromThrowable(t, "Не удалось сохранить вес"))
+            }
+        }
+    }
+
     fun save() {
         val state = _uiState.value
         viewModelScope.launch {
@@ -350,11 +378,7 @@ class ProfileEditViewModel @Inject constructor(
                 tokenStorage.setUserId(profile.user_id)
                 val newWeight = state.weight.toFloatOrNull()
                 val previousWeight = savedWeightKg
-                if (newWeight != null && previousWeight != null && kotlin.math.abs(newWeight - previousWeight) > 0.05f) {
-                    val history = weightHistoryStore.loadEntries()
-                    if (history.isEmpty()) {
-                        weightHistoryStore.append(previousWeight, date = java.time.LocalDate.now().minusDays(1))
-                    }
+                if (newWeight != null && (previousWeight == null || kotlin.math.abs(newWeight - previousWeight) > 0.05f)) {
                     weightHistoryStore.append(newWeight)
                 }
                 savedWeightKg = newWeight ?: previousWeight

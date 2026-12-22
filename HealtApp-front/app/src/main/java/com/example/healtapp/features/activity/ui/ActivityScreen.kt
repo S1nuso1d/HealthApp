@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,14 +40,12 @@ import androidx.compose.runtime.setValue
 import java.time.LocalDate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppScreen
-import com.example.healtapp.core.ui.components.CollapsibleAppCard
 import com.example.healtapp.core.ui.components.FeatureGuideContent
 import com.example.healtapp.core.ui.components.FeatureGuideOverlay
 import com.example.healtapp.core.ui.components.FeatureGuidePrefs
@@ -54,9 +55,8 @@ import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.common.UserFacingMessages
-import com.example.healtapp.core.ui.components.SectionHeader
-import com.example.healtapp.core.ui.theme.brandingGradient
-import com.example.healtapp.core.ui.theme.iconTintColor
+import com.example.healtapp.core.ui.theme.areaMoveColor
+import com.example.healtapp.core.ui.theme.isAppDarkTheme
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.features.activity.presentation.ActivityViewModel
 import com.example.healtapp.features.activity.presentation.activityTitleFromApi
@@ -75,6 +75,26 @@ fun ActivityScreen(
     onOpenProfile: () -> Unit = {},
     onImmersiveChanged: (Boolean) -> Unit = {},
 ) {
+    val accent = areaMoveColor()
+    val scheme = MaterialTheme.colorScheme
+    MaterialTheme(colorScheme = scheme.copy(
+        primary = accent,
+        onPrimary = if (isAppDarkTheme()) Color.Black else Color.White,
+        primaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
+        onPrimaryContainer = scheme.onSurface,
+        secondary = accent,
+        secondaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
+        onSecondaryContainer = scheme.onSurface,
+    )) {
+        ActivityScreenBody(onOpenProfile, onImmersiveChanged)
+    }
+}
+
+@Composable
+private fun ActivityScreenBody(
+    onOpenProfile: () -> Unit,
+    onImmersiveChanged: (Boolean) -> Unit,
+) {
     val viewModel: ActivityViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -82,6 +102,7 @@ fun ActivityScreen(
     var showGuide by remember { mutableStateOf(false) }
     var trainingPane by remember { mutableStateOf(ActivityTrainingPane.Hub) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var historyOpen by rememberSaveable { mutableStateOf(false) }
     var summaryData by remember { mutableStateOf<WorkoutSummaryData?>(null) }
     var summarySourceActivity by remember { mutableStateOf<ActivityDto?>(null) }
 
@@ -196,18 +217,22 @@ fun ActivityScreen(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(Brush.linearGradient(brandingGradient().map { it.copy(alpha = 0.28f) })),
+                                .background(areaMoveColor().copy(alpha = 0.14f)),
                         ) {
                             Icon(
                                 Icons.AutoMirrored.Filled.DirectionsWalk,
                                 contentDescription = "Меню",
-                                tint = iconTintColor(),
+                                tint = areaMoveColor(),
                             )
                         }
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false },
                         ) {
+                            DropdownMenuItem(
+                                text = { Text("История активности") },
+                                onClick = { menuExpanded = false; historyOpen = true },
+                            )
                             DropdownMenuItem(
                                 text = { Text("Добавить тренировку вручную") },
                                 onClick = {
@@ -242,10 +267,20 @@ fun ActivityScreen(
                         onEditGoalInProfile = onOpenProfile,
                     )
 
-                    SectionHeader(title = "Неделя", subtitle = null)
                     WeeklyStepsBarChart(
                         days = weeklyStepsForChart,
+                        history = uiState.activityHistory,
                         goal = uiState.stepsGoal,
+                        onEditGoal = onOpenProfile,
+                        onEditActivity = { activity ->
+                            activityToEdit = activity
+                            editDuration = activity.duration_minutes.toString()
+                            editCal = activity.calories_burned?.toString().orEmpty()
+                            editDist = activity.distance_km?.toString().orEmpty()
+                            editIntensity = activity.intensity.orEmpty()
+                            editType = activityTitleFromApi(activity.activity_type)
+                        },
+                        onDeleteActivity = { activityToDelete = it },
                     )
 
                     uiState.eveningWindowHint?.let { hint ->
@@ -271,16 +306,19 @@ fun ActivityScreen(
                         }
                     },
                     onOpenCatalog = { trainingPane = ActivityTrainingPane.Catalog },
-                    historyContent = {
-                        CollapsibleAppCard(
-                            title = "История",
-                            subtitle = if (uiState.activityHistory.isEmpty()) {
-                                "Пока нет записей"
-                            } else {
-                                "Записей · ${uiState.activityHistory.size}"
-                            },
-                            initiallyExpanded = false,
-                        ) {
+                    historyContent = {},
+                )
+
+                uiState.error?.let {
+                    AppMessageBanner(text = it, type = AppMessageType.Error)
+                }
+            }
+
+            if (historyOpen) {
+                AlertDialog(
+                    onDismissRequest = { historyOpen = false },
+                    title = { Text("История активности") },
+                    text = {
                             if (uiState.activityHistory.isEmpty() && !uiState.isLoading) {
                                 Text(
                                     text = "Добавьте тренировку — она появится здесь.",
@@ -288,17 +326,19 @@ fun ActivityScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     var visibleCount by rememberSaveable { mutableStateOf(20) }
                                     uiState.activityHistory.take(visibleCount).forEach { activity ->
                                         ActivityTrainingHistoryRow(
                                             activity = activity,
                                             onOpen = {
+                                                historyOpen = false
                                                 summarySourceActivity = activity
                                                 summaryData = activity.toWorkoutSummaryData()
                                                 trainingPane = ActivityTrainingPane.Summary
                                             },
                                             onEdit = {
+                                                historyOpen = false
                                                 activityToEdit = activity
                                                 editDuration = activity.duration_minutes.toString()
                                                 editCal = activity.calories_burned?.toString().orEmpty()
@@ -306,7 +346,7 @@ fun ActivityScreen(
                                                 editIntensity = activity.intensity.orEmpty()
                                                 editType = activityTitleFromApi(activity.activity_type)
                                             },
-                                            onDelete = { activityToDelete = activity },
+                                            onDelete = { historyOpen = false; activityToDelete = activity },
                                         )
                                     }
                                     if (visibleCount < uiState.activityHistory.size) {
@@ -314,13 +354,9 @@ fun ActivityScreen(
                                     }
                                 }
                             }
-                        }
                     },
+                    confirmButton = { TextButton(onClick = { historyOpen = false }) { Text("Закрыть") } },
                 )
-
-                uiState.error?.let {
-                    AppMessageBanner(text = it, type = AppMessageType.Error)
-                }
             }
 
             if (trainingPane == ActivityTrainingPane.Catalog) {

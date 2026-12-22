@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Pool
 import androidx.compose.material.icons.filled.SelfImprovement
@@ -254,11 +257,11 @@ fun ActivityTrainingHistoryRow(
                 }
             }
             if (!snapshot) Column(horizontalAlignment = Alignment.End) {
-                TextButton(onClick = onEdit, modifier = Modifier.padding(0.dp)) {
-                    Text("Изм.")
+                IconButton(onClick = onEdit) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "Редактировать тренировку", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = onDelete, modifier = Modifier.padding(0.dp)) {
-                    Text("Удал.", color = MaterialTheme.colorScheme.error)
+                IconButton(onClick = onDelete) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = "Удалить тренировку", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

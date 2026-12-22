@@ -28,7 +28,9 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.healtapp.features.sleep.presentation.sleepDraftForWakeDay
 import java.time.LocalDate
 import com.example.healtapp.features.sleep.presentation.SleepHelper
-import com.example.healtapp.features.sleep.presentation.DaySleep
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.rememberPagerState
+import java.time.temporal.ChronoUnit
 import com.example.healtapp.features.sleep.ui.components.SleepHistoryCalendar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -80,6 +82,7 @@ import com.example.healtapp.features.sleep.ui.components.SleepScreenSkeleton
 import com.example.healtapp.features.sleep.ui.components.WeeklySleepBarChart
 import com.example.healtapp.notifications.HealthNotificationHelper
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SleepScreen(
     onOpenProfile: () -> Unit = {},
@@ -129,17 +132,21 @@ fun SleepScreen(
             pendingTrackingStart = false
         }
     }
-    var weekEndKey by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var showCalendar by rememberSaveable { mutableStateOf(false) }
     val today = LocalDate.now()
-    val weekEnd = LocalDate.parse(weekEndKey).coerceAtMost(today)
+    var calendarDateKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var requestedPage by remember { mutableStateOf<Int?>(null) }
     val earliest = uiState.records.mapNotNull {
         runCatching { LocalDate.parse(SleepHelper.wakeDateKey(it.sleepEndIso)) }.getOrNull()
     }.minOrNull() ?: today
-    val displayedDays = remember(uiState.records, weekEnd) {
-        (6 downTo 0).map { offset ->
-            val day = weekEnd.minusDays(offset.toLong())
-            DaySleep(day.toString(), "", SleepHelper.hoursForNight(uiState.records, day.toString()))
+    val oldest = minOf(earliest, calendarDateKey?.let(LocalDate::parse) ?: today)
+    val pageCount = (ChronoUnit.DAYS.between(oldest, today).coerceAtLeast(0L) / 7 + 1).toInt()
+    val sleepPager = rememberPagerState(pageCount = { pageCount })
+    val weekEnd = today.minusWeeks(sleepPager.settledPage.toLong())
+    LaunchedEffect(requestedPage, pageCount) {
+        requestedPage?.let { page ->
+            sleepPager.scrollToPage(page.coerceIn(0, pageCount - 1))
+            requestedPage = null
         }
     }
     var recordToEdit by remember { mutableStateOf<SleepRecordUi?>(null) }
@@ -208,15 +215,13 @@ fun SleepScreen(
                     )
 
                     WeeklySleepBarChart(
-                        days = displayedDays,
+                        today = today,
+                        pagerState = sleepPager,
                         records = uiState.records,
                         goalHours = uiState.targetSleepHours,
                         onEditGoalInProfile = onOpenProfile,
                         onOpenCalendar = { showCalendar = true },
-                        canPrevious = weekEnd.minusDays(6).isAfter(earliest),
-                        canNext = weekEnd.isBefore(today),
-                        onPrevious = { weekEndKey = weekEnd.minusDays(7).toString() },
-                        onNext = { weekEndKey = weekEnd.plusDays(7).coerceAtMost(today).toString() },
+
                     )
                 }
 
@@ -277,7 +282,10 @@ fun SleepScreen(
                     goal = uiState.targetSleepHours,
                     initialDate = weekEnd,
                     onDismiss = { showCalendar = false },
-                    onSelect = { weekEndKey = it.toString() },
+                    onSelect = { day ->
+                        calendarDateKey = minOf(day, calendarDateKey?.let(LocalDate::parse) ?: today).toString()
+                        requestedPage = (ChronoUnit.DAYS.between(day, today).coerceAtLeast(0L) / 7).toInt()
+                    },
                     onDelete = { record -> viewModel.deleteSleepRecord(record.id) },
                     onEdit = { record ->
                         showCalendar = false

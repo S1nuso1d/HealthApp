@@ -200,6 +200,7 @@ internal fun DashboardGoalsCalendarBlock(
                                 WeekDayDot(
                                     date = date,
                                     dto = dto,
+                                    foodProgress = intake(dto),
                                     selected = selectedDate == date,
                                     isToday = date == today,
                                     cycleMark = date == today && !cyclePhaseTitle.isNullOrBlank(),
@@ -306,6 +307,7 @@ internal fun DashboardGoalsCalendarBlock(
 private fun WeekDayDot(
     date: LocalDate,
     dto: GoalsCalendarDayDto?,
+    foodProgress: Float?,
     selected: Boolean,
     isToday: Boolean,
     cycleMark: Boolean,
@@ -338,18 +340,19 @@ private fun WeekDayDot(
         )
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(fill)
-                .border(1.dp, ring, CircleShape),
+                .border(1.5.dp, ring, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             WeekProgressRings(
                 sleep = dto?.sleep_progress,
                 water = dto?.hydration_progress,
                 steps = dto?.activity_progress,
+                food = foodProgress,
                 future = future,
-                modifier = Modifier.matchParentSize().padding(3.dp),
+                modifier = Modifier.matchParentSize().padding(2.dp),
             )
             Text(
                 text = date.dayOfMonth.toString(),
@@ -375,16 +378,17 @@ private fun WeekDayDot(
 
 @Composable
 private fun WeekProgressRings(
-    sleep: Float?, water: Float?, steps: Float?, future: Boolean,
+    sleep: Float?, water: Float?, steps: Float?, food: Float?, future: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val sleepValue by animateFloatAsState(sleep?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "sleepRing")
     val moveValue by animateFloatAsState(steps?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "moveRing")
     val waterValue by animateFloatAsState(water?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "waterRing")
-    val metrics = listOf(sleepValue to areaSleepColor(), moveValue to areaMoveColor(), waterValue to areaWaterColor())
+    val foodValue by animateFloatAsState(food?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "foodRing")
+    val metrics = listOf(moveValue to areaMoveColor(), foodValue to areaFoodColor(), waterValue to areaWaterColor(), sleepValue to areaSleepColor())
     Canvas(modifier) {
-        val stroke = size.minDimension * 0.045f
-        val gap = size.minDimension * 0.072f
+        val stroke = size.minDimension * 0.05f
+        val gap = size.minDimension * 0.066f
         metrics.forEachIndexed { index, (progress, color) ->
             val radius = size.minDimension / 2f - stroke / 2f - index * gap
             if (radius > 0f) {
@@ -475,10 +479,10 @@ private fun GoalProgressRings(
 ) {
     val tracks = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (hasData) 0.32f else 0.18f)
     val metrics = listOf(
-        sleep to areaSleepColor(),
-        water to areaWaterColor(),
         steps to areaMoveColor(),
         nutrition to areaFoodColor(),
+        water to areaWaterColor(),
+        sleep to areaSleepColor(),
     )
     Canvas(modifier = modifier.padding(1.dp)) {
         val center = Offset(size.width / 2f, size.height / 2f)

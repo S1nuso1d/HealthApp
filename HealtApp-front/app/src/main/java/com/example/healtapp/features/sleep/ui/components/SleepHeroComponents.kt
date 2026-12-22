@@ -2,6 +2,8 @@ package com.example.healtapp.features.sleep.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,9 +22,6 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.runtime.rememberUpdatedState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import com.example.healtapp.core.common.LocaleRu
@@ -145,52 +144,43 @@ private fun SleepProgressRing(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WeeklySleepBarChart(
-    days: List<DaySleep>,
+    today: LocalDate,
+    pagerState: PagerState,
     goalHours: Float,
     modifier: Modifier = Modifier,
     records: List<SleepRecordUi> = emptyList(),
     onEditGoalInProfile: () -> Unit = {},
     onOpenCalendar: () -> Unit = {},
-    onPrevious: () -> Unit = {},
-    onNext: () -> Unit = {},
-    canPrevious: Boolean = false,
-    canNext: Boolean = false,
 ) {
-    val points = days.takeLast(7).map { day ->
-        val hours = day.hours.takeIf { it > 0 }
-        val detail = if (hours == null) "Нет записи" else buildString {
-            append(SleepHelper.formatHours(hours)).append(" ч")
-            if (goalHours > 0f) append(" · ${(hours / goalHours * 100).toInt()}% цели")
-            records.filter { SleepHelper.wakeDateKey(it.sleepEndIso) == day.dateKey }.forEach {
-                append("\n${it.startTime} – ${it.endTime}")
-                if (it.hasQuality) append(" · Качество ${it.qualityScore}/100")
+    val recordsByDay = remember(records) { records.groupBy { SleepHelper.wakeDateKey(it.sleepEndIso) } }
+    fun pointsForPage(page: Int): List<WeeklyPoint> {
+        val end = today.minusWeeks(page.toLong())
+        return (6 downTo 0).map { offset ->
+            val date = end.minusDays(offset.toLong()).toString()
+            val nightly = recordsByDay[date].orEmpty()
+            val hours = SleepHelper.hoursForNight(nightly, date).takeIf { it > 0f }
+            val detail = if (hours == null) "Нет записи" else buildString {
+                append(SleepHelper.formatHours(hours)).append(" ч")
+                if (goalHours > 0f) append(" · ${(hours / goalHours * 100).toInt()}% цели")
+                nightly.forEach {
+                    append("\n${it.startTime} – ${it.endTime}")
+                    if (it.hasQuality) append(" · Качество ${it.qualityScore}/100")
+                }
             }
+            WeeklyPoint(date, hours, hours?.let(SleepHelper::formatHours) ?: "—", detail)
         }
-        WeeklyPoint(day.dateKey, hours, hours?.let(SleepHelper::formatHours) ?: "—", detail)
     }
-    val previous by rememberUpdatedState(onPrevious)
-    val next by rememberUpdatedState(onNext)
-    val allowPrevious by rememberUpdatedState(canPrevious)
-    val allowNext by rememberUpdatedState(canNext)
-    WeeklyChart(ChartMetric.SLEEP, points, goalHours, modifier, headerAction = {
+    WeeklyChart(ChartMetric.SLEEP, pointsForPage(pagerState.currentPage), goalHours, modifier,
+        sleepPagerState = pagerState, sleepPagePoints = ::pointsForPage, headerAction = {
         IconButton(onClick = onOpenCalendar) {
             Icon(Icons.Outlined.DateRange, contentDescription = "Календарь сна", modifier = Modifier.size(18.dp), tint = areaSleepColor())
         }
         IconButton(onClick = onEditGoalInProfile) {
             Icon(Icons.Outlined.Flag, contentDescription = "Изменить цель сна в профиле", modifier = Modifier.size(18.dp), tint = areaSleepColor())
         }
-    }, chartGesture = Modifier.pointerInput(Unit) {
-        var distance = 0f
-        detectHorizontalDragGestures(
-            onDragStart = { distance = 0f },
-            onHorizontalDrag = { change, amount -> change.consume(); distance += amount },
-            onDragEnd = {
-                if (distance > 48.dp.toPx() && allowPrevious) previous()
-                if (distance < -48.dp.toPx() && allowNext) next()
-            },
-        )
     }) { "${SleepHelper.formatHours(it)} ч" }
 }
 

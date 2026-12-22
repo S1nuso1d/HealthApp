@@ -44,8 +44,9 @@ internal fun SleepHistoryCalendar(records: List<SleepRecordUi>, goal: Float, ini
     val earliest = grouped.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull() ?: today
     val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", LocaleRu)
     val dayFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
+    val maxContentHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp
     ModalBottomSheet(containerColor = MaterialTheme.colorScheme.surface, onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = maxContentHeight).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).navigationBarsPadding().padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Календарь сна", style = MaterialTheme.typography.titleLarge)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { month = month.minusMonths(1) }, enabled = month.isAfter(YearMonth.from(earliest))) { Icon(Icons.Filled.ChevronLeft, "Предыдущий месяц") }

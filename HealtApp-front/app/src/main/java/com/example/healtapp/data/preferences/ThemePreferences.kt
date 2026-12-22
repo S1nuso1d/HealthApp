@@ -14,9 +14,26 @@ private val Context.themeDataStore by preferencesDataStore(name = "theme_prefs")
 enum class ChartStyle(val title: String) { BARS("Столбцы"), LINE("Линия"), AREA("Область") }
 enum class ChartMetric(val title: String) { SLEEP("Сон"), STEPS("Движение") }
 
+enum class ProfileLayoutStyle(val title: String, val description: String) {
+    MINIMAL("Минимализм", "Компактные разделы, показатели по запросу"),
+    HEALTH_CENTER("Центр здоровья", "Показатели тела, динамика и цели"),
+    HYBRID("Гибридный", "Быстрые действия и отдельные разделы");
+
+    companion object {
+        fun fromStorage(value: String?) = entries.firstOrNull { it.name == value } ?: HYBRID
+    }
+}
+
 class ThemePreferences(
     private val context: Context,
 ) {
+    private val profileLayoutKey = stringPreferencesKey("profile_layout")
+    val profileLayout = context.themeDataStore.data.map { ProfileLayoutStyle.fromStorage(it[profileLayoutKey]) }
+
+    suspend fun setProfileLayout(style: ProfileLayoutStyle) {
+        context.themeDataStore.edit { it[profileLayoutKey] = style.name }
+    }
+
     private val themeKey = stringPreferencesKey("theme_mode")
     private val chartKeys = ChartMetric.entries.associateWith { stringPreferencesKey("chart_${it.name}") }
     val charts = context.themeDataStore.data.map { preferences ->
