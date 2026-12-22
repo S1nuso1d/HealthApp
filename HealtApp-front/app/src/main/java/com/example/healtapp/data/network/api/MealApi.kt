@@ -12,6 +12,7 @@ import com.example.healtapp.data.network.dto.meal.SavedDishCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.SavedDishDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -26,7 +27,7 @@ import retrofit2.http.Query
 interface MealApi {
 
     @GET("meal/today")
-    suspend fun getTodayMeal(): MealDto?
+    suspend fun getTodayMeal(): Response<MealDto>
 
     @GET("meal/history")
     suspend fun getMealHistory(): List<MealDto>

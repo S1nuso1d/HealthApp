@@ -73,3 +73,5 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 
 
 - Iteration 33: notification small icon must be platform-tinted alpha shape; large icon optional. Widgets are local-date/owner/origin/session-scoped snapshots, no defaults when unknown, no personal brief on launcher, pending entries separate from confirmed totals. Quick action never consumes stale marker, external route stays pending until an authenticated app destination. Event-based account invalidation clears local widget and wearable snapshot; OS retains RemoteViews until next refresh. QA SMTP authentication verified; encrypted local credential and config preserved on restart, no secrets or outbound test mail in repository.
+
+- Iteration 34: treat successful nullable meal payload as an empty diary through explicit Retrofit Response; never silence transport/parse errors or synthesize records. Reuse shared numeric editor without changing registration validation.

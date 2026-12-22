@@ -160,3 +160,6 @@
 
 - [x] Iteration 33: HealthApp notification branding, six launcher widgets and safe actual snapshot/quick logging/route handling.
 - [ ] Physical launcher and notification appearance, sizes, day rollover, authenticated cold/warm routes and quick water retry on synthetic owner; Wear companion marker/peer cleanup remains unverified. Further custom accent support can be evaluated separately.
+
+- [x] Iteration 34: registration wheels and false empty-meal dashboard error; regression coverage for null, populated, HTTP error and malformed response.
+- [ ] Physical acceptance of the updated registration controls on a synthetic account. Unused activity/today nullable Retrofit transport has analogous latent issue; address before use.

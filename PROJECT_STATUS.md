@@ -261,3 +261,7 @@ QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA
 
 ## Iteration 33 — notifications and six launcher widgets (22.12.2026)
 - Actual HealthApp brand mark in notifications; redesigned summary/water/actions and new sleep/steps/nutrition Glance widgets, size-adaptive and neutral light/dark. Current observed data only, pending water separate, safe session/date guarded action and external navigation. QA backend unchanged. Mail.ru SMTP authentication previously verified and enabled on QA via local encrypted app password; manual delivery verification belongs to user. Preserve mail and local Ollama on QA restart, no secrets in repository. Report: docs/audit/product-quality/ITERATION_33_NOTIFICATIONS_WIDGETS_QA.md.
+
+
+## Iteration 34 - registration and empty diary (22.12.2026)
+- Registration sex choice icons and existing profile wheel editors for height/weight, retaining registration bounds. Fix false partial diary failure on valid JSON null via explicit Retrofit response. QA backend and real mail untouched. Report: docs/audit/product-quality/ITERATION_34_REGISTRATION_EMPTY_DIARY_QA.md.

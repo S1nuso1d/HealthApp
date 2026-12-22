@@ -180,3 +180,5 @@
 
 
 - Iteration 33: consistent HealthApp small/large notification branding, six Android launcher widgets, actual current-day observed metrics and pending water, bounded session-scoped quick logging, authenticated external screen navigation, wearable cache scope cleanup.
+
+- Iteration 34: registration sex icons and profile-style numeric wheels; corrected empty-meal transport handling rather than suppressing real diary failures.

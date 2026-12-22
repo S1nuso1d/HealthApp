@@ -11,6 +11,7 @@ import com.example.healtapp.data.network.dto.meal.SavedDishCreateRequestDto
 import com.example.healtapp.domain.repository.MealRepository
 import java.io.File
 import javax.inject.Inject
+import retrofit2.HttpException
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -22,7 +23,9 @@ class MealRepositoryImpl @Inject constructor(
 
     override suspend fun getTodayMeal(): Result<MealDto?> {
         return runCatching {
-            api.getTodayMeal()
+            val response = api.getTodayMeal()
+            if (!response.isSuccessful) throw HttpException(response)
+            response.body()
         }
     }
 

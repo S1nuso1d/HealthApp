@@ -50,3 +50,5 @@ Owner-scoped `meal_preferences` and `meal_plan_entries` are HealthApp snapshots 
 
 
 - Iteration 33: six Glance providers share `WidgetSnapshotStore` captured scope, observed flags, date/timestamp, local queue-derived pending hydration. `refreshAllWidgets` uses all providers; app session flow refreshes/clears wearable snapshot. Widget hydration delegates to durable pending sync, WorkManager reconciles confirmed summary. MainActivity retains allowed external route in state flow; AppNavGraph defers until active session/non-auth route. No new dependency or backend endpoint.
+
+- Iteration 34: meal/today returns optional record; Android explicitly distinguishes successful null from network, HTTP and decoding failures via Response<MealDto>. Dashboard partial failure indicator remains intact.

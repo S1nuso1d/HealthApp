@@ -2,25 +2,29 @@ package com.example.healtapp.features.auth.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Female
+import androidx.compose.material.icons.filled.Male
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailRead
-import androidx.compose.material.icons.outlined.MonitorWeight
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAddAlt1
-import androidx.compose.material.icons.outlined.Straighten
 import androidx.compose.material.icons.outlined.Tag
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +44,7 @@ import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppPasswordField
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.DatePickerField
+import com.example.healtapp.core.ui.components.NumericRingField
 import com.example.healtapp.core.ui.theme.chipSelectedColor
 import com.example.healtapp.core.ui.theme.themedCardBlue
 import com.example.healtapp.core.ui.theme.themedCardMint
@@ -47,6 +52,7 @@ import com.example.healtapp.features.auth.presentation.AuthEvent
 import com.example.healtapp.features.auth.presentation.AuthUiState
 import com.example.healtapp.features.auth.presentation.RegisterStep
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RegisterProfileStep(
     uiState: AuthUiState,
@@ -97,11 +103,16 @@ fun RegisterProfileStep(
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Medium,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth().selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             FilterChip(
                 selected = uiState.sex == Constants.Sex.MALE,
                 onClick = { onEvent(AuthEvent.SexChanged(Constants.Sex.MALE)) },
                 label = { Text("Мужской") },
+                leadingIcon = { Icon(Icons.Filled.Male, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                enabled = !uiState.isLoading,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = chipSelectedColor(themedCardBlue()),
                 ),
@@ -110,24 +121,24 @@ fun RegisterProfileStep(
                 selected = uiState.sex == Constants.Sex.FEMALE,
                 onClick = { onEvent(AuthEvent.SexChanged(Constants.Sex.FEMALE)) },
                 label = { Text("Женский") },
+                leadingIcon = { Icon(Icons.Filled.Female, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                enabled = !uiState.isLoading,
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = chipSelectedColor(themedCardMint()),
                 ),
             )
         }
-        AppTextField(
-            value = uiState.height,
+        NumericRingField(
+            label = "Рост", value = uiState.height, unit = "см",
+            min = 100, max = 250, initial = 170,
+            enabled = !uiState.isLoading,
             onValueChange = { onEvent(AuthEvent.HeightChanged(it)) },
-            label = "Рост (см)",
-            leadingIcon = Icons.Outlined.Straighten,
-            keyboardType = KeyboardType.Number,
         )
-        AppTextField(
-            value = uiState.weight,
+        NumericRingField(
+            label = "Вес", value = uiState.weight, unit = "кг",
+            min = 300, max = 3000, scale = 10, initial = 700,
+            enabled = !uiState.isLoading,
             onValueChange = { onEvent(AuthEvent.WeightChanged(it)) },
-            label = "Вес (кг)",
-            leadingIcon = Icons.Outlined.MonitorWeight,
-            keyboardType = KeyboardType.Decimal,
         )
         Text("Фото профиля (необязательно)", style = MaterialTheme.typography.titleMedium)
         uiState.avatarUri?.let { uri ->
