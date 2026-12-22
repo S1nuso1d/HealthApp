@@ -14,6 +14,8 @@ import com.example.healtapp.core.common.NutritionTargetsCalculator
 import com.example.healtapp.data.network.dto.profile.ProfileDto
 import com.example.healtapp.core.ui.theme.ThemeMode
 import com.example.healtapp.data.preferences.ThemePreferences
+import com.example.healtapp.data.preferences.SeasonalMode
+import com.example.healtapp.data.preferences.SeasonalPalette
 import com.example.healtapp.data.preferences.ChartMetric
 import com.example.healtapp.data.preferences.ChartStyle
 import com.example.healtapp.core.common.UserFacingMessages
@@ -71,6 +73,28 @@ class ProfileEditViewModel @Inject constructor(
                 _uiState.update { it.copy(themeMode = mode) }
             }
         }
+    }
+
+    val seasonalAppearance = themePreferences.seasonalAppearance
+
+    fun setSeasonalEnabled(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setSeasonalEnabled(enabled) }
+    }
+
+    fun setSeasonalPalette(palette: SeasonalPalette) {
+        viewModelScope.launch { themePreferences.setSeasonalPalette(palette) }
+    }
+
+    fun setSeasonalMode(mode: SeasonalMode) {
+        viewModelScope.launch { themePreferences.setSeasonalMode(mode) }
+    }
+
+    fun setSeasonalHat(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setSeasonalHat(enabled) }
+    }
+
+    fun setSeasonalGarland(enabled: Boolean) {
+        viewModelScope.launch { themePreferences.setSeasonalGarland(enabled) }
     }
 
     val whiteBottomBar = themePreferences.whiteBottomBar

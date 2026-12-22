@@ -114,6 +114,9 @@ import com.example.healtapp.features.profile.ui.components.ProfileNavLink
 import com.example.healtapp.features.profile.ui.components.ProfilePersonalDataFields
 import com.example.healtapp.features.profile.ui.components.ProfileSaveSuccessOverlay
 import com.example.healtapp.features.profile.ui.components.ProfileThemeSelector
+import com.example.healtapp.features.profile.ui.components.ProfileSeasonalSelector
+import com.example.healtapp.data.preferences.SeasonalAppearance
+import androidx.compose.material.icons.filled.AutoAwesome
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 
@@ -165,6 +168,8 @@ fun ProfileScreen(
     var showProfileDataSheet by rememberSaveable { mutableStateOf(false) }
     var showDietSheet by rememberSaveable { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
+    var showSeasonalSheet by rememberSaveable { mutableStateOf(false) }
+    val seasonal by viewModel.seasonalAppearance.collectAsStateWithLifecycle(initialValue = SeasonalAppearance())
     var showPasswordSheet by remember { mutableStateOf(false) }
     var goalsSavePending by rememberSaveable { mutableStateOf(false) }
     var pendingFormSheet by rememberSaveable { mutableStateOf(false) }
@@ -408,6 +413,18 @@ fun ProfileScreen(
                     ProfileSectionTitle("Персонализация")
                     AppCard {
                         ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
+                        ProfileNavLink(
+                            Icons.Filled.AutoAwesome, "Праздничное оформление",
+                            when {
+                                !seasonal.enabled -> "Выключено"
+                                !seasonal.hat && !seasonal.garland -> "Украшения скрыты"
+                                seasonal.garland -> seasonal.palette.title + " гирлянда"
+                                else -> "Праздничные шапки"
+                            },
+                            onClick = { showSeasonalSheet = true },
+                            showDivider = false,
+                            grouped = true,
+                        )
                         ProfileNavLink(Icons.Filled.Notifications, "Уведомления", onClick = onOpenNotifications, showDivider = false, grouped = true)
                     }
                     ProfileSectionTitle("Безопасность и данные")
@@ -511,6 +528,22 @@ fun ProfileScreen(
                 onBarSelected = viewModel::setWhiteBottomBar,
                 selected = uiState.themeMode,
                 onSelected = viewModel::setThemeMode,
+            )
+        }
+
+        ProfileFormSheet(
+            visible = showSeasonalSheet,
+            title = "Праздничное оформление",
+            onDismiss = { showSeasonalSheet = false },
+            limitHeight = true,
+        ) {
+            ProfileSeasonalSelector(
+                appearance = seasonal,
+                onEnabled = viewModel::setSeasonalEnabled,
+                onHat = viewModel::setSeasonalHat,
+                onGarland = viewModel::setSeasonalGarland,
+                onPalette = viewModel::setSeasonalPalette,
+                onMode = viewModel::setSeasonalMode,
             )
         }
 

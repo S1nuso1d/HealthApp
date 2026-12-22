@@ -20,8 +20,10 @@ import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.navigation.AppNavGraph
 import com.example.healtapp.core.ui.components.UpdateRequiredDialog
 import com.example.healtapp.data.preferences.ThemePreferences
+import com.example.healtapp.data.preferences.SeasonalAppearance
 
 internal val LocalChartStyles = compositionLocalOf<Map<ChartMetric, ChartStyle>> { emptyMap() }
+internal val LocalSeasonalAppearance = compositionLocalOf { SeasonalAppearance() }
 
 @Composable
 fun HealthAppRoot(themePreferences: ThemePreferences) {
@@ -44,7 +46,8 @@ fun HealthAppRoot(themePreferences: ThemePreferences) {
         ) {
             val whiteBottomBar by themePreferences.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
             val charts by themePreferences.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
-            CompositionLocalProvider(LocalChartStyles provides charts) {
+            val seasonal by themePreferences.seasonalAppearance.collectAsStateWithLifecycle(initialValue = SeasonalAppearance())
+            CompositionLocalProvider(LocalChartStyles provides charts, LocalSeasonalAppearance provides seasonal) {
                 AppNavGraph(whiteBottomBar = whiteBottomBar)
             }
             if (updateRequired) {

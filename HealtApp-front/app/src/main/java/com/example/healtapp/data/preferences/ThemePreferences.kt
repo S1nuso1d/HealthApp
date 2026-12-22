@@ -34,6 +34,42 @@ class ThemePreferences(
         context.themeDataStore.edit { it[profileLayoutKey] = style.name }
     }
 
+    private val seasonalEnabledKey = booleanPreferencesKey("seasonal_enabled")
+    private val seasonalPaletteKey = stringPreferencesKey("seasonal_palette")
+    private val seasonalModeKey = stringPreferencesKey("seasonal_mode")
+    private val seasonalHatKey = booleanPreferencesKey("seasonal_hat")
+    private val seasonalGarlandKey = booleanPreferencesKey("seasonal_garland")
+
+    val seasonalAppearance: Flow<SeasonalAppearance> = context.themeDataStore.data.map { preferences ->
+        SeasonalAppearance.fromStorage(
+            enabled = preferences[seasonalEnabledKey],
+            palette = preferences[seasonalPaletteKey],
+            mode = preferences[seasonalModeKey],
+            hat = preferences[seasonalHatKey],
+            garland = preferences[seasonalGarlandKey],
+        )
+    }
+
+    suspend fun setSeasonalEnabled(enabled: Boolean) {
+        context.themeDataStore.edit { it[seasonalEnabledKey] = enabled }
+    }
+
+    suspend fun setSeasonalPalette(palette: SeasonalPalette) {
+        context.themeDataStore.edit { it[seasonalPaletteKey] = palette.name }
+    }
+
+    suspend fun setSeasonalMode(mode: SeasonalMode) {
+        context.themeDataStore.edit { it[seasonalModeKey] = mode.name }
+    }
+
+    suspend fun setSeasonalHat(enabled: Boolean) {
+        context.themeDataStore.edit { it[seasonalHatKey] = enabled }
+    }
+
+    suspend fun setSeasonalGarland(enabled: Boolean) {
+        context.themeDataStore.edit { it[seasonalGarlandKey] = enabled }
+    }
+
     private val themeKey = stringPreferencesKey("theme_mode")
     private val chartKeys = ChartMetric.entries.associateWith { stringPreferencesKey("chart_${it.name}") }
     val charts = context.themeDataStore.data.map { preferences ->
