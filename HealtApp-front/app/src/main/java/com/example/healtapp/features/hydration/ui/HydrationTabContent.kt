@@ -71,6 +71,13 @@ fun HydrationTabContent() {
         if (uiState.pendingWater.todayMl > 0) {
             Text("На устройстве: +${uiState.pendingWater.todayMl} мл до подтверждения", style = MaterialTheme.typography.bodySmall)
         }
+        if (uiState.pendingWater.ageReviewCount > 0) {
+            Text(
+                "Отправка приостановлена, нужна проверка: ${uiState.pendingWater.ageReviewCount}.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (uiState.pendingWater.rejectedCount > 0) {
             AppMessageBanner(text = "Не удалось синхронизировать некоторые записи о воде", type = AppMessageType.Error)
         }

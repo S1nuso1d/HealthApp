@@ -18,7 +18,13 @@ data class OfflineAction(
     val timestamp: Long = System.currentTimeMillis(),
     val scope: OfflineScope? = null,
     val rejectedHttpStatus: Int? = null,
+    val ageReviewRequired: Boolean = false,
 )
+
+internal fun OfflineAction.holdForAgeReview(nowMillis: Long): OfflineAction =
+    if (!ageReviewRequired && requiresOfflineAgeReview(timestamp, false, nowMillis)) {
+        copy(ageReviewRequired = true)
+    } else this
 
 @Singleton
 class OfflineActionQueue @Inject constructor(
@@ -36,32 +42,48 @@ class OfflineActionQueue @Inject constructor(
         id: String = UUID.randomUUID().toString(),
         requireDurableWrite: Boolean = false,
     ) {
-        val actions = getActions().toMutableList()
+        val actions = readActions(strict = true).toMutableList()
+        if (actions.any { it.id == id }) return
         actions.add(OfflineAction(id = id, path = path, method = method, body = body, scope = scope))
         saveActions(actions, requireDurableWrite)
         com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
     }
 
     @Synchronized
-    fun getActions(): List<OfflineAction> {
-        val json = prefs.getString("actions", null)?.let { SecureText.decrypt(it) } ?: return emptyList()
-        val type = object : TypeToken<List<OfflineAction>>() {}.type
-        return try {
-            gson.fromJson(json, type) ?: emptyList()
-        } catch (e: Exception) {
-            emptyList()
+    fun getActions(): List<OfflineAction> = readActions()
+
+    @Synchronized
+    internal fun quarantineStale(nowMillis: Long = System.currentTimeMillis()): List<OfflineAction> {
+        val actions = readActions(strict = true)
+        val checked = actions.map { it.holdForAgeReview(nowMillis) }
+        if (checked != actions) {
+            saveActions(checked, requireDurableWrite = true)
+            com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
         }
+        return checked
+    }
+
+    private fun readActions(strict: Boolean = false): List<OfflineAction> {
+        val raw = prefs.getString("actions", null) ?: return emptyList()
+        val type = object : TypeToken<List<OfflineAction?>>() {}.type
+        val actions = runCatching {
+            val json = checkNotNull(SecureText.decrypt(raw))
+            checkNotNull(gson.fromJson<List<OfflineAction?>>(json, type)).map { checkNotNull(it) }
+        }.getOrNull()
+        if (actions != null) return actions
+        check(!strict) { "Не удалось прочитать очередь. Записи не изменены." }
+        return emptyList()
     }
 
     @Synchronized
     fun markRejected(id: String, status: Int) {
-        saveActions(getActions().map { if (it.id == id) it.copy(rejectedHttpStatus = status) else it })
+        saveActions(readActions(strict = true).map { if (it.id == id) it.copy(rejectedHttpStatus = status) else it })
         com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
     }
 
     @Synchronized
     fun removeAction(id: String) {
-        val actions = getActions().filter { it.id != id }
+        val actions = readActions(strict = true).filter { it.id != id }
         saveActions(actions)
     }
 

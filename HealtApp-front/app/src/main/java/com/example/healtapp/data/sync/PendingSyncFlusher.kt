@@ -7,6 +7,7 @@ import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.data.network.offline.OfflineScope
 import com.example.healtapp.data.network.offline.canReplayOffline
+import com.example.healtapp.data.network.offline.requiresOfflineAgeReview
 import com.example.healtapp.data.preferences.PendingSyncStore
 import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
@@ -22,12 +23,17 @@ class PendingSyncFlusher @Inject constructor(
     suspend fun flush(): Boolean = replayGate.withScope(::flushForScope) ?: false
 
     private suspend fun flushForScope(active: OfflineScope): Boolean {
-        val queue = store.load()
+        val queue = store.quarantineStale()
         var changed = false
 
         for (op in queue.hydration) {
             val id = op.id ?: continue
-            if (!canReplayOffline(op.scope, active)) continue
+            if (op.ageReviewRequired || !canReplayOffline(op.scope, active)) continue
+            val now = System.currentTimeMillis()
+            if (requiresOfflineAgeReview(op.enqueuedAtMillis, false, now)) {
+                store.quarantineStale(now)
+                continue
+            }
             val recordTime = op.recordTime ?: continue
             try {
                 hydrationApi.addHydration(CreateHydrationRequestDto(amount_ml = op.amountMl, record_time = recordTime), id)
@@ -42,7 +48,12 @@ class PendingSyncFlusher @Inject constructor(
 
         for (op in queue.meals) {
             val id = op.id ?: continue
-            if (!canReplayOffline(op.scope, active)) continue
+            if (op.ageReviewRequired || !canReplayOffline(op.scope, active)) continue
+            val now = System.currentTimeMillis()
+            if (requiresOfflineAgeReview(op.enqueuedAtMillis, false, now)) {
+                store.quarantineStale(now)
+                continue
+            }
             val request = op.originalRequest ?: MealCreateRequestDto(
                 meal_type = op.mealType,
                 name = op.name,

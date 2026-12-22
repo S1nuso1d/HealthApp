@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.healtapp.core.common.AppPendingSyncBus
 import com.google.gson.Gson
 import com.example.healtapp.data.network.offline.OfflineScope
+import com.example.healtapp.data.network.offline.requiresOfflineAgeReview
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import java.util.UUID
 import kotlinx.coroutines.flow.first
@@ -19,6 +20,8 @@ data class PendingHydrationOp(
     val recordTime: String? = java.time.LocalDateTime.now().toString(),
     val scope: OfflineScope? = null,
     val id: String? = UUID.randomUUID().toString(),
+    val enqueuedAtMillis: Long? = null,
+    val ageReviewRequired: Boolean = false,
 )
 
 data class PendingMealOp(
@@ -33,7 +36,19 @@ data class PendingMealOp(
     val scope: OfflineScope? = null,
     val id: String? = UUID.randomUUID().toString(),
     val originalRequest: MealCreateRequestDto? = null,
+    val enqueuedAtMillis: Long? = null,
+    val ageReviewRequired: Boolean = false,
 )
+
+internal fun PendingHydrationOp.holdForAgeReview(nowMillis: Long): PendingHydrationOp =
+    if (!ageReviewRequired && requiresOfflineAgeReview(enqueuedAtMillis, false, nowMillis)) {
+        copy(ageReviewRequired = true)
+    } else this
+
+internal fun PendingMealOp.holdForAgeReview(nowMillis: Long): PendingMealOp =
+    if (!ageReviewRequired && requiresOfflineAgeReview(enqueuedAtMillis, false, nowMillis)) {
+        copy(ageReviewRequired = true)
+    } else this
 
 data class PendingSyncQueue(
     val hydration: List<PendingHydrationOp> = emptyList(),
@@ -59,6 +74,17 @@ class PendingSyncStore(
 
     suspend fun load(): PendingSyncQueue = decode(context.pendingSyncStore.data.first()[key])
 
+    internal suspend fun quarantineStale(nowMillis: Long = System.currentTimeMillis()): PendingSyncQueue {
+        fun checked(queue: PendingSyncQueue) = queue.copy(
+            hydration = queue.hydration.map { it.holdForAgeReview(nowMillis) },
+            meals = queue.meals.map { it.holdForAgeReview(nowMillis) },
+        )
+        val queue = load()
+        if (checked(queue) == queue) return queue
+        update(::checked)
+        return load()
+    }
+
     private suspend fun update(transform: (PendingSyncQueue) -> PendingSyncQueue) {
         context.pendingSyncStore.edit { prefs ->
             val queue = transform(decode(prefs[key], strict = true))
@@ -68,11 +94,18 @@ class PendingSyncStore(
         AppPendingSyncBus.notifyQueueChanged()
     }
 
-    suspend fun enqueueHydration(amountMl: Int, scope: OfflineScope? = null) =
-        update { it.copy(hydration = it.hydration + PendingHydrationOp(amountMl, scope = scope)) }
+    suspend fun enqueueHydration(amountMl: Int, scope: OfflineScope? = null) {
+        val op = PendingHydrationOp(amountMl, scope = scope, enqueuedAtMillis = System.currentTimeMillis())
+        update { it.copy(hydration = it.hydration + op) }
+    }
 
-    suspend fun enqueueMeal(op: PendingMealOp) =
-        update { it.copy(meals = it.meals + op) }
+    suspend fun enqueueMeal(op: PendingMealOp) {
+        val queued = op.copy(enqueuedAtMillis = op.enqueuedAtMillis ?: System.currentTimeMillis())
+        update { queue ->
+            if (queued.id != null && queue.meals.any { it.id == queued.id }) queue
+            else queue.copy(meals = queue.meals + queued)
+        }
+    }
 
     suspend fun removeHydration(id: String) = update {
         it.copy(hydration = it.hydration.filterNot { op -> op.id == id })

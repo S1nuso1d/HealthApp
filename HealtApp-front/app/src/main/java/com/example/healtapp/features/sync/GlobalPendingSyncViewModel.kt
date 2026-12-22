@@ -10,6 +10,8 @@ import com.example.healtapp.data.network.LanReachability
 import com.example.healtapp.data.network.offline.OfflineActionQueue
 import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.data.network.offline.canReplayOffline
+import com.example.healtapp.data.network.offline.requiresOfflineAgeReview
+import kotlinx.coroutines.CancellationException
 import com.example.healtapp.data.network.offline.PendingAiChatStore
 import com.example.healtapp.data.preferences.PendingSyncStore
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -37,6 +39,9 @@ class GlobalPendingSyncViewModel @Inject constructor(
     private val _heldCount = MutableStateFlow(0)
     val heldCount: StateFlow<Int> = _heldCount.asStateFlow()
 
+    private val _ageReviewCount = MutableStateFlow(0)
+    val ageReviewCount: StateFlow<Int> = _ageReviewCount.asStateFlow()
+
     private val _isFlushing = MutableStateFlow(false)
     val isFlushing: StateFlow<Boolean> = _isFlushing.asStateFlow()
 
@@ -56,13 +61,35 @@ class GlobalPendingSyncViewModel @Inject constructor(
     fun refreshCount() {
         viewModelScope.launch {
             val active = replayGate.currentScope()
-            val queue = pendingSyncStore.load()
-            val generic = offlineActionQueue.getActions()
-            val ai = pendingAiChatStore.load()
-            _pendingCount.value = queue.meals.size + queue.hydration.size + generic.size + ai.size
-            _heldCount.value = queue.meals.count { it.id == null || !canReplayOffline(it.scope, active) } +
-                queue.hydration.count { it.id == null || it.recordTime == null || !canReplayOffline(it.scope, active) } +
-                generic.count { it.rejectedHttpStatus != null || !canReplayOffline(it.scope, active) } +
+            val now = System.currentTimeMillis()
+            val queue = try {
+                pendingSyncStore.quarantineStale(now)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                pendingSyncStore.load()
+            }
+            val generic = try {
+                offlineActionQueue.quarantineStale(now)
+            } catch (_: IllegalStateException) {
+                offlineActionQueue.getActions()
+            }
+            // Do not surface another known account/server's queue metadata.
+            val meals = queue.meals.filter { it.scope == null || canReplayOffline(it.scope, active) }
+            val hydration = queue.hydration.filter { it.scope == null || canReplayOffline(it.scope, active) }
+            val actions = generic.filter { it.scope == null || canReplayOffline(it.scope, active) }
+            val ai = pendingAiChatStore.load().filter { it.scope == null || canReplayOffline(it.scope, active) }
+            _pendingCount.value = meals.size + hydration.size + actions.size + ai.size
+            val heldMeals = meals.partition { requiresOfflineAgeReview(it.enqueuedAtMillis, it.ageReviewRequired, now) }
+            val heldHydration = hydration.partition { requiresOfflineAgeReview(it.enqueuedAtMillis, it.ageReviewRequired, now) }
+            val heldGeneric = actions.partition { requiresOfflineAgeReview(it.timestamp, it.ageReviewRequired, now) }
+            _ageReviewCount.value = heldMeals.first.count { canReplayOffline(it.scope, active) } +
+                heldHydration.first.count { canReplayOffline(it.scope, active) } +
+                heldGeneric.first.count { canReplayOffline(it.scope, active) }
+            _heldCount.value = heldMeals.first.size + heldHydration.first.size + heldGeneric.first.size +
+                heldMeals.second.count { it.id == null || !canReplayOffline(it.scope, active) } +
+                heldHydration.second.count { it.id == null || it.recordTime == null || !canReplayOffline(it.scope, active) } +
+                heldGeneric.second.count { it.rejectedHttpStatus != null || !canReplayOffline(it.scope, active) } +
                 ai.count { !canReplayOffline(it.scope, active) }
             _needsTunnel.value = LanReachability.needsPublicTunnel(appContext, apiServerConfig.baseUrl())
         }

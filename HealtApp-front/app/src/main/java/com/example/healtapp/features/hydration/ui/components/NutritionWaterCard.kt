@@ -57,6 +57,13 @@ internal fun NutritionWaterCard(state: HydrationUiState, onChoose: () -> Unit) {
             }
             Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (state.pendingWater.ageReviewCount > 0) {
+            Text(
+                "Отправка приостановлена, нужна проверка: ${state.pendingWater.ageReviewCount}.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (state.pendingWater.rejectedCount > 0) {
             Text("Не удалось синхронизировать некоторые записи о воде", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error)

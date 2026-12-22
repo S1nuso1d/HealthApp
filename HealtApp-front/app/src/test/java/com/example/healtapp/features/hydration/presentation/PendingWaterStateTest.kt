@@ -15,6 +15,7 @@ class PendingWaterStateTest {
     private val session = OfflineScope("https://fixture.invalid/", 21)
     private val date = LocalDate.of(2026, 12, 22)
     private val gson = Gson()
+    private val queuedAt = 1_800_000_000_000L
 
     private fun action(id: String = "fixture-water-1", day: LocalDate = date) = OfflineAction(
         id = id,
@@ -22,12 +23,13 @@ class PendingWaterStateTest {
         method = "POST",
         body = """{"amount_ml":250,"record_time":"${day}T08:30:00"}""",
         scope = session,
+        timestamp = queuedAt,
     )
 
     @Test
     fun queuedWaterReappearsAfterRelaunchAndIsReplacedByConfirmedTotalAfterReplay() {
         val saved = listOf(action())
-        val pending = pendingWaterForSession(saved, emptyList(), session, date, gson)
+        val pending = pendingWaterForSession(saved, emptyList(), session, date, gson, nowMillis = queuedAt)
         assertEquals(PendingWaterState(queuedCount = 1, todayMl = 250), pending)
         assertEquals(0, HydrationUiState(pendingWater = pending).waterToday)
         assertEquals(500, HydrationUiState(confirmedWaterToday = 500, pendingWater = pending).waterToday)
@@ -35,7 +37,7 @@ class PendingWaterStateTest {
         assertEquals(750, HydrationUiState(confirmedWaterToday = 750, pendingWater = pending).waterToday)
 
         // The worker removes an item only on success and the next server snapshot includes it.
-        val acknowledged = pendingWaterForSession(emptyList(), emptyList(), session, date, gson)
+        val acknowledged = pendingWaterForSession(emptyList(), emptyList(), session, date, gson, nowMillis = queuedAt)
         assertEquals(PendingWaterState(), acknowledged)
         assertEquals(750, HydrationUiState(confirmedWaterToday = 750, pendingWater = acknowledged).waterToday)
     }
@@ -53,14 +55,15 @@ class PendingWaterStateTest {
             action("rejected").copy(rejectedHttpStatus = 422),
         )
         val legacy = listOf(
-            PendingHydrationOp(250, "${date}T08:30:00", session, "fixture-water-1"),
-            PendingHydrationOp(125, "${date}T09:30:00", session, "legacy-125"),
+            PendingHydrationOp(250, "${date}T08:30:00", session, "fixture-water-1", enqueuedAtMillis = queuedAt),
+            PendingHydrationOp(125, "${date}T09:30:00", session, "legacy-125", enqueuedAtMillis = queuedAt),
+            PendingHydrationOp(999, "${date}T09:30:00", session, "unknown-age"),
         )
         assertEquals(
-            PendingWaterState(queuedCount = 3, todayMl = 375, rejectedCount = 1),
-            pendingWaterForSession(saved, legacy, session, date, gson),
+            PendingWaterState(queuedCount = 3, todayMl = 375, rejectedCount = 1, ageReviewCount = 1),
+            pendingWaterForSession(saved, legacy, session, date, gson, nowMillis = queuedAt),
         )
-        assertEquals(PendingWaterState(), pendingWaterForSession(saved, legacy, null, date, gson))
+        assertEquals(PendingWaterState(), pendingWaterForSession(saved, legacy, null, date, gson, nowMillis = queuedAt))
     }
 
     @Test

@@ -32,14 +32,27 @@ class OfflineSyncWorker @AssistedInject constructor(
     }
 
     private fun replay(active: OfflineScope): Result {
-        val actions = offlineActionQueue.getActions().filter {
-            it.rejectedHttpStatus == null && canReplayOffline(it.scope, active)
+        val actions = try {
+            offlineActionQueue.quarantineStale().filter {
+                !it.ageReviewRequired && it.rejectedHttpStatus == null && canReplayOffline(it.scope, active)
+            }
+        } catch (_: IllegalStateException) {
+            return Result.retry()
         }
         if (actions.isEmpty()) return Result.success()
 
         var changed = false
         try {
             for (action in actions) {
+                val now = System.currentTimeMillis()
+                if (requiresOfflineAgeReview(action.timestamp, action.ageReviewRequired, now)) {
+                    try {
+                        offlineActionQueue.quarantineStale(now)
+                    } catch (_: IllegalStateException) {
+                        return Result.retry()
+                    }
+                    continue
+                }
                 val request = buildOfflineReplayRequest(active, action)
                 try {
                     okHttpClient.newCall(request).execute().use { response ->
