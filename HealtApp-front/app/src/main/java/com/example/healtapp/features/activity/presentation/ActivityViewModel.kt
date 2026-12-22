@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.common.CalorieBurnCalculator
+import com.example.healtapp.data.healthconnect.resolveObservedSteps
 import com.example.healtapp.data.healthconnect.HealthConnectForegroundSync
 import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.preferences.TrainingPrefs
 import com.example.healtapp.data.network.dto.activity.ActivityCreateRequestDto
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.domain.repository.ActivityRepository
+import com.example.healtapp.domain.repository.ImportRepository
 import com.example.healtapp.domain.repository.ProfileRepository
 import com.example.healtapp.domain.repository.WellnessRepository
 import com.example.healtapp.features.activity.live.LiveWorkoutSession
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import java.time.LocalDate
@@ -28,6 +31,7 @@ import java.time.format.DateTimeFormatter
 @HiltViewModel
 class ActivityViewModel @Inject constructor(
     private val repository: ActivityRepository,
+    private val importRepository: ImportRepository,
     private val profileRepository: ProfileRepository,
     private val wellnessRepository: WellnessRepository,
     private val healthConnectReader: HealthConnectReader,
@@ -106,14 +110,12 @@ class ActivityViewModel @Inject constructor(
 
             val all = historyResult.getOrNull().orEmpty()
 
-            val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-            val stepsFromRecords = ActivityStepsHelper.stepsToday(all)
-            val stepsToday = when {
-                hcSteps != null && hcSteps > 0 -> hcSteps
-                stepsFromRecords > 0 -> stepsFromRecords
-                else -> 0
-            }
+            val hcStepsByDay = runCatching { healthConnectReader.readStepsAggregatedForLastDays(7) }
+                .getOrDefault(emptyMap())
+            ensureActive()
             val todayKey = java.time.LocalDate.now().toString()
+            val hcSteps = hcStepsByDay[todayKey]
+            val stepsToday = resolveObservedSteps(hcSteps, ActivityStepsHelper.stepsToday(all))
             val trainingToday = ActivityStepsHelper.trainingHistory(all)
                 .filter { ActivityStepsHelper.activityDateKey(it.start_time) == todayKey }
             val trainingMinutes = trainingToday.sumOf { it.duration_minutes.toLong() }.toInt()
@@ -131,16 +133,12 @@ class ActivityViewModel @Inject constructor(
             val trainingCountWeek = weekTrainings.size
             val totalBurned = CalorieBurnCalculator.totalBurnedToday(all, stepsToday)
 
-            val hcStepsByDay = runCatching { healthConnectReader.readStepsAggregatedForLastDays(7) }
-                .getOrDefault(emptyMap())
-            ensureActive()
             val weeklySteps = ActivityStepsHelper.weeklySteps(all, days = 7).map { day ->
-                val fromHc = hcStepsByDay[day.dateKey] ?: 0
-                val resolved = when (day.dateKey) {
-                    todayKey -> stepsToday
-                    else -> maxOf(day.steps, fromHc)
-                }
-                day.copy(steps = resolved)
+                val measured = hcStepsByDay[day.dateKey]
+                day.copy(
+                    steps = resolveObservedSteps(measured, day.steps),
+                    recorded = measured != null || day.recorded,
+                )
             }
 
             _uiState.update {
@@ -161,7 +159,6 @@ class ActivityViewModel @Inject constructor(
                     trainingCountWeek = trainingCountWeek,
                     caloriesBurnedToday = totalBurned,
                     caloriesBurnGoal = burnGoal,
-                    todayWalkRecordId = ActivityStepsHelper.findTodayWalkRecord(all)?.id,
                     error = null,
                 )
             }
@@ -268,58 +265,54 @@ class ActivityViewModel @Inject constructor(
     }
 
     fun syncStepsFromHealthConnect() {
+        if (_uiState.value.isSaving) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isSaving = true, error = null) }
-            val hc = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-            if (hc == null || hc <= 0) {
-                _uiState.update {
-                    it.copy(
-                        isSaving = false,
-                        error = "Нет шагов из Health Connect. Выдайте разрешения в интеграциях.",
-                    )
-                }
-                return@launch
-            }
-            upsertTodayWalkSteps(hc)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            snackMessage = "Синхронизировано: $hc шагов",
-                            progressCelebrateToken = it.progressCelebrateToken + 1,
-                        )
+            _uiState.update { it.copy(isSaving = true, error = null, snackMessage = null) }
+            var measurementFailure: Exception? = null
+            importRepository.importHealthConnectSteps {
+                try {
+                    val observations = healthConnectReader.readStepsAggregatedForLastDays(30)
+                    val today = observations[LocalDate.now().toString()]
+                    if (today != null) {
+                        _uiState.update { it.copy(stepsToday = today, healthConnectStepsToday = today) }
                     }
-                    loadAll()
-                    AppRefreshBus.notifyDataChanged()
+                    observations
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    measurementFailure = e
+                    throw e
                 }
-                .onFailure { e ->
+            }.fold(
+                onSuccess = { response ->
+                    val errors = response?.errors.orEmpty()
+                    val warnings = response?.warnings.orEmpty()
                     _uiState.update {
-                        it.copy(isSaving = false, error = e.message ?: "Ошибка синхронизации")
+                        when {
+                            response == null -> it.copy(isSaving = false, snackMessage = "Нет записей о шагах для синхронизации")
+                            errors.isNotEmpty() -> it.copy(
+                                isSaving = false,
+                                error = "Не все данные приняты сервером: обработано ${response.applied}, ошибок ${errors.size}",
+                            )
+                            warnings.isNotEmpty() -> it.copy(
+                                isSaving = false,
+                                snackMessage = "Шаги сохранены, но сервер не обновил аналитику",
+                            )
+                            response.applied > 0 -> it.copy(isSaving = false, snackMessage = "Шаги синхронизированы")
+                            else -> it.copy(isSaving = false, snackMessage = "Нет новых данных о шагах")
+                        }
                     }
-                }
-        }
-    }
-
-    private suspend fun upsertTodayWalkSteps(steps: Int): Result<Unit> {
-        val state = _uiState.value
-        val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-        val now = LocalDateTime.now()
-        val request = ActivityCreateRequestDto(
-            activity_type = "walk",
-            start_time = now.withHour(8).withMinute(0).format(formatter),
-            end_time = now.format(formatter),
-            duration_minutes = (steps / 110).coerceIn(1, 600),
-            steps = steps,
-            distance_km = null,
-            calories_burned = (steps * 0.04f).takeIf { it > 0f },
-            intensity = "low",
-            source = "health_connect",
-        )
-        val walkId = state.todayWalkRecordId
-        return if (walkId != null) {
-            repository.updateActivity(walkId, request).map { }
-        } else {
-            repository.createActivity(request).map { }
+                    if ((response?.applied ?: 0) > 0) AppRefreshBus.notifyDataChanged()
+                },
+                onFailure = {
+                    val message = when (measurementFailure) {
+                        is SecurityException -> "Разреши HealthApp читать шаги в настройках Health Connect"
+                        null -> "Не удалось отправить шаги на сервер. Проверь подключение и повтори синхронизацию"
+                        else -> "Не удалось прочитать шаги из Health Connect"
+                    }
+                    _uiState.update { it.copy(isSaving = false, error = message) }
+                },
+            )
         }
     }
 

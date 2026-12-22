@@ -151,9 +151,9 @@ fun IntegrationsScreen(
                     if (uiState.healthConnectCanRequestPermissions) {
                         SettingsInfoText(
                             text = if (uiState.healthConnectPermissionsGranted) {
-                                "Доступ к сну и шагам выдан — можно синхронизировать."
+                                "Доступ выдан. Доступны только показатели, на чтение которых есть разрешение."
                             } else {
-                                "Нужны разрешения на чтение сна и шагов. Нажми кнопку — откроется экран Health Connect."
+                                "Выбери показатели, которыми хочешь поделиться с HealthApp."
                             },
                         )
                         if (uiState.healthConnectPermissionsGranted) {
@@ -163,21 +163,20 @@ fun IntegrationsScreen(
                                 color = contentSecondaryColor(),
                             )
                         }
-                        if (!uiState.healthConnectPermissionsGranted) {
-                            AppButton(
-                                text = "Запросить разрешения",
-                                enabled = !uiState.isBusy,
-                                onClick = {
-                                    runCatching {
-                                        hcPermissionLauncher.launch(HealthConnectReader.requiredReadPermissions())
-                                    }.onFailure { e ->
-                                        viewModel.reportHealthConnectPermissionError(
-                                            e.message ?: "Не удалось открыть запрос разрешений",
-                                        )
-                                    }
-                                },
-                            )
-                        } else {
+                        AppButton(
+                            text = "Настроить разрешения",
+                            enabled = !uiState.isBusy,
+                            onClick = {
+                                runCatching {
+                                    hcPermissionLauncher.launch(HealthConnectReader.requiredReadPermissions())
+                                }.onFailure { e ->
+                                    viewModel.reportHealthConnectPermissionError(
+                                        e.message ?: "Не удалось открыть запрос разрешений",
+                                    )
+                                }
+                            },
+                        )
+                        if (uiState.healthConnectPermissionsGranted) {
                             AppButton(
                                 text = if (uiState.isBusy) "Синхронизация…" else "Импортировать в HealthApp",
                                 enabled = !uiState.isBusy,

@@ -7,6 +7,7 @@ import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import com.example.healtapp.domain.repository.ImportRepository
 
 @HiltWorker
@@ -31,6 +32,7 @@ class HealthConnectSyncWorker @AssistedInject constructor(
             val batch = healthConnectReader.buildImportPayload(14).getOrElse {
                 return Result.retry()
             }
+            if (!batch.hasImportableRecords()) return Result.success()
             val result = importRepository.importBatch(batch)
             if (result.isSuccess) {
                 Log.i("HealthConnectSyncWorker", "Background sync completed successfully")
@@ -39,6 +41,8 @@ class HealthConnectSyncWorker @AssistedInject constructor(
                 Log.e("HealthConnectSyncWorker", "Background sync failed: ${result.exceptionOrNull()?.message}")
                 return Result.retry()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e("HealthConnectSyncWorker", "Error in background sync", e)
             return Result.retry()

@@ -39,6 +39,7 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
 import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 
@@ -77,12 +78,19 @@ class HealthConnectReader @Inject constructor(
         fun importReadPermissions(): Set<String> = coreReadPermissions() + extendedReadPermissions()
 
         fun requiredReadPermissions(): Set<String> = importReadPermissions()
+
+        internal fun stepsReadPermission(): String = HealthPermission.getReadPermission(StepsRecord::class)
     }
 
     suspend fun areReadPermissionsGranted(): Boolean {
         val client = getClient() ?: return false
         val granted = client.permissionController.getGrantedPermissions()
-        return coreReadPermissions().all { it in granted }
+        return importReadPermissions().any { it in granted }
+    }
+
+    suspend fun canReadSteps(): Boolean {
+        val client = getClient() ?: return false
+        return stepsReadPermission() in client.permissionController.getGrantedPermissions()
     }
 
     fun sdkStatus(): Int = try {
@@ -126,14 +134,27 @@ class HealthConnectReader @Inject constructor(
     ): List<T> {
         val perm = runCatching { HealthPermission.getReadPermission(clazz) }.getOrNull() ?: return emptyList()
         if (perm !in granted) return emptyList()
-        return runCatching {
-            client.readRecords(
-                ReadRecordsRequest(
-                    recordType = clazz,
-                    timeRangeFilter = TimeRangeFilter.between(start, end),
-                ),
-            ).records
-        }.getOrElse { emptyList() }
+        return try {
+            buildList {
+                var pageToken: String? = null
+                do {
+                    val response = client.readRecords(
+                        ReadRecordsRequest(
+                            recordType = clazz,
+                            timeRangeFilter = TimeRangeFilter.between(start, end),
+                            pageToken = pageToken,
+                        ),
+                    )
+                    addAll(response.records)
+                    pageToken = response.pageToken
+                } while (!pageToken.isNullOrBlank())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+
     }
 
     private fun overlaps(aStart: Instant, aEnd: Instant, bStart: Instant, bEnd: Instant): Boolean =
@@ -187,28 +208,6 @@ class HealthConnectReader @Inject constructor(
                     sleep_end = session.endTime.toString(),
                     quality_score = null,
                     notes = "Health Connect",
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        val stepsByDay = readStepsAggregatedByDay(client, start, end, zone)
-
-        for ((day, total) in stepsByDay) {
-            if (total <= 0) continue
-            val localDate = java.time.LocalDate.parse(day)
-            val startLdt = localDate.atTime(0, 1)
-            val endLdt = localDate.atTime(23, 59)
-            activities.add(
-                ActivityCreateRequestDto(
-                    activity_type = "walk",
-                    start_time = startLdt.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-                    end_time = endLdt.format(java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME),
-                    duration_minutes = 60,
-                    steps = total.toInt().coerceAtMost(Int.MAX_VALUE),
-                    distance_km = null,
-                    calories_burned = null,
-                    intensity = "low",
                     source = "health_connect",
                 ),
             )
@@ -477,52 +476,43 @@ class HealthConnectReader @Inject constructor(
         )
     }
 
-    /** Шаги за сегодня из Health Connect (агрегат COUNT_TOTAL, без суммирования сырых записей). */
-    suspend fun readTodaySteps(): Int? {
-        val today = LocalDate.now(ZoneId.systemDefault()).toString()
-        return readStepsAggregatedForLastDays(1)[today]
+    suspend fun readTodayStepsResult(): Result<Int?> = try {
+        val today = LocalDate.now()
+        Result.success(readStepsForDates(today, today)[today.toString()])
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 
-    /** Дневные шаги из Health Connect за последние [days] календарных дней (локальное время). */
+    suspend fun readTodaySteps(): Int? = readTodayStepsResult().getOrNull()
+
     suspend fun readStepsAggregatedForLastDays(days: Int = 7): Map<String, Int> {
-        val client = getClient() ?: return emptyMap()
-        if (!areReadPermissionsGranted()) return emptyMap()
-        val zone = ZoneId.systemDefault()
-        val today = LocalDate.now(zone)
-        val start = today.minusDays((days - 1).coerceAtLeast(0).toLong()).atStartOfDay(zone).toInstant()
-        val end = Instant.now()
-        return readStepsAggregatedByDay(client, start, end, zone)
-            .mapValues { it.value.toInt().coerceAtMost(Int.MAX_VALUE) }
+        require(days > 0)
+        val today = LocalDate.now()
+        return readStepsForDates(today.minusDays(days.toLong() - 1), today)
     }
 
-    /**
-     * Health Connect хранит много пересекающихся [StepsRecord] (телефон, часы, Mi Band).
-     * Складывать их нельзя — только дневной агрегат [StepsRecord.COUNT_TOTAL].
-     */
-    private suspend fun readStepsAggregatedByDay(
-        client: HealthConnectClient,
-        start: Instant,
-        end: Instant,
-        zone: ZoneId,
-    ): Map<String, Long> {
-        val startLdt = LocalDateTime.ofInstant(start, zone)
-        val endLdt = LocalDateTime.ofInstant(end, zone)
-        val out = mutableMapOf<String, Long>()
-        runCatching {
-            val grouped = client.aggregateGroupByPeriod(
-                AggregateGroupByPeriodRequest(
-                    metrics = setOf(StepsRecord.COUNT_TOTAL),
-                    timeRangeFilter = TimeRangeFilter.between(startLdt, endLdt),
-                    timeRangeSlicer = Period.ofDays(1),
-                ),
-            )
-            for (row in grouped) {
-                val total = row.result[StepsRecord.COUNT_TOTAL] ?: 0L
-                if (total <= 0L) continue
-                val day = row.startTime.atZone(zone).toLocalDate().toString()
-                out[day] = total
+    internal suspend fun readStepsForDates(firstDay: LocalDate, lastDay: LocalDate): Map<String, Int> {
+        require(!lastDay.isBefore(firstDay))
+        val client = getClient() ?: error("Health Connect недоступен")
+        if (stepsReadPermission() !in client.permissionController.getGrantedPermissions()) {
+            throw SecurityException("Health Connect: нет разрешения на чтение шагов")
+        }
+        val (start, end) = stepHistoryRange(firstDay, lastDay, LocalDateTime.now())
+        if (!start.isBefore(end)) return emptyMap()
+        val grouped = client.aggregateGroupByPeriod(
+            AggregateGroupByPeriodRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, end),
+                timeRangeSlicer = Period.ofDays(1),
+            ),
+        )
+        return buildMap {
+            for (bucket in grouped) {
+                val total = normalizeDailySteps(bucket.result[StepsRecord.COUNT_TOTAL]) ?: continue
+                put(bucket.startTime.toLocalDate().toString(), total)
             }
         }
-        return out
     }
 }

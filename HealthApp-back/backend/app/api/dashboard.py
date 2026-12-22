@@ -14,6 +14,7 @@ from app.models.hydration import HydrationRecord
 from app.models.meal import MealRecord
 from app.models.sleep import SleepRecord
 from app.services.analytics.daily_summary_service import DailySummaryService
+from app.services.observed_steps import deleted_steps_days, nonlegacy_steps_records, observed_steps_by_day
 from app.models.insight import Insight
 from app.models.user import User
 from app.services.analytics.user_trends_service import compute_user_trends
@@ -231,6 +232,7 @@ def _empty_day_metrics() -> dict:
         "sleep": 0.0,
         "water": 0,
         "steps": 0,
+        "steps_observed": False,
         "burned": 0.0,
         "consumed": 0.0,
         "protein": 0.0,
@@ -302,9 +304,15 @@ def _aggregate_calendar_metrics(
         if day in metrics:
             activities_by_day[day].append(rec)
 
+    deleted_days = deleted_steps_days(db, user_id, start_date, end_date)
     for day, recs in activities_by_day.items():
-        metrics[day]["steps"] = _steps_from_activities(recs)
+        step_records = nonlegacy_steps_records(recs) if day in deleted_days else recs
+        metrics[day]["steps"] = _steps_from_activities(step_records)
         metrics[day]["burned"] = round(sum(float(r.calories_burned or 0) for r in recs), 1)
+
+    for observed_day, steps in observed_steps_by_day(db, user_id, start_date, end_date).items():
+        metrics[observed_day]["steps"] = steps
+        metrics[observed_day]["steps_observed"] = True
 
     for rec in (
         db.query(MealRecord)
@@ -388,7 +396,7 @@ def get_goals_calendar(
 
         has_sleep = sleep_h > 0
         has_water = water > 0
-        has_steps = steps > 0
+        has_steps = bool(raw["steps_observed"]) or steps > 0
         has_burned = calories_burned > 0
         has_consumed = cals_consumed > 0
         has_any = has_sleep or has_water or has_steps or has_burned or has_consumed

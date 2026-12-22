@@ -30,3 +30,11 @@ Original checkout and working database are unchanged.
 ## Migration preflight (HA-V5-02/05)
 - Restored the five original scripts byte-for-byte from 94508fc. Added merge revision 7217297a4e06 without modifying historical IDs or performing DDL in the merge itself.
 - PASS: synthetic fresh, 0006_sleep_overlap and 0010_meal_preferences databases upgraded to one head; read-only backup copy of actual SQLite upgraded too, all existing table row counts unchanged. Backup copy removed; original DB remains 0010_meal_preferences. No stamp, reset or working migration. Actual database upgrade requires a separate maintenance step with backup.
+
+## HA-V5-02 first slice
+- Removed all three paths creating fictitious activities from aggregate steps. Corrected local date aggregation, partial permissions, raw read pagination and missing/zero handling.
+- Versioned server import with source IDs, owner checks, stale/replay guards, tombstones and per-record isolation; manual Android step sync and backend calendar/summary integration implemented. No additional migration beyond restored graph.
+- Health Connect is present on connected Xiaomi Android 14, but all requested read permissions were denied; manual granting and real data comparison still required. Other types remain legacy, no automatic or offline v1 sync, no history/background permission claims.
+- Targeted integrated backend tests 16/16 pass; original broader suite contains four reproduced baseline failures in catalog/meal fixtures (see next report).
+
+- Final Android: 56/56 unit tests, assembleDebug and adb install -r PASS. Broad backend suite: 189 pass, 2 skip, 4 fail; all four independently reproduced on 59ac105 (catalog owner/photo, catalog author deletion, missing meal_time fixture). Integrated follow-up 16/16 pass including tombstone fallback. No real Health Connect data claimed.

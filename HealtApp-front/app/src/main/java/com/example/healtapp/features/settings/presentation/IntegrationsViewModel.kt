@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.healthconnect.HealthConnectReader
+import com.example.healtapp.data.healthconnect.hasImportableRecords
 import com.example.healtapp.data.network.api.IntegrationsApi
 import com.example.healtapp.data.network.dto.integrations.FatSecretLinkDto
 import com.example.healtapp.domain.repository.ImportRepository
@@ -91,6 +92,13 @@ class IntegrationsViewModel @Inject constructor(
             val payload = healthConnectReader.buildImportPayload(days)
             payload.fold(
                 onSuccess = { batch ->
+                    if (!batch.hasImportableRecords()) {
+                        _uiState.update {
+                            it.copy(isBusy = false, message = "Нет записей для импорта. Шаги обновляются на экране «Движение».")
+                        }
+                        AppRefreshBus.notifyDataChanged()
+                        return@fold
+                    }
                     importRepository.importBatch(batch)
                         .onSuccess { res ->
                             val msg = buildString {

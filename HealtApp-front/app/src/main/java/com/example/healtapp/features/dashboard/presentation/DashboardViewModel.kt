@@ -613,7 +613,7 @@ class DashboardViewModel @Inject constructor(
         hcSteps: Int?,
         previousSteps: Int,
     ): Int = when {
-        hcSteps != null && hcSteps > 0 -> hcSteps
+        hcSteps != null -> hcSteps
         fromRecords > 0 -> fromRecords
         previousSteps > 0 -> previousSteps
         else -> 0

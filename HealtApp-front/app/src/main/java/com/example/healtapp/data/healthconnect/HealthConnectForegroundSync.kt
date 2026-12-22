@@ -101,7 +101,8 @@ class HealthConnectForegroundSync @Inject constructor(
         val batch = healthConnectReader.buildImportPayload(DEFAULT_IMPORT_DAYS).getOrElse {
             return Result.failure(it)
         }
-        return importRepository.importBatch(batch)
+        return if (batch.hasImportableRecords()) importRepository.importBatch(batch)
+        else Result.success(ImportBatchResponseDto())
     }
 
     private companion object {

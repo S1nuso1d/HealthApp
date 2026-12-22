@@ -10,6 +10,7 @@ from app.models.meal import MealRecord
 from app.models.sleep import SleepRecord
 from app.models.user_state import UserState
 from app.services.health_metrics import normalize_mood_value
+from app.services.observed_steps import deleted_steps_days, nonlegacy_steps_records, observed_steps_by_day
 
 
 def safe_mean(values: list[float | int | None]) -> Optional[float]:
@@ -127,8 +128,12 @@ class DailySummaryService:
         # ---------------------------------------------------------
         # Агрегация активности
         # ---------------------------------------------------------
-        total_steps = int(
-            sum(int(record.steps or 0) for record in activity_records)
+        measured_steps = observed_steps_by_day(db, user_id, target_date, target_date).get(target_date)
+        step_records = activity_records
+        if measured_steps is None and target_date in deleted_steps_days(db, user_id, target_date, target_date):
+            step_records = nonlegacy_steps_records(activity_records)
+        total_steps = measured_steps if measured_steps is not None else int(
+            sum(int(record.steps or 0) for record in step_records)
         )
 
         total_active_minutes = int(

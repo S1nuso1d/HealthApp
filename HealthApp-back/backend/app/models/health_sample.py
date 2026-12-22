@@ -13,6 +13,9 @@ class HealthSample(Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
+    health_connect_id = Column(
+        Integer, ForeignKey("health_connect_records.id", ondelete="SET NULL"), unique=True, index=True
+    )
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
 
     recorded_at = Column(DateTime(timezone=True), nullable=False, index=True)

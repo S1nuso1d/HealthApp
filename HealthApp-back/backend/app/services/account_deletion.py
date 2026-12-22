@@ -20,6 +20,7 @@ from app.models.daily_health_summary import DailyHealthSummary
 from app.models.gamification import UserAchievement
 from app.models.habit_experiment import HabitExperiment
 from app.models.health import CycleEntry, PillReminder
+from app.models.health_connect import HealthConnectRecord
 from app.models.health_sample import HealthSample
 from app.models.hydration import HydrationRecord
 from app.models.insight import Insight
@@ -160,6 +161,7 @@ def delete_user_and_related_data(db: Session, user_id: int) -> None:
     db.query(HydrationRecord).filter(HydrationRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(ActivityRecord).filter(ActivityRecord.user_id == user_id).delete(synchronize_session=False)
     db.query(HealthSample).filter(HealthSample.user_id == user_id).delete(synchronize_session=False)
+    db.query(HealthConnectRecord).filter(HealthConnectRecord.user_id == user_id).delete(synchronize_session=False)
 
     db.query(IntegrationCredential).filter(IntegrationCredential.user_id == user_id).delete(
         synchronize_session=False

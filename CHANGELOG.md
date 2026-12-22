@@ -8,3 +8,5 @@
 - Android: only debug allows local cleartext, server health probe runs off UI thread, endpoint changes blocked with active tokens or unsynced data, origin guards for authorization/refresh and separate external catalog client. 52/52 tests, debug assemble/install, release resource processing passed.
 
 - Restored original Alembic revision chain and added a merge revision; tested fresh and both heads, plus disposable backup copy. Working DB untouched.
+
+- Health Connect: daily measurements are no longer fabricated workout rows; partial permissions, pagination, manual versioned steps upload, idempotency, ownership, stale/deletion handling and measured calendar/analytics totals added.

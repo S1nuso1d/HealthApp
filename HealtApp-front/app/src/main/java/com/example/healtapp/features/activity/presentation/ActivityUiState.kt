@@ -33,7 +33,6 @@ data class ActivityUiState(
     val trainingHistory: List<ActivityDto> = emptyList(),
     val activityHistory: List<ActivityDto> = emptyList(),
     val healthConnectWorkouts: List<ActivityDto> = emptyList(),
-    val todayWalkRecordId: Int? = null,
 
     val trainingNotes: String = "",
     val perceivedExertion: String = "",

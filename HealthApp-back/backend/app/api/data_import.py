@@ -27,7 +27,12 @@ from app.models.sleep import SleepRecord
 from app.models.user import User
 from app.schemas.activity import ActivityCreate
 from app.schemas.hydration import HydrationCreate
-from app.schemas.import_schema import CsvImportBody, ImportBatchRequest, ImportBatchResponse
+from app.schemas.import_schema import (
+    CsvImportBody, HealthConnectBatchRequest, HealthConnectBatchResponse, ImportBatchRequest,
+    ImportBatchResponse,
+)
+from app.services.analytics.daily_summary_service import DailySummaryService
+from app.services.health_connect_import import apply_changes
 from app.schemas.meal import MealCreate
 from app.schemas.sleep import SleepCreate
 from app.services.analytics_sync import rebuild_user_analytics
@@ -358,3 +363,42 @@ def import_csv(
     )
 
     return batch
+
+
+
+@router.post("/health-connect/v1", response_model=HealthConnectBatchResponse)
+def import_health_connect_v1(
+    request: HealthConnectBatchRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    owner = current_user.id
+    if request.expected_user_id != owner:
+        raise HTTPException(status_code=403, detail="Профиль синхронизации не совпадает с текущим")
+    result = HealthConnectBatchResponse()
+    if not request.changes:
+        return result
+    try:
+        changed, affected_days = apply_changes(db, owner, request.changes, result)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        # Do not log request content, health values or database parameters.
+        logger.warning("Health Connect import could not be saved")
+        raise HTTPException(status_code=400, detail="Не удалось сохранить изменения Health Connect") from exc
+
+    if changed or affected_days:
+        try:
+            if changed:
+                rebuild_user_analytics(db, owner, days=7)
+            for day in sorted(affected_days):
+                DailySummaryService.rebuild_summary_for_day(db, owner, target_date=day)
+        except Exception:
+            db.rollback()
+            logger.warning("Health Connect import saved; analytics rebuild failed")
+            result.warnings.append("Данные сохранены, но не удалось обновить аналитику")
+    if changed:
+        background_tasks.add_task(realtime_manager.broadcast_user_update, owner, "import",
+                                  "Импортированы данные Health Connect")
+    return result
