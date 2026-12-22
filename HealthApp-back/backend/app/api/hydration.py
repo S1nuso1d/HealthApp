@@ -55,9 +55,7 @@ def create_hydration_record(
         source=hydration_data.source,
     )
 
-    db.add(new_record)
-    db.commit()
-    db.refresh(new_record)
+    output = guard.commit_created(new_record, HydrationResponse)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -71,7 +69,7 @@ def create_hydration_record(
         "Обновлены данные гидратации",
     )
 
-    return guard.store(new_record, HydrationResponse)
+    return output
 
 
 @router.get(

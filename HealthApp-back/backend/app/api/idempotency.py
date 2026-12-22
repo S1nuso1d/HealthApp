@@ -42,18 +42,56 @@ class IdempotencyGuard:
         self.db = db
         self.user_id = current_user.id
         self.scope = request.url.path[:200]
-        if self.key:
-            row = (
-                db.query(IdempotencyKey)
-                .filter(
+        self.replay_if_present()
+
+    def replay_if_present(self) -> None:
+        """Replay a completed matching request; safe to recheck after an owner lock."""
+        previous = self._find_receipt()
+        if previous is not None:
+            raise IdempotentReplay(json.loads(previous.response_json))
+
+    def _find_receipt(self) -> IdempotencyKey | None:
+        if not self.key:
+            return None
+        return (
+            self.db.query(IdempotencyKey)
+            .filter_by(user_id=self.user_id, key=self.key, scope=self.scope)
+            .first()
+        )
+
+    def commit_created(self, obj: Any, schema: Any) -> Any:
+        """Atomically commit a new diary row and the response used for replay."""
+        try:
+            self.db.add(obj)
+            self.db.flush()
+            self.db.refresh(obj)
+            output = schema.model_validate(obj)
+            if self.key:
+                self.db.add(IdempotencyKey(
+                    user_id=self.user_id,
+                    key=self.key,
+                    scope=self.scope,
+                    response_json=output.model_dump_json(),
+                ))
+                try:
+                    self.db.flush()
+                except IntegrityError:
+                    # Roll back the losing diary row before looking up the winner.
+                    self.db.rollback()
+                    previous = self._find_receipt()
+                    if previous is not None:
+                        raise IdempotentReplay(json.loads(previous.response_json)) from None
+                    raise
+                cutoff = datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)
+                self.db.query(IdempotencyKey).filter(
                     IdempotencyKey.user_id == self.user_id,
-                    IdempotencyKey.key == self.key,
-                    IdempotencyKey.scope == self.scope,
-                )
-                .first()
-            )
-            if row is not None:
-                raise IdempotentReplay(json.loads(row.response_json))
+                    IdempotencyKey.created_at < cutoff,
+                ).delete()
+            self.db.commit()
+        except Exception:
+            self.db.rollback()
+            raise
+        return output
 
     def store(self, obj: Any, schema: Any) -> Any:
         """Запоминает результат (если ключ передан) и возвращает объект как есть."""

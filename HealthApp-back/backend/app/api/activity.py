@@ -64,9 +64,7 @@ def create_activity(
         notes=data.notes,
         source=data.source,
     )
-    db.add(activity)
-    db.commit()
-    db.refresh(activity)
+    output = guard.commit_created(activity, ActivityOut)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -79,7 +77,7 @@ def create_activity(
         "Обновлены данные активности",
     )
 
-    return guard.store(activity, ActivityOut)
+    return output
 
 
 @router.get("/today", response_model=ActivityOut | None)

@@ -72,6 +72,8 @@ def create_sleep_record(
     ensure_datetime_not_future(sleep_data.sleep_start)
     ensure_datetime_not_future(sleep_data.sleep_end)
     lock_diary_owner(db, current_user.id)
+    # A same-key retry may have waited while the first writer committed.
+    guard.replay_if_present()
     ensure_no_sleep_overlap(db, current_user.id, sleep_data)
 
     sleep_efficiency = None
@@ -98,15 +100,12 @@ def create_sleep_record(
         source=sleep_data.source or "manual",
     )
 
-    db.add(new_record)
     try:
-        db.commit()
+        output = guard.commit_created(new_record, SleepResponse)
     except IntegrityError as exc:
-        db.rollback()
         if is_sleep_overlap(exc):
             raise HTTPException(status_code=409, detail=DETAIL) from exc
         raise
-    db.refresh(new_record)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -118,7 +117,7 @@ def create_sleep_record(
         "Обновлены данные сна",
     )
 
-    return guard.store(new_record, SleepResponse)
+    return output
 
 
 @router.get(
