@@ -8,9 +8,9 @@ import com.example.healtapp.data.network.dto.health.HealthSampleDto
 import com.example.healtapp.domain.repository.ActivityRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Instant
-import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,12 +36,21 @@ class HealthVitalsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HealthVitalsUiState())
     val uiState: StateFlow<HealthVitalsUiState> = _uiState.asStateFlow()
 
+    private var refreshJob: Job? = null
+
     init {
         refresh()
     }
 
+    fun selectPeriod(days: Int) {
+        if (days !in setOf(7, 30) || days == _uiState.value.chartDays) return
+        _uiState.update { it.copy(chartDays = days, samples = emptyList(), activities = emptyList()) }
+        refresh()
+    }
+
     fun refresh() {
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             val days = _uiState.value.chartDays
             _uiState.update { it.copy(isLoading = true, error = null) }
             coroutineScope {
@@ -52,8 +61,7 @@ class HealthVitalsViewModel @Inject constructor(
                 val windowStart = Instant.now().minus(days.toLong(), ChronoUnit.DAYS)
                 val activitiesInWindow = actRes.getOrElse { emptyList() }
                     .filter { act ->
-                        val t = runCatching { OffsetDateTime.parse(act.start_time).toInstant() }
-                            .getOrElse { Instant.EPOCH }
+                        val t = healthHistoryInstant(act.start_time, act.source) ?: Instant.EPOCH
                         !t.isBefore(windowStart)
                     }
                     .sortedByDescending { it.start_time }

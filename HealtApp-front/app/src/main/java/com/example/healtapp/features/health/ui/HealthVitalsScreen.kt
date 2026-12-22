@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MonitorHeart
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,6 +40,7 @@ import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.data.network.dto.health.HealthSampleDto
 import com.example.healtapp.features.health.presentation.HealthVitalsViewModel
+import com.example.healtapp.features.health.presentation.healthHistoryInstant
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -60,7 +62,7 @@ fun HealthVitalsScreen(
 
     val byMetric = remember(uiState.samples) {
         uiState.samples.groupBy { it.metric }.mapValues { (_, v) ->
-            v.sortedBy { it.recorded_at }
+            v.sortedBy { healthHistoryInstant(it.recorded_at, it.source) ?: Instant.EPOCH }
         }
     }
 
@@ -86,9 +88,17 @@ fun HealthVitalsScreen(
             onClick = viewModel::refresh,
         )
 
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(7, 30).forEach { days ->
+                FilterChip(selected = uiState.chartDays == days, onClick = { viewModel.selectPeriod(days) },
+                    label = { Text("$days дней") })
+            }
+        }
+
         val order = listOf(
                 "weight_kg" to "Вес, кг",
                 "heart_rate_bpm" to "Пульс",
+                "resting_heart_rate_bpm" to "Пульс в покое",
                 "blood_pressure_mmhg" to "Давление (сист./диаст.)",
                 "spo2_percent" to "Кислород в крови, %",
                 "blood_glucose_mmol_l" to "Глюкоза, ммоль/л",
@@ -161,7 +171,7 @@ private fun ActivityRow(act: ActivityDto) {
                 fontWeight = FontWeight.SemiBold,
             )
             val start = runCatching {
-                OffsetDateTime.parse(act.start_time).format(dayMonthTimeFormatter)
+                healthHistoryInstant(act.start_time, act.source)?.atZone(ZoneId.systemDefault())?.format(dayMonthTimeFormatter) ?: act.start_time
             }.getOrDefault(act.start_time)
             Text(
                 text = "$start · ${act.duration_minutes} мин",
@@ -207,7 +217,7 @@ private fun ZoneLegend(metric: String) {
 
 private fun formatSampleSummary(metric: String, s: HealthSampleDto): String {
     val t = runCatching {
-        OffsetDateTime.parse(s.recorded_at).format(dayMonthTimeFormatter)
+        healthHistoryInstant(s.recorded_at, s.source)?.atZone(ZoneId.systemDefault())?.format(dayMonthTimeFormatter) ?: s.recorded_at
     }.getOrDefault(s.recorded_at)
     return when (metric) {
         "blood_pressure_mmhg" -> "Последнее: ${s.value1?.toInt() ?: "—"}/${s.value2?.toInt() ?: "—"} · $t"
@@ -242,9 +252,6 @@ private fun bandsForMetric(metric: String, values: List<Float>): List<YBand> {
     }
 }
 
-private fun parseInstant(iso: String): Instant? =
-    runCatching { OffsetDateTime.parse(iso).toInstant() }.getOrNull()
-
 @Composable
 private fun TimeSeriesChart(
     samples: List<HealthSampleDto>,
@@ -261,7 +268,7 @@ private fun TimeSeriesChart(
 
     val timedV1 = remember(samples, windowStart, now) {
         samples.mapNotNull { s ->
-            val t = parseInstant(s.recorded_at) ?: return@mapNotNull null
+            val t = healthHistoryInstant(s.recorded_at, s.source) ?: return@mapNotNull null
             val v = s.value1?.toFloat() ?: return@mapNotNull null
             if (t.isBefore(windowStart)) return@mapNotNull null
             Triple(t, v, s.value2?.toFloat())

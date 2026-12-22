@@ -109,7 +109,7 @@ class IntegrationsViewModel @Inject constructor(
         _uiState.update { it.copy(fatSecretSearchQuery = v, error = null) }
     }
 
-    fun syncFromHealthConnect(days: Int = 14) {
+    fun syncFromHealthConnect(days: Int = 30) {
         viewModelScope.launch {
             if (_uiState.value.isBusy) return@launch
             _uiState.update { it.copy(isBusy = true, message = null, error = null) }

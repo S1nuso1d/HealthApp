@@ -15,6 +15,7 @@ import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.NutritionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.PowerRecord
+import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.SpeedRecord
@@ -55,6 +56,7 @@ class HealthConnectReader @Inject constructor(
         fun extendedReadPermissions(): Set<String> = buildSet {
             add(HealthPermission.getReadPermission(ExerciseSessionRecord::class))
             add(HealthPermission.getReadPermission(HeartRateRecord::class))
+            add(HealthPermission.getReadPermission(RestingHeartRateRecord::class))
             add(HealthPermission.getReadPermission(BloodPressureRecord::class))
             add(HealthPermission.getReadPermission(OxygenSaturationRecord::class))
             add(HealthPermission.getReadPermission(BloodGlucoseRecord::class))

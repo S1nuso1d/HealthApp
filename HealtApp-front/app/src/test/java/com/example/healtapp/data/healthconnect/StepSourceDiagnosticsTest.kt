@@ -16,4 +16,12 @@ class StepSourceDiagnosticsTest {
     fun emptyAggregationDoesNotClaimAConnection() {
         assertEquals(StepSourceDiagnostics.Empty, classifyStepSourceWriters(emptyList()))
     }
+    @Test
+    fun onlyExactKnownPackagesGetFriendlyNames() {
+        assertEquals("Mi Fitness", stepWriterLabel("com.xiaomi.wearable"))
+        assertEquals("Zepp Life", stepWriterLabel("com.xiaomi.hm.health"))
+        assertEquals("Zepp", stepWriterLabel("com.huami.watch.hmwatchmanager"))
+        assertEquals("com.xiaomi.wearable.dev", stepWriterLabel("com.xiaomi.wearable.dev"))
+        assertEquals("example.writer", stepWriterLabel("example.writer"))
+    }
 }

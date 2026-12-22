@@ -20,6 +20,7 @@ internal object HealthConnectMapping {
         SleepSessionRecord::class to "SleepSessionRecord",
         ExerciseSessionRecord::class to "ExerciseSessionRecord",
         HeartRateRecord::class to "HeartRateRecord",
+        RestingHeartRateRecord::class to "RestingHeartRateRecord",
         BloodPressureRecord::class to "BloodPressureRecord",
         OxygenSaturationRecord::class to "OxygenSaturationRecord",
         BloodGlucoseRecord::class to "BloodGlucoseRecord",
@@ -61,6 +62,7 @@ internal object HealthConnectMapping {
     private fun payload(r: Record): Any? = when (r) {
         is HeartRateRecord -> sample("heart_rate_bpm",
             r.samples.map { it.beatsPerMinute.toDouble() }.average(), r.startTime, r.endTime, label = "Среднее за интервал Health Connect")
+        is RestingHeartRateRecord -> sample("resting_heart_rate_bpm", r.beatsPerMinute.toDouble(), r.time)
         is BloodPressureRecord -> sample("blood_pressure_mmhg",
             r.systolic.inMillimetersOfMercury, r.time, second = r.diastolic.inMillimetersOfMercury)
         is OxygenSaturationRecord -> sample("spo2_percent",

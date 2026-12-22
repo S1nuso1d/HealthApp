@@ -14,3 +14,13 @@ internal fun classifyStepSourceWriters(packages: Iterable<String>): StepSourceDi
     val writers = packages.filter(String::isNotBlank).distinct().sorted()
     return if (writers.isEmpty()) StepSourceDiagnostics.Empty else StepSourceDiagnostics.Observed(writers)
 }
+
+internal fun stepWriterLabel(packageName: String): String = when (packageName) {
+    "com.xiaomi.wearable" -> "Mi Fitness"
+    "com.xiaomi.hm.health" -> "Zepp Life"
+    "com.huami.watch.hmwatchmanager" -> "Zepp"
+    "com.sec.android.app.shealth" -> "Samsung Health"
+    "com.garmin.android.apps.connectmobile" -> "Garmin Connect"
+    "com.fitbit.FitbitMobile" -> "Google Health (Fitbit)"
+    else -> packageName
+}
