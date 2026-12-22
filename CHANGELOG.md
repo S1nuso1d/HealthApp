@@ -23,3 +23,13 @@
 - Russian product ranking, Android load-more/retry/dedup in catalog and dish search, portion mass/source snapshots and safe volume handling.
 - Verified wearable contributor labels and model-specific setup research, no false paired-hardware indicators.
 - Strict migration guard, documented unresolved existing foreign-key violations, isolated QA build and complete source screen inventory, accessibility labels.
+
+## Unreleased — Product UI B (22.12.2026)
+- Preserved Dashboard untouched; compact default profile and grouped Settings, direct devices and Achievements. Existing import/export in Privacy.
+- Community compact working navigation and distinct load/empty/error states; restore Stories rail and preserve create access on error.
+- Achievements now two tabs with seven server-defined seasonal ranks; exact thresholds 0/60/120/280/500/680/850. No Master, Legend or Champion; earned points and schema unchanged.
+- Device center Health Connect first, real permissions/source/last-session-import status and secondary experimental BLE.
+- Meal editor full-screen scrolling, no additional section, delayed close until confirmed save, decimal comma/point including tiny existing values without exponent. Product library and entry method card at bottom of full-screen search, no global nav there.
+- Backend 241 passed / 2 skipped; Android 85 passed, assembleDebug and lintDebug 0 errors; separate QA Wi-Fi app installed. Physical acceptance details pending.
+
+- Physical QA uncovered a keyboard-related search header shift. Search field and CTA moved immediately under the header; retested stable IME state on Android 14 (all three visible), Back works and test session preserved. Browse panel unchanged.

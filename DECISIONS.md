@@ -25,3 +25,9 @@ Existing working SQLite contains two orphaned community relationships. Preserve 
 
 ## V5.1-004 - physical compatibility evidence
 Contributor application identity is not a hardware model. Report documented Health Connect export separately from real-device acceptance. Separate QA app ID and disposable database permit visual test without altering the installed user's application.
+
+## V5.1-005 — individually approved UI B, no dashboard rewrite
+On 22 December 2026 the user approved Profile, Community, Achievements, Device Center, meal editor/search, and Settings B with corrections. Dashboard/Weight/Run are outside this change, as are the larger navigation and architecture proposals. Reuse existing theme/components/routes and preserve all diary records. Consent and API data export remain the user's actions; moving the existing export service to DataPrivacyViewModel does not change content or automatically share data. The meal input layout follows the user's five reference crops; the bottom segment and method card are inside the full-screen dialog, not the global bottom bar.
+
+## V5.1-006 — seasonal ranks, no data migration
+Seven values: bronze=0, bronze_ii=60, silver=120, gold=280, platinum=500, sapphire=680, diamond=850. No Master, Legend or Champion. Rank is computed from current season points, not historical stored points; no achievement point rule or stored earned value changes. Rank list is read from existing API. Old running test backend needs a separate restart for the new definitions to appear.

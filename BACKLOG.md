@@ -27,3 +27,9 @@
 - [x] Inventory 35 routes, nested navigation, two source-backed accessibility fixes.
 - [ ] Complete physical UI acceptance of all states/themes, tiny/large font, dialogs, screenshots before/after, real device permissions; no visual acceptance inferred from source.
 - [ ] Publish only after explicit approval and closure of release blocking checks.
+
+## Product Quality audit — approved UI package B
+- [x] Audit of screen routes, UX, backend/security/performance, nine competitors; approval register and visual prototypes under docs/audit/product-quality.
+- [x] User approved UI-002/003/004/005/007/008/010 B with corrections; explicitly keep Dashboard. Implementation and automated regression complete; QA APK built/installed, ranks endpoint verified.
+- [ ] Physical acceptance incl. normal navigation, large-font/IME, light/dark, TalkBack, editor/save/failure and real wearable source/model. Do not equate QA route smoke with every action passing.
+- [ ] Unapproved UI-006 Weight, UI-009 Run, NAV-001/002, DATA-001/002, broader legacy UI/animation/performance/security; retain findings and wait for individual decisions. No working DB migration pending orphan resolution.
