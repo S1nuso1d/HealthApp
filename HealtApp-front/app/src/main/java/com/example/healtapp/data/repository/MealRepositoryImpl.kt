@@ -3,6 +3,7 @@ package com.example.healtapp.data.repository
 import com.example.healtapp.data.network.api.MealApi
 import com.example.healtapp.data.network.dto.meal.CopyDayRequestDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
+import com.example.healtapp.data.network.dto.meal.FoodCatalogSearchResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogUpsertRequestDto
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.MealDto
@@ -73,8 +74,8 @@ class MealRepositoryImpl @Inject constructor(
     override suspend fun myFoods(): Result<List<FoodCatalogItemDto>> =
         runCatching { api.myFoods().items }
 
-    override suspend fun searchFoodCatalog(query: String): Result<List<FoodCatalogItemDto>> =
-        runCatching { api.searchFoodCatalog(query).items }
+    override suspend fun searchFoodCatalog(query: String, remote: Boolean): Result<FoodCatalogSearchResponseDto> =
+        runCatching { api.searchFoodCatalog(query, remote) }
 
     override suspend fun getFoodByBarcode(barcode: String): Result<FoodCatalogItemDto> =
         runCatching { api.getFoodByBarcode(barcode) }

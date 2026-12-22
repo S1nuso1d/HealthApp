@@ -38,3 +38,7 @@ Original checkout and working database are unchanged.
 - Targeted integrated backend tests 16/16 pass; original broader suite contains four reproduced baseline failures in catalog/meal fixtures (see next report).
 
 - Final Android: 56/56 unit tests, assembleDebug and adb install -r PASS. Broad backend suite: 189 pass, 2 skip, 4 fail; all four independently reproduced on 59ac105 (catalog owner/photo, catalog author deletion, missing meal_time fixture). Integrated follow-up 16/16 pass including tombstone fallback. No real Health Connect data claimed.
+
+## HA-V5-01 first slice
+- 33/33 targeted backend, Android 60/60 and assembleDebug PASS. Whole backend before final two targeted refinements: 200 passed, 2 skipped; fixed four invalid baseline test fixtures (form vs JSON and missing required meal_time), not API validation. Final frozen backend suite: 202 passed, 2 skipped (Tesseract missing), 3 existing deprecation warnings.
+- OFF actual Russian search and known barcode succeeded once, provider later returned unavailable through authenticated app API. Explicit external-only search, local suggestions, stable bounded pagination and selected-product resolve. No new paid license or credentials.

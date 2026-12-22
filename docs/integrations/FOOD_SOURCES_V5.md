@@ -6,3 +6,10 @@
 - Open Products Facts: non-food; exclude for nutrition.
 
 No production data or keys transmitted. Next: existing food_catalog_service and OFF client: distinguish errors/null/zero, basis, throttle/cache, barcode/source ID and valid GTIN, deterministic pagination, preserve personal edits and existing diary snapshots. Test barcode, labels, catalog integrity and portions.
+
+## Implementation slice 1
+- Existing OFF client: bounded TTL/LRU and per-process request budget, genuine positive/negative cache, no unreachable/malformed/name-less product caching; strict explicit per-100g macros with known zero preserved. No new dependency or paid service.
+- Local casefold/literal name-brand-barcode search; deterministic bounded merged pages (limit/offset/has_more), GTIN/row-ID dedup and explicit selection persistence via barcode, not write-on-search. Remote status success/local_only/rate_limited/unavailable.
+- Android typing queries only the local catalog; explicit button or keyboard action searches the provider; cache avoids empty/transient responses; selecting a transient named product resolves its barcode before use, fallback retains available data.
+- Actual direct OFF smoke: barcode 3017620422003 returned Nutella; Russian query kefir returned 12 real hits. Subsequent authenticated HTTP provider probe returned unavailable, so no complete live end-to-end catalog acceptance claimed. Stubbed upstream tests validate cache/error/selection semantics; provider outages stay visible.
+- Extended nutrients/serving basis, cross-source provenance and USDA opt-in mapping, full remote pagination, quota shared across workers, and Android next-page UX remain pending. No license-incompatible data imported.

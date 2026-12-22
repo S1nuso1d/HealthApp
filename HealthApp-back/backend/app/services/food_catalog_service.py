@@ -5,7 +5,7 @@ import time
 from functools import partial
 
 import anyio
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -34,6 +34,12 @@ def _has_full_macros(
     return all(v is not None for v in (calories, protein, fat, carbs))
 
 
+def _complete_item(item: FoodCatalogItem) -> bool:
+    return _has_full_macros(
+        item.calories_100g, item.protein_g_100g, item.fat_g_100g, item.carbs_g_100g,
+    )
+
+
 def _image_url_for(item: FoodCatalogItem, request_base: str | None = None) -> str | None:
     if find_food_image_path(item.id):
         base = (request_base or "").rstrip("/")
@@ -42,12 +48,7 @@ def _image_url_for(item: FoodCatalogItem, request_base: str | None = None) -> st
 
 
 def item_to_out(item: FoodCatalogItem, request_base: str | None = None) -> FoodCatalogItemOut:
-    complete = bool(item.is_complete) or _has_full_macros(
-        item.calories_100g,
-        item.protein_g_100g,
-        item.fat_g_100g,
-        item.carbs_g_100g,
-    )
+    complete = _complete_item(item)
     return FoodCatalogItemOut(
         id=item.id,
         barcode=item.barcode,
@@ -65,7 +66,7 @@ def item_to_out(item: FoodCatalogItem, request_base: str | None = None) -> FoodC
 
 
 def dict_to_out(data: dict, request_base: str | None = None) -> FoodCatalogItemOut:
-    complete = bool(data.get("is_complete"))
+    complete = _has_full_macros(*(data.get(k) for k in ("calories_100g", "protein_g_100g", "fat_g_100g", "carbs_g_100g")))
     return FoodCatalogItemOut(
         id=data.get("id"),
         barcode=data.get("barcode"),
@@ -103,17 +104,18 @@ def get_by_barcodes(db: Session, barcodes: list[str]) -> dict[str, FoodCatalogIt
 
 
 def search_local(db: Session, query: str, limit: int = 12) -> list[FoodCatalogItem]:
-    q = f"%{query.strip().lower()}%"
+    term = query.strip().casefold()
+    fields = (FoodCatalogItem.name, FoodCatalogItem.brand, FoodCatalogItem.barcode)
+    if db.get_bind().dialect.name == "sqlite":
+        connection = db.connection().connection.driver_connection
+        connection.create_function("healthapp_casefold", 1, lambda value: value.casefold() if value else "")
+        fields = tuple(func.healthapp_casefold(field) for field in fields)
+    else:
+        fields = tuple(func.lower(field) for field in fields)
     return (
         db.query(FoodCatalogItem)
-        .filter(
-            or_(
-                FoodCatalogItem.name.ilike(q),
-                FoodCatalogItem.brand.ilike(q),
-                FoodCatalogItem.barcode.ilike(q),
-            )
-        )
-        .order_by(FoodCatalogItem.is_complete.desc(), FoodCatalogItem.updated_at.desc())
+        .filter(or_(*(field.contains(term, autoescape=True) for field in fields)))
+        .order_by(FoodCatalogItem.is_complete.desc(), FoodCatalogItem.updated_at.desc(), FoodCatalogItem.id.desc())
         .limit(limit)
         .all()
     )
@@ -213,9 +215,9 @@ def merge_off_into_db(
     if existing is None and lookup_existing:
         existing = get_by_barcode(db, body.barcode or "")
     source = "openfoodfacts" if off_data.get("source") == "openfoodfacts" else "user"
-    if existing and existing.is_complete:
+    if existing and _complete_item(existing):
         return existing
-    if existing and not existing.is_complete:
+    if existing:
         merged = FoodCatalogUpsertBody(
             barcode=body.barcode,
             name=existing.name or body.name,
@@ -290,7 +292,7 @@ async def resolve_barcode(db: Session, code: str, user_id: int, request_base: st
     local = get_by_barcode(db, ean)
     if local is None and normalized != ean:
         local = get_by_barcode(db, normalized)
-    if local and local.is_complete:
+    if local and _complete_item(local):
         return item_to_out(local, request_base)
 
     off = await openfoodfacts_client.fetch_product_by_barcode(ean)
@@ -299,7 +301,7 @@ async def resolve_barcode(db: Session, code: str, user_id: int, request_base: st
         return item_to_out(row, request_base)
 
     fatsecret = await _fatsecret_lookup(ean)
-    if fatsecret and not (local and local.is_complete):
+    if fatsecret and not (local and _complete_item(local)):
         # Неполную запись из нашего каталога FatSecret не затирает: показываем его
         # результат пользователю, а решение «сохранить» остаётся за ним (через /foods/catalog).
         return dict_to_out(fatsecret, request_base)
@@ -309,43 +311,50 @@ async def resolve_barcode(db: Session, code: str, user_id: int, request_base: st
     return None
 
 
-async def search_foods(db: Session, query: str, user_id: int, request_base: str) -> list[FoodCatalogItemOut]:
-    local_rows = search_local(db, query)
-    items: list[FoodCatalogItemOut] = [item_to_out(r, request_base) for r in local_rows]
-    seen_barcodes = {i.barcode for i in items if i.barcode}
-    seen_names = {i.name.lower() for i in items}
+def _barcode_key(value: str | None) -> str | None:
+    if not value:
+        return None
+    clean = barcode_utils.clean_barcode(value)
+    return barcode_utils.to_ean13(clean) if clean else value.strip()
 
+
+async def search_foods(
+    db: Session,
+    query: str,
+    user_id: int,
+    request_base: str,
+    *,
+    limit: int = 20,
+    offset: int = 0,
+    remote: bool = True,
+) -> tuple[list[FoodCatalogItemOut], bool, str]:
+    if len(query.strip()) < 2:
+        return [], False, "success" if remote else "local_only"
+    rows = search_local(db, query, limit=200)
+    items: list[FoodCatalogItemOut] = []
+    seen_barcodes: set[str] = set()
+    seen_ids: set[int] = set()
+
+    def append(item: FoodCatalogItemOut) -> None:
+        key = _barcode_key(item.barcode)
+        if (key and key in seen_barcodes) or (item.id is not None and item.id in seen_ids):
+            return
+        if key:
+            seen_barcodes.add(key)
+        if item.id is not None:
+            seen_ids.add(item.id)
+        items.append(item)
+
+    for row in rows:
+        append(item_to_out(row, request_base))
+    if not remote:
+        return items[offset:offset + limit], len(items) > offset + limit, "local_only"
     off_hits = await openfoodfacts_client.search_products(query)
-    # Раньше здесь было по SELECT и COMMIT на каждый результат Open Food Facts
-    existing_by_barcode = get_by_barcodes(
-        db, [str(off.get("barcode")) for off in off_hits if off.get("barcode")]
+    existing = get_by_barcodes(
+        db, [str(hit["barcode"]) for hit in off_hits if hit.get("barcode")]
     )
-    touched_db = False
-    for off in off_hits:
-        name_key = off["name"].lower()
-        barcode = off.get("barcode")
-        if barcode and barcode in seen_barcodes:
-            continue
-        if name_key in seen_names:
-            continue
-        if barcode:
-            row = merge_off_into_db(
-                db,
-                off,
-                user_id,
-                existing=existing_by_barcode.get(str(barcode)),
-                lookup_existing=False,
-                commit=False,
-            )
-            touched_db = True
-            items.append(item_to_out(row, request_base))
-        else:
-            items.append(dict_to_out(off, request_base))
-        if barcode:
-            seen_barcodes.add(barcode)
-        seen_names.add(name_key)
-        if len(items) >= 20:
-            break
-    if touched_db:
-        db.commit()
-    return items[:20]
+    for hit in off_hits:
+        row = existing.get(str(hit.get("barcode")))
+        append(item_to_out(row, request_base) if row else dict_to_out(hit, request_base))
+    items = items[:200]
+    return items[offset:offset + limit], len(items) > offset + limit, getattr(off_hits, "status", "success")

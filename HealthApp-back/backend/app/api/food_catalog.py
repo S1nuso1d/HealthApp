@@ -1,7 +1,7 @@
 """API каталога продуктов: Open Food Facts + пользовательские дополнения."""
 
 import anyio.to_thread
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -26,11 +26,16 @@ def _request_base(request: Request) -> str:
 async def search_foods(
     q: str,
     request: Request,
+    limit: int = Query(default=20, ge=1, le=50),
+    offset: int = Query(default=0, ge=0, le=200),
+    remote: bool = True,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    items = await food_catalog_service.search_foods(db, q, current_user.id, _request_base(request))
-    return FoodCatalogSearchResponse(items=items)
+    items, has_more, remote_status = await food_catalog_service.search_foods(
+        db, q, current_user.id, _request_base(request), limit=limit, offset=offset, remote=remote,
+    )
+    return FoodCatalogSearchResponse(items=items, has_more=has_more, remote_status=remote_status)
 
 
 @router.get("/foods/mine", response_model=FoodCatalogSearchResponse, summary="Мои продукты")

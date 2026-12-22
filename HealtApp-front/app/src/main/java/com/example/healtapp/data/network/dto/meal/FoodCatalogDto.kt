@@ -35,6 +35,7 @@ data class FoodCatalogItemDto(
 
 data class FoodCatalogSearchResponseDto(
     val items: List<FoodCatalogItemDto> = emptyList(),
+    val remote_status: String? = null,
 )
 
 data class FoodCatalogUpsertRequestDto(

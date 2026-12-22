@@ -7,6 +7,7 @@
 - [ ] HA-V5-04 manual UI sign-in and USB acceptance; V5-05 persistent session/default origin binding.
 - [x] HA-V5-02 first slice: no new synthetic step walks, steps-only permission and calendar history, stable versioned manual steps API, linked analytics.
 - [ ] HA-V5-02 remaining: real device grants/acceptance; other Android record types use stable IDs; deletion/change-token/offline/background sync and complete diagnostics.
-- [ ] HA-V5-01 keep automatic real product data cache, provider errors, pagination and normalized missing values/source; validate Russian coverage against test fixtures; evaluate USDA fallback only after field/license mapping.
+- [x] HA-V5-01 first catalog slice: OFF cache/rate guard, real null/zero fields, local search, GTIN dedup, bounded pages and explicit external search, targeted tests.
+- [ ] HA-V5-01 extended nutrients and unit model, USDA fallback after license mapping, server-shared cache/rate limit, Android full pagination, repeat live API acceptance.
 - [ ] HA-V5-03 wearable setup with actual source diagnostics; device matrix and explicit physical tests.
 - [ ] HA-V5-05 Alembic graph verification on scratch/backup DB, auth/record isolation, idempotency, SQL indices, production DB checks, end-to-end.

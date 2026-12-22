@@ -38,6 +38,8 @@ class FoodCatalogItemOut(BaseModel):
 
 class FoodCatalogSearchResponse(BaseModel):
     items: list[FoodCatalogItemOut] = Field(default_factory=list)
+    has_more: bool = False
+    remote_status: str | None = None
 
 
 class FoodCatalogUpsertBody(BaseModel):

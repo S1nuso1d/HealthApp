@@ -2,6 +2,7 @@ package com.example.healtapp.domain.repository
 
 import com.example.healtapp.data.network.dto.meal.CopyDayResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
+import com.example.healtapp.data.network.dto.meal.FoodCatalogSearchResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogUpsertRequestDto
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.MealDto
@@ -23,7 +24,7 @@ interface MealRepository {
     suspend fun deleteSavedDish(id: Int): Result<Unit>
     suspend fun copyMealsFromDay(sourceDateIso: String, targetDateIso: String? = null): Result<CopyDayResponseDto>
 
-    suspend fun searchFoodCatalog(query: String): Result<List<FoodCatalogItemDto>>
+    suspend fun searchFoodCatalog(query: String, remote: Boolean = true): Result<FoodCatalogSearchResponseDto>
     suspend fun getFoodByBarcode(barcode: String): Result<FoodCatalogItemDto>
     suspend fun createFoodCatalogItem(
         name: String,

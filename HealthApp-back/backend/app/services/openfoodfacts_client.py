@@ -3,17 +3,66 @@
 from __future__ import annotations
 
 import logging
+import math
+import time
+from collections import OrderedDict, deque
+from threading import Lock
 from typing import Any
 
 import httpx
 
+from app.services import barcode_utils
+
 logger = logging.getLogger(__name__)
 
-USER_AGENT = "HealthApp/1.0 (nutrition; contact@healthapp.local)"
+USER_AGENT = "HealthApp/1.0 (nutrition; https://health-app.ru/)"
 OFF_RU_PRODUCT_URL = "https://ru.openfoodfacts.org/api/v2/product/{code}"
 OFF_WORLD_PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product/{code}"
 OFF_RU_SEARCH_URL = "https://ru.openfoodfacts.org/cgi/search.pl"
-OFF_FIELDS = "product_name,product_name_ru,brands,nutriments,image_front_url,code,countries_tags"
+OFF_FIELDS = "product_name,product_name_ru,brands,nutriments,image_front_url,code,countries_tags,nutrition_data_per,product_quantity_unit"
+
+
+class SearchResults(list):
+    def __init__(self, items=(), *, status: str = "success"):
+        super().__init__(items)
+        self.status = status
+
+
+_cache: OrderedDict = OrderedDict()
+_budgets = {"search": deque(), "barcode": deque()}
+_limits = {"search": 10, "barcode": 15}
+_lock = Lock()
+_CACHE_MAX = 512
+
+
+def _cached(key):
+    with _lock:
+        item = _cache.get(key)
+        if item and item[0] > time.monotonic():
+            _cache.move_to_end(key)
+            return True, item[1]
+        _cache.pop(key, None)
+        return False, None
+
+
+def _remember(key, value):
+    with _lock:
+        _cache[key] = (time.monotonic() + (900 if value else 60), value)
+        _cache.move_to_end(key)
+        while len(_cache) > _CACHE_MAX:
+            _cache.popitem(last=False)
+
+
+def _allow(kind: str) -> bool:
+    with _lock:
+        now = time.monotonic()
+        timestamps = _budgets[kind]
+        while timestamps and now - timestamps[0] >= 60:
+            timestamps.popleft()
+        if len(timestamps) >= _limits[kind]:
+            return False
+        timestamps.append(now)
+        return True
 
 
 def _nutriment(nutriments: dict[str, Any], *keys: str) -> float | None:
@@ -21,7 +70,9 @@ def _nutriment(nutriments: dict[str, Any], *keys: str) -> float | None:
         val = nutriments.get(key)
         if val is not None:
             try:
-                return float(val)
+                number = float(val)
+                if math.isfinite(number) and number >= 0:
+                    return number
             except (TypeError, ValueError):
                 continue
     return None
@@ -33,19 +84,21 @@ def _normalize_product(product: dict[str, Any], code: str) -> dict[str, Any]:
         product.get("product_name_ru")
         or product.get("product_name")
         or product.get("product_name_en")
-        or "Неизвестный продукт"
+        or ""
     )
     calories = _nutriment(
         nutriments,
         "energy-kcal_100g",
         "energy_kcal_100g",
-        "energy-kcal",
     )
-    protein = _nutriment(nutriments, "proteins_100g", "proteins")
-    fat = _nutriment(nutriments, "fat_100g", "fat")
-    carbs = _nutriment(nutriments, "carbohydrates_100g", "carbohydrates")
-    has_macros = any(v is not None and v > 0 for v in (protein, fat, carbs))
-    is_complete = calories is not None and has_macros
+    protein = _nutriment(nutriments, "proteins_100g")
+    fat = _nutriment(nutriments, "fat_100g")
+    carbs = _nutriment(nutriments, "carbohydrates_100g")
+    basis = str(product.get("nutrition_data_per", "")).lower().replace(" ", "")
+    quantity_unit = str(product.get("product_quantity_unit", "")).lower().strip()
+    if basis == "100ml" or quantity_unit in {"ml", "cl", "dl", "l"}:
+        calories = protein = fat = carbs = None
+    is_complete = all(v is not None for v in (calories, protein, fat, carbs))
     return {
         "barcode": code,
         "name": str(name).strip(),
@@ -64,25 +117,50 @@ async def fetch_product_by_barcode(code: str) -> dict[str, Any] | None:
     barcode = code.strip()
     if not barcode:
         return None
+    key = ("barcode", barcode)
+    found, cached = _cached(key)
+    if found:
+        return cached.copy() if cached else None
     headers = {"User-Agent": USER_AGENT}
     params = {"fields": OFF_FIELDS, "lc": "ru"}
-    async with httpx.AsyncClient(timeout=12.0, headers=headers) as client:
+    malformed = False
+    async with httpx.AsyncClient(timeout=6.0, headers=headers) as client:
         for url_tpl in (OFF_RU_PRODUCT_URL, OFF_WORLD_PRODUCT_URL):
+            if not _allow("barcode"):
+                return None
             try:
                 resp = await client.get(url_tpl.format(code=barcode), params=params)
+                if resp.status_code == 404:
+                    continue
                 resp.raise_for_status()
                 data = resp.json()
                 if data.get("status") == 1 and data.get("product"):
-                    return _normalize_product(data["product"], barcode)
-            except Exception as exc:
-                logger.warning("OFF barcode %s via %s: %s", barcode, url_tpl, exc)
+                    item = _normalize_product(data["product"], barcode)
+                    if not item["name"]:
+                        malformed = True
+                        continue
+                    _remember(key, item)
+                    return item.copy()
+                if data.get("status") != 0:
+                    return None
+            except (httpx.HTTPError, ValueError, AttributeError, TypeError):
+                logger.warning("OFF barcode provider unavailable")
+                return None
+    if not malformed:
+        _remember(key, None)
     return None
 
 
 async def search_products(query: str, page_size: int = 12) -> list[dict[str, Any]]:
-    q = query.strip()
+    q = " ".join(query.split())
     if len(q) < 2:
-        return []
+        return SearchResults()
+    key = ("search", q.casefold(), page_size)
+    found, cached = _cached(key)
+    if found:
+        return SearchResults(item.copy() for item in cached)
+    if not _allow("search"):
+        return SearchResults(status="rate_limited")
     headers = {"User-Agent": USER_AGENT}
     params = {
         "search_terms": q,
@@ -93,14 +171,17 @@ async def search_products(query: str, page_size: int = 12) -> list[dict[str, Any
         "lc": "ru",
         "fields": OFF_FIELDS,
     }
-    async with httpx.AsyncClient(timeout=12.0, headers=headers) as client:
+    async with httpx.AsyncClient(timeout=6.0, headers=headers) as client:
         try:
             resp = await client.get(OFF_RU_SEARCH_URL, params=params)
             resp.raise_for_status()
             data = resp.json()
-        except Exception as exc:
-            logger.warning("OFF search %r: %s", q, exc)
-            return []
+            if not isinstance(data, dict) or not isinstance(data.get("products"), list):
+                return SearchResults(status="unavailable")
+        except httpx.HTTPStatusError as exc:
+            return SearchResults(status="rate_limited" if exc.response.status_code == 429 else "unavailable")
+        except (httpx.RequestError, ValueError):
+            return SearchResults(status="unavailable")
     products = data.get("products") or []
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
@@ -109,5 +190,14 @@ async def search_products(query: str, page_size: int = 12) -> list[dict[str, Any
         if not code or code in seen:
             continue
         seen.add(code)
-        out.append(_normalize_product(product, code))
-    return out
+        item = _normalize_product(product, code)
+        if item["name"]:
+            out.append(item)
+    if products and not out:
+        return SearchResults(status="unavailable")
+    for item in out:
+        code = barcode_utils.clean_barcode(item["barcode"])
+        if code:
+            _remember(("barcode", barcode_utils.to_ean13(code)), item)
+    _remember(key, out)
+    return SearchResults(item.copy() for item in out)

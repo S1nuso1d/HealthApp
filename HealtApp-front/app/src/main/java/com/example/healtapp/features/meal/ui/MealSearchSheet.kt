@@ -251,6 +251,14 @@ fun MealSearchSheet(
                         trailingIcon = { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, "Очистить") } },
                         modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
                     )
+                    if (filter == 0) {
+                        AppButton(
+                            text = "Искать в каталоге",
+                            onClick = { focus.clearFocus(); onSearchNow() },
+                            enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
+                            isSecondary = true,
+                        )
+                    }
                     LaunchedEffect(Unit) { requester.requestFocus() }
                 } else if (!selected) {
                     FoodTabs(tabs, libraryTab) { libraryTab = it }

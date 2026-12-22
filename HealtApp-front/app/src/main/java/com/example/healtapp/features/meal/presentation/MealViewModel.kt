@@ -76,6 +76,7 @@ class MealViewModel @Inject constructor(
         private const val DEFAULT_WEIGHT_KG = 70f
     }
 
+    private var lastExplicitSearch: String? = null
     private val searchCache = object : LinkedHashMap<String, List<FoodCatalogItemDto>>(16, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<FoodCatalogItemDto>>): Boolean =
             size > 24
@@ -281,12 +282,14 @@ class MealViewModel @Inject constructor(
     }
 
     fun updateFoodSearchQuery(value: String) {
+        lastExplicitSearch = null
         searchJob?.cancel()
         _uiState.update { it.copy(foodSearchQuery = value, foodSearchError = null,
             foodSearchResults = emptyList(), isFoodSearchLoading = false) }
     }
 
     fun clearFoodSearch() {
+        lastExplicitSearch = null
         searchJob?.cancel()
         _uiState.update {
             it.copy(foodSearchResults = emptyList(), foodSearchError = null, foodSearchQuery = "", isFoodSearchLoading = false)
@@ -299,6 +302,7 @@ class MealViewModel @Inject constructor(
             _uiState.update { it.copy(foodSearchResults = emptyList(), foodSearchError = null) }
             return
         }
+        if (!shouldRunLocalSearch(q, lastExplicitSearch)) return
         searchJob?.cancel()
         searchJob = viewModelScope.launch { executeFoodSearch(q, forceRefresh = false) }
     }
@@ -310,11 +314,12 @@ class MealViewModel @Inject constructor(
             return
         }
         searchJob?.cancel()
+        lastExplicitSearch = q
         searchJob = viewModelScope.launch { executeFoodSearch(q, forceRefresh = true) }
     }
 
     private suspend fun executeFoodSearch(q: String, forceRefresh: Boolean) {
-        val key = q.lowercase()
+        val key = foodSearchCacheKey(q, remote = forceRefresh)
         _uiState.update { state -> state.copy(recentQueries = (listOf(q) + state.recentQueries).distinct().take(6)) }
         if (!forceRefresh) {
             searchCache[key]?.let { cached ->
@@ -322,24 +327,31 @@ class MealViewModel @Inject constructor(
                     it.copy(
                         isFoodSearchLoading = false,
                         foodSearchResults = cached,
-                        foodSearchError = if (cached.isEmpty()) "Ничего не найдено" else null,
+                        foodSearchError = null,
                     )
                 }
                 return
             }
         }
         _uiState.update { it.copy(isFoodSearchLoading = true, foodSearchError = null) }
-        val result = repository.searchFoodCatalog(q)
+        val result = repository.searchFoodCatalog(q, remote = forceRefresh)
         currentCoroutineContext().ensureActive()
-        if (_uiState.value.foodSearchQuery.trim() != q) return
+        if (_uiState.value.foodSearchQuery.trim() != q || (!forceRefresh && lastExplicitSearch == q)) return
         result
-            .onSuccess { hits ->
-                searchCache[key] = hits
+            .onSuccess { response ->
+                val hits = response.items
+                if (cacheFoodSearchResult(hits.size, response.remote_status)) searchCache[key] = hits
                 _uiState.update {
                     it.copy(
                         isFoodSearchLoading = false,
                         foodSearchResults = hits,
-                        foodSearchError = if (hits.isEmpty()) "Ничего не найдено" else null,
+                        foodSearchError = when {
+                            response.remote_status == "rate_limited" -> "Внешний каталог временно ограничил запросы. Попробуй позже."
+                            response.remote_status == "unavailable" -> "Внешний каталог недоступен. Показаны доступные локальные результаты."
+                            hits.isNotEmpty() -> null
+                            !forceRefresh -> "Нет локальных совпадений. Нажми «Искать в каталоге»."
+                            else -> "Ничего не найдено."
+                        },
                     )
                 }
             }
@@ -403,7 +415,8 @@ class MealViewModel @Inject constructor(
     private suspend fun searchFoodsFallbackQuery(query: String) {
         val result = repository.searchFoodCatalog(query)
         currentCoroutineContext().ensureActive()
-        result.onSuccess { hits ->
+        result.onSuccess { response ->
+                val hits = response.items
                 if (hits.isNotEmpty()) {
                     _uiState.update {
                         it.copy(
@@ -417,7 +430,19 @@ class MealViewModel @Inject constructor(
 
     fun applyFoodFromSearch(item: FoodCatalogItemDto) {
         searchJob?.cancel()
-        applyCatalogItem(item)
+        if (!resolveSelectedFood(item.id, item.source, item.barcode)) {
+            applyCatalogItem(item)
+            return
+        }
+        searchJob = viewModelScope.launch {
+            _uiState.update { it.copy(isFoodSearchLoading = true, foodSearchError = null) }
+            val resolved = repository.getFoodByBarcode(requireNotNull(item.barcode))
+            currentCoroutineContext().ensureActive()
+            applyCatalogItem(resolved.getOrDefault(item))
+            if (resolved.isFailure) {
+                _uiState.update { it.copy(snackMessage = "Продукт выбран, но сохранить его в каталог не удалось") }
+            }
+        }
     }
 
     fun fetchIngredientTemplate(item: FoodCatalogItemDto, onResult: (DishIngredient) -> Unit) {
