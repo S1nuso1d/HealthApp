@@ -41,3 +41,6 @@ Owner-scoped `meal_preferences` and `meal_plan_entries` are HealthApp snapshots 
 
 
 - Iteration 29: additive `Recipe` metadata (`description`, `meal_categories`, `image_key`); `/meal-planning/recipes?category=` filters only explicit enum tags. Same weekly plan owner and persistent snapshots, 14-day upper bound for new slots, no migrations; image keys map to three local Android resources, external cookbook category unknown. Planner direct entry and preference re-entry use existing navigation and isolated state; re-fetch catalog, never write diary.
+
+
+- Iteration 30 additive `personal_recipes` (owner + opaque recipe_id immutable snapshot) and `shopping_basket_items` (owner, line, optional source hash), 0014/0015; owner isolation and cascade erasure. POST `/meal-planning/recipes`, GET existing catalog, existing schedule source personal, `/meal-planning/basket` GET/from-plan/items/PUT/DELETE. Actual snapshot ingredient selection and dedup, existing week grocery API unchanged. Android independent basket VM, private recipe form and phase/step cooking view; no diary writes, external calls or background timer services.

@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from math import fsum, isfinite
 from unicodedata import normalize
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import ValidationError
@@ -12,20 +13,24 @@ from sqlalchemy.orm import Session
 
 from app.api import receptoria
 from app.api.deps import get_current_user
+from app.api.shopping_basket import router as shopping_basket_router
 from app.core.config import settings
 from app.db.database import get_db
 from app.db.diary_lock import lock_diary_owner
 from app.models.meal_plan_entry import MealPlanEntry
+from app.models.personal_recipe import PersonalRecipe
 from app.models.meal_preferences import MealPreferences
 from app.models.profile import UserProfile
 from app.models.user import User
 from app.schemas.meal_planning import (
-    GroceryItem, Ingredient, Recipe, RecipeCatalog, RecipeMealCategory, SlotEntry, SlotPut, Step, WeekPlan,
+    GroceryItem, Ingredient, PersonalRecipeCreate, Recipe, RecipeCatalog, RecipeMealCategory, SlotEntry, SlotPut, Step, WeekPlan,
 )
 from app.schemas.meal_preferences import MealPreferencesSnapshot, MealSlot
 from app.services.local_recipe_catalog import BY_ID, CATALOG
+from app.services.meal_preference_match import known_ingredient_constraints_match
 
 router = APIRouter(prefix="/meal-planning", tags=["Meal planning"])
+router.include_router(shopping_basket_router)
 FIRST_WEEK, LAST_WEEK = date(2000, 1, 3), date(2100, 12, 27)
 SLOT_ORDER = {slot: index for index, slot in enumerate(("breakfast", "snack_1", "lunch", "snack_2", "dinner"))}
 SKILL = {"beginner": 0, "basic": 1, "intermediate": 2, "advanced": 3}
@@ -56,9 +61,7 @@ def _week_end(start: date, day: date | None = None) -> date:
 def _matches(recipe: Recipe, preferences: MealPreferencesSnapshot | None) -> bool | None:
     if preferences is None:
         return None
-    # Free-text exclusions/allergies and certification constraints cannot be guaranteed
-    # by a small static catalog. Manual browse remains available without recommendation.
-    if preferences.restrictions or preferences.allergies or preferences.excluded_foods:
+    if not known_ingredient_constraints_match(recipe, preferences):
         return False
     if preferences.diet_style not in recipe.diet_styles or not preferences.equipment:
         return False
@@ -95,13 +98,37 @@ def recipes(
     profile = db.query(UserProfile).filter_by(user_id=user.id).first()
     legacy_allergy = bool(profile and (profile.has_allergies or (profile.allergies_text or "").strip()))
     legacy_vegetarian = bool(profile and profile.is_vegetarian)
-    return RecipeCatalog(items=[
+    curated = [
         recipe.model_copy(update={"matches_preferences": (
             False if legacy_allergy or (legacy_vegetarian and "vegetarian" not in recipe.diet_styles)
             else _matches(recipe, preferences)
         )})
         for recipe in CATALOG if category is None or category in recipe.meal_categories
-    ])
+    ]
+    rows = db.query(PersonalRecipe).filter_by(user_id=user.id).all()
+    personal = sorted(
+        (Recipe.model_validate(item.recipe_snapshot) for item in rows),
+        key=lambda item: (_key(item.title), item.recipe_id),
+    )
+    return RecipeCatalog(items=[*curated, *(item for item in personal if category is None or category in item.meal_categories)])
+
+
+@router.post("/recipes", response_model=Recipe, status_code=201)
+def create_recipe(
+    body: PersonalRecipeCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db),
+) -> Recipe:
+    owner = user.id
+    _lock_owner(db, owner)
+    recipe = Recipe(
+        recipe_id=f"personal_{uuid4().hex}", version="1", source="personal",
+        title=body.title, description=body.description, servings=body.servings,
+        meal_categories=tuple(body.meal_categories),
+        ingredients=[Ingredient(**item.model_dump()) for item in body.ingredients],
+        steps=[Step(**item.model_dump()) for item in body.steps],
+    )
+    db.add(PersonalRecipe(user_id=owner, recipe_id=recipe.recipe_id, recipe_snapshot=recipe.model_dump(mode="json")))
+    db.commit()
+    return recipe
 
 
 def _recipe_snapshot(db: Session, owner: int, body: SlotPut) -> Recipe:
@@ -109,6 +136,11 @@ def _recipe_snapshot(db: Session, owner: int, body: SlotPut) -> Recipe:
         base = BY_ID.get(body.recipe_id)
         if base is None:
             raise HTTPException(404, "Рецепт не найден.")
+    elif body.source == "personal":
+        stored = db.get(PersonalRecipe, (owner, body.recipe_id))
+        if stored is None:
+            raise HTTPException(404, "Рецепт не найден.")
+        base = Recipe.model_validate(stored.recipe_snapshot)
     else:
         external = receptoria._recipe(db, owner, body.recipe_id)
         if external.recipe_id != body.recipe_id:

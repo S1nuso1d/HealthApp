@@ -64,3 +64,6 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 
 
 - Iteration 29: weekly planned-slot indicators are not actual food consumption. New future assignments capped at +14 days by client/server; prior records remain readable. Explicit curated recipe categories, no guesses for linked recipes; photo allowlist and visible serving-illustration credits, no automatic network fetch. Existing meal preference schema and owner boundaries unchanged.
+
+
+- Iteration 30: the basket is explicit independent user-owned state, not the derived weekly list or food diary. Use actual planned snapshot selected indices, deterministic source key and owner serialization, independent manual rows. Personal recipes are private authored source, never automatically matched without verified metadata. Ingredient-only constraints do not certify allergens/traces or religious standards. Telegram banner never guesses an unverified handle; no runtime external transfer without explicit user action.

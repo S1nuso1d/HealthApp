@@ -20,6 +20,7 @@ import retrofit2.Retrofit
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -78,6 +79,9 @@ internal interface MealPlanningApi {
     @GET("meal-planning/recipes")
     suspend fun catalog(): PlanningCatalog
 
+    @POST("meal-planning/recipes")
+    suspend fun createPersonalRecipe(@Body request: PersonalRecipeRequest): PlanningRecipe
+
     @GET("meal-planning/week")
     suspend fun week(@Query("week_start") start: String): PlanningWeek
 
@@ -102,6 +106,8 @@ data class PlanningState(
     val linkedOffset: Int = 0,
     val linkedSelection: PlanningRecipe? = null,
     val busy: Boolean = false,
+    val creatingPersonalRecipe: Boolean = false,
+    val personalRecipeError: String? = null,
     val error: String? = null,
 )
 
@@ -117,6 +123,45 @@ class MealPlanningViewModel @Inject constructor(retrofit: Retrofit) : ViewModel(
         mutable.update { it.copy(week = week) }
         val catalog = api.catalog()
         mutable.update { it.copy(recipes = catalog.items) }
+    }
+
+    fun clearPersonalRecipeError() {
+        if (!mutable.value.creatingPersonalRecipe) mutable.update { it.copy(personalRecipeError = null) }
+    }
+
+    fun createPersonalRecipe(request: PersonalRecipeRequest, onCreated: () -> Unit) {
+        if (mutable.value.creatingPersonalRecipe) return
+        mutable.update { it.copy(creatingPersonalRecipe = true, personalRecipeError = null) }
+        viewModelScope.launch {
+            val created = try {
+                api.createPersonalRecipe(request)
+            } catch (cancelled: CancellationException) {
+                mutable.update { it.copy(creatingPersonalRecipe = false) }
+                throw cancelled
+            } catch (failure: Exception) {
+                val message = when ((failure as? HttpException)?.code()) {
+                    401 -> "Сессия истекла. Войдите снова."
+                    409 -> "Не удалось создать рецепт. Проверьте раздел «Мои рецепты» перед повтором."
+                    422 -> "Проверьте название, порции, ингредиенты и шаги."
+                    else -> "Не удалось подтвердить создание. Проверьте «Мои рецепты» перед повтором."
+                }
+                mutable.update { it.copy(creatingPersonalRecipe = false, personalRecipeError = message) }
+                return@launch
+            }
+
+            mutable.update { it.copy(recipes = (it.recipes.orEmpty() + created).distinctBy(PlanningRecipe::id)) }
+            try {
+                val catalog = api.catalog().items
+                mutable.update { it.copy(recipes = (catalog + created).distinctBy(PlanningRecipe::id)) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                // Creation already succeeded. Keep the confirmed item and do not invite a second POST.
+            } finally {
+                mutable.update { it.copy(creatingPersonalRecipe = false) }
+            }
+            onCreated()
+        }
     }
 
     fun loadLinked(more: Boolean = false) = operation {

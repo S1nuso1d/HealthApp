@@ -4,7 +4,9 @@ from app.models.sleep import SleepRecord
 from app.models.meal import MealRecord
 from app.models.meal_preferences import MealPreferences
 from app.models.meal_plan_entry import MealPlanEntry
+from app.models.personal_recipe import PersonalRecipe
 from app.models.saved_dish import SavedDish
+from app.models.shopping_basket import ShoppingBasketItem
 from app.models.hydration import HydrationRecord
 from app.models.activity import ActivityRecord
 from app.models.health_sample import HealthSample

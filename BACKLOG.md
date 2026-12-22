@@ -148,3 +148,7 @@
 
 - [x] Iteration 29: weekly-first meal plan, explicit category filter and 14-day future horizon; neutral questionnaire, inline chips, expandable searches; three verified photos.
 - [ ] Physical acceptance of direct planner, swipe, slot filter, preferences re-entry, date boundary, shopping/cooking and revised questionnaire on synthetic identity; remaining eight verified recipe images and larger diverse corpus.
+
+
+- [x] Iteration 30: owner personal recipe creation, persistent basket + selection, guided step cooking, tabs and strict verifiable recipe preference filter.
+- [ ] Physical acceptance on synthetic account; expand curated corpus, user recipe editing/deletion/creation idempotency/photo upload, background timers, official configured bot direct URL and staging link. Existing photo coverage 3/11; unknown allergy/certification not guaranteed.

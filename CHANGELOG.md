@@ -168,3 +168,6 @@
 
 
 - Iteration 29: direct calendar-first meal planning, 14-day write window, explicit recipe categories and filters, three verified locally bundled photos, animated full-width Week/Cooking/Shopping tabs, minimal questionnaire selection and expandable allergen/exclusion search. Existing plan/diary separation and saved preferences retained.
+
+
+- Iteration 30: Plan / Shopping / Cooking; owner-created recipes with actual steps, per-recipe ingredient selection and persistent shopping basket (manual edit/remove/share), pinned actions and step timer; strict actual ingredient checks and dismissible Telegram banner. Preserved planned and consumed food distinction.

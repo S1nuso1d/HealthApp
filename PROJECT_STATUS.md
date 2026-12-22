@@ -245,3 +245,7 @@ QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA
 
 ## Iteration 29 — weekly meal planner and minimalist questionnaire (22.12.2026)
 - Direct calendar-first entry for saved preferences; centered title, animated Week/Cooking/Shopping controls, swipeable weekly plan, actual planned-slot progress, day/meal recipe filter and 14-day future scheduling window. Additive real recipe category/description/photo API; cooking and shopping read the same persisted plan. Three locally licensed serving illustrations; eight explicit placeholders. Questionnaire neutral choice styling, 32 default exclusion chips selected in place, pinned allergen/exclusion search and redundant captions removed. Preferences preserved. QA server updated with local Ollama retained; final APK verified installed. Report: docs/audit/product-quality/ITERATION_29_WEEKLY_MEAL_PLANNER_QA.md.
+
+
+## Iteration 30 — plan, shopping and guided cooking (22.12.2026)
+- Three updated planner tabs share the week strip, with hand-authored personal recipes, strict verified-parameter curated catalog, owner-scoped persistent basket and sequential cooking steps using actual optional timer duration. Telegram mono banner is persistently dismissible; direct verified bot URL depends on configured Receptoria. QA-only additive migration rehearsal and applied 0014/0015 preserve all 44 prior tables, fresh backup, original untouched. Local Ollama retained. Report: docs/audit/product-quality/ITERATION_30_PLANNER_BASKET_COOKING_QA.md.

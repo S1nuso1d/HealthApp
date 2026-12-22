@@ -1,11 +1,11 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.schemas.meal_preferences import MealSlot
 
-Source = Literal["local", "receptoria"]
+Source = Literal["local", "receptoria", "personal"]
 RecipeMealCategory = Literal["breakfast", "lunch", "dinner", "snack"]
 
 
@@ -39,6 +39,39 @@ class Recipe(BaseModel):
     description: str | None = Field(default=None, min_length=1, max_length=400)
     meal_categories: tuple[RecipeMealCategory, ...] = ()
     image_key: str | None = Field(default=None, pattern=r"^[a-z0-9_-]{1,64}$")
+
+
+class PersonalRecipeIngredient(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: str = Field(min_length=1, max_length=120)
+    amount: float = Field(strict=True, gt=0, le=1_000_000, allow_inf_nan=False)
+    unit: str = Field(min_length=1, max_length=24)
+
+
+class PersonalRecipeStep(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    text: str = Field(min_length=1, max_length=800)
+    timer_seconds: int | None = Field(default=None, strict=True, gt=0, le=24 * 3600)
+
+
+class PersonalRecipeCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    title: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(default=None, min_length=1, max_length=400)
+    servings: float = Field(strict=True, gt=0, le=20, allow_inf_nan=False)
+    meal_categories: list[RecipeMealCategory] = Field(min_length=1, max_length=4)
+    ingredients: list[PersonalRecipeIngredient] = Field(min_length=1, max_length=50)
+    steps: list[PersonalRecipeStep] = Field(default_factory=list, max_length=30)
+
+    @field_validator("meal_categories")
+    @classmethod
+    def unique_categories(cls, categories: list[RecipeMealCategory]) -> list[RecipeMealCategory]:
+        if len(set(categories)) != len(categories):
+            raise ValueError("Meal categories must be unique")
+        return categories
 
 
 class RecipeCatalog(BaseModel):
