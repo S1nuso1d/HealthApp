@@ -88,3 +88,10 @@ Original checkout and working database are unchanged.
 - Local search scope and completed-query chips; explicit RU/world fallback with shared bounded request budget. Actual external gateway intermittent (200 with 20 raw entries once, 503 later); full client did not confirm live multiple items.
 - Bounded passive Band 8 discovery (no pairing or sync), not a physical compatibility claim.
 - Full backend 249 passed/2 skipped; catalog after timeout adjustment 12 passed; Android 92 passed, assembleDebug and lintDebug 0 errors. Device QA awaiting user approval.
+
+## Fourth expanded QA iteration (22.12.2026)
+- Reproduced sleep chart swipe failure on phone; minimum 30-day navigable history, fixed on both interim and final device QA. Compact friend/channel/recommendations/cycle/pills/empty workout summary; confirmed and fixed pill time control wrapping on device.
+- Corrected validation, error redaction, numeric form handling, nutrition atomic receipt/owner-scope replay and exact offline payload; weekly trends, stable ordering, feed deletion cascade, polls, cycle and reminder bounds, disabled AI/FatSecret statuses.
+- Final tests: backend 350 passed/2 skipped; HTTP 172/172 methods/routes observed 2xx, 169 also 4xx; 1306 ASGI responses. Android 99 passed/0 errors, normal and QA builds, lint 0 errors. Final Wi-Fi QA APK installed; QA server healthz OK; test@test.com restored. Original 8001 and baseline diary row counts preserved.
+- Real synthetic QA: same meal key 200/200 and one row; manual comma-input meal, sleep and hydration saved; sleep swipe and pill layout verified. Remaining Android per-field/device flows not all verified, no external/provider/production acceptance. Passive BLE discovered no device; no pairing/actual health import.
+- Detailed report docs/audit/product-quality/ITERATION_4_FULL_QA_RU.md, complete HTTP matrix, device/source/form matrices and 30 proposals. Keep open blockers below.

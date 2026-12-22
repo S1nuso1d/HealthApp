@@ -37,3 +37,6 @@ User approved larger week rings but not Dashboard recomposition, actual provided
 
 ## V5.1-ThirdQA — honest partial results
 Do not fail real weekly analytics when optional AI fails. Keep existing food records and move access into calendar rather than removing data. External product lookup remains explicit, no fabricated results on provider outage. Xiaomi Band 8 BLE starts with passive discovery; do not infer compatibility or transfer measurements from a visible name, require separately verified authorized pairing.
+
+## V5.1-QA4 — test evidence and data integrity
+Every registered HTTP operation recorded a successful TestClient request; 169 also returned 4xx. Public status GETs without input are success-only. Actual Android route and form coverage is separate; tests, mocked provider, physical evidence and NOT_RUN must not be conflated. Preserve active QA data and signing key during confirmed QA updates; never mutate production or original checkout. Meal receipt is atomic and scoped; failure with unknown outcome warns rather than claiming success. Fix creation of new feed orphans with scoped cleanup, do not delete or migrate existing working DB without separate authorization. Band visibility does not prove pairing, model or import.

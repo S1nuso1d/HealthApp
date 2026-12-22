@@ -93,8 +93,8 @@ def main() -> int:
     lines = [
         "# HTTP QA matrix — disposable SQLite",
         "",
-        f"Pytest exit code: {exit_code}. Contract operations: {len(contract)}; hit: {hit}; ",
-        f"2xx evidence: {success}; 4xx evidence: {rejection}; both: {both}; unhit: {len(contract)-hit}. ",
+        f"Pytest exit code: {exit_code}. Contract operations: {len(contract)}; hit: {hit};",
+        f"2xx evidence: {success}; 4xx evidence: {rejection}; both: {both}; unhit: {len(contract)-hit}.",
         f"ASGI responses recorded: {sum(visits.values())}; unmatched (e.g. intentional unknown routes): {unmatched}.",
         "",
         "This is route-hit evidence, NOT proof of every input, assertion, branch or device flow.",

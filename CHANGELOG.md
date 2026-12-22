@@ -46,3 +46,10 @@
 - Profile forms and appearance use theme-aligned surfaces, safe top margins, visual previews; duplicate Health tab actions removed.
 - Nutrition previous records now accessed and edited in calendar; explicit catalog search uses bounded RU/world fallback; recent submitted queries use chips.
 - Band 8 experimental discovery stops within ten seconds without pairing or reading measurements.
+
+## Unreleased — expanded QA iteration 4
+- Sleep weekly paging stays browsable for at least 30 days; verified physical swipe both ways; unified old secondary headers and empty workout cover, compact time edit in pill form.
+- Guard input and duplicate submit; preserve exact scoped meal payload and replay ID on offline retry; meal row and idempotent response atomic.
+- Weekly real trends and zero observed steps; stable analytics run ordering; reject reversed cycle, invalid pills, duplicate polls and blank saved dishes; delete only own feed-post related rows with parent.
+- Secure 422 without raw input/exception context; clear 503 for disabled AI, sanitized FatSecret failures and validated inputs, no third-party secrets in responses.
+- Expanded HTTP matrix and verified QA APK/server (350 backend, 99 Android; 172/172 HTTP routes; 169 also rejection). No production changes.

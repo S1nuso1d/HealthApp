@@ -47,3 +47,12 @@
 - [x] Passive Xiaomi Band 8 BLE discovery, clear permission/timeout/empty/error result; Android and backend regression.
 - [ ] Physical QA of all 11 screenshots, IME/narrow layout, themes, existing calendar history edit and non-destructive delete confirmation, search result count via live provider (currently intermittent 503).
 - [ ] Verify Band 8 visibility with Mi Fitness paired; explicit authorized authenticated compatibility tests only after discovery. No measurements/sync claimed.
+
+## Fourth expanded QA iteration
+- [x] Reproduced and verified sleep week swipe fix on Android; aligned legacy compact headers; fixed pill time layout.
+- [x] Real 172/172 HTTP operation coverage; 169 positive + negative, public three no input; full backend 350/2 skip and Android 99/0 failures, lint/assemble.
+- [x] Atomic meal record+receipt and exact scoped offline payload, form validation/false offline message, 422 redaction, deterministic trends/order, feed deletion dependents, poll/cycle/pill guards, AI/FatSecret degraded error handling.
+- [x] Final QA server/app updated, synthetic meal/sleep/water persistence, passive Band 8 scan auto-stop, test session restored.
+- [ ] Remaining physical acceptance: each route and field (full positive/negative, journal reread, offline reconnect, empty/large font/dark/TalkBack, local-only camera/barcode/pills/fasting; actual provider, device permissions). Live BLE visibility/authorized sync, actual HC-source account consent. See explicit NOT_RUN entries in ITERATION_4_DEVICE_QA.md.
+- [ ] Historical FK orphans still block real DB upgrade; new feed deletion no longer creates dependent orphans. Activity/hydration row/receipt atomicity, production PostgreSQL concurrency and measured data validation still separate. Retain backup/migration approval gate.
+- [ ] Review 15 small UX and 15 strategic suggestions; prioritize data integrity/trust, then evidence-first user insights. Do not silently change agreed Home or M04 contract.
