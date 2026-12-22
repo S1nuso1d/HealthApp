@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +35,7 @@ import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.features.miband.presentation.MiBandConnectionViewModel
 import com.example.healtapp.features.settings.ui.components.SettingsInfoText
 import com.example.healtapp.miband.MiBandConnectionPhase
+import com.example.healtapp.miband.isStandardBand8NameHint
 
 @Composable
 fun MiBandConnectionScreen(
@@ -46,7 +48,11 @@ fun MiBandConnectionScreen(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) { viewModel.refreshPermissions() }
 
-    val phase = uiState.device?.phase ?: MiBandConnectionPhase.Idle
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.stopScan() }
+    }
+
+    val phase = uiState.blePhase
     val statusLabel = phaseLabel(phase)
 
     FeatureScreenShell(
@@ -79,7 +85,10 @@ fun MiBandConnectionScreen(
             }
         }
 
-        FeatureSectionTitle(title = "Поиск и подключение")
+        FeatureSectionTitle(title = "Проверка обнаружения")
+        SettingsInfoText(
+            text = "Поиск до 10 секунд не сопрягает браслет, не читает измерения и не проверяет работу одновременно с Mi Fitness.",
+        )
 
         FeatureGlassCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -88,7 +97,10 @@ fun MiBandConnectionScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
-                uiState.device?.statusMessage?.let {
+                if (uiState.scanCompleted && uiState.scanned.isEmpty()) {
+                    SettingsInfoText(text = "Устройство не найдено за эту проверку. Это не доказывает несовместимость.")
+                }
+                uiState.bleStatusMessage?.takeIf { phase != MiBandConnectionPhase.Idle }?.let {
                     Text(
                         text = it,
                         style = MaterialTheme.typography.bodySmall,
@@ -99,13 +111,14 @@ fun MiBandConnectionScreen(
                     text = if (phase == MiBandConnectionPhase.Scanning) {
                         "Сканирование…"
                     } else {
-                        "Сканировать BLE"
+                        "Проверить видимость браслета"
                     },
-                    enabled = uiState.permissionsOk && !uiState.isBusy,
+                    enabled = uiState.permissionsOk && !uiState.isBusy &&
+                        (phase == MiBandConnectionPhase.Idle || phase == MiBandConnectionPhase.Error),
                     onClick = viewModel::startScan,
                 )
                 AppButton(
-                    text = "Остановить скан",
+                    text = "Остановить поиск",
                     isSecondary = true,
                     enabled = !uiState.isBusy,
                     onClick = viewModel::stopScan,
@@ -134,7 +147,11 @@ fun MiBandConnectionScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = dev.name, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    text = "${dev.address} · ${dev.rssi} dBm",
+                                    text = if (isStandardBand8NameHint(dev.name)) {
+                                        "По имени похоже на обычный Band 8"
+                                    } else {
+                                        "Точная модель не определена"
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = contentSecondaryColor(),
                                 )
@@ -143,6 +160,7 @@ fun MiBandConnectionScreen(
                     }
                 }
             }
+            FeatureSectionTitle(title = "Экспериментальное подключение с имеющимся ключом")
             GradientFormPanel {
                 GradientOutlinedField(
                     value = uiState.draftAuthKey,

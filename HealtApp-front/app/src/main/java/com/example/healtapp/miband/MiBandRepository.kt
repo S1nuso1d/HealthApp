@@ -58,6 +58,8 @@ class MiBandRepository @Inject constructor(
         }
     }
 
+    val discoveryPhase = bleClient.phase
+    val discoveryMessage = bleClient.statusMessage
     val scannedDevices = bleClient.scanned
     val liveStats = bleClient.liveStats
 

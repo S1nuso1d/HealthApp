@@ -14,6 +14,8 @@ import com.example.healtapp.miband.MiBandScannedDevice
 import com.example.healtapp.miband.MiBandUiDevice
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,7 +35,10 @@ data class MiBandConnectionUiState(
     val isBusy: Boolean = false,
     val message: String? = null,
     val error: String? = null,
-    val permissionsOk: Boolean = true,
+    val permissionsOk: Boolean = false,
+    val blePhase: MiBandConnectionPhase = MiBandConnectionPhase.Idle,
+    val bleStatusMessage: String? = null,
+    val scanCompleted: Boolean = false,
 )
 
 @HiltViewModel
@@ -44,6 +49,7 @@ class MiBandConnectionViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(MiBandConnectionUiState())
     val uiState: StateFlow<MiBandConnectionUiState> = _uiState.asStateFlow()
+    private var scanTimeout: Job? = null
 
     init {
         viewModelScope.launch {
@@ -61,6 +67,12 @@ class MiBandConnectionViewModel @Inject constructor(
             repository.scannedDevices.collect { list ->
                 _uiState.update { it.copy(scanned = list) }
             }
+        }
+        viewModelScope.launch {
+            repository.discoveryPhase.collect { phase -> _uiState.update { it.copy(blePhase = phase) } }
+        }
+        viewModelScope.launch {
+            repository.discoveryMessage.collect { message -> _uiState.update { it.copy(bleStatusMessage = message) } }
         }
         refreshPermissions()
     }
@@ -89,11 +101,33 @@ class MiBandConnectionViewModel @Inject constructor(
             _uiState.update { it.copy(error = "Нужны разрешения Bluetooth и (на части устройств) геолокация") }
             return
         }
-        MiBandBleForegroundService.start(context)
+        val phase = repository.discoveryPhase.value
+        if (phase != MiBandConnectionPhase.Idle && phase != MiBandConnectionPhase.Error) return
+        _uiState.update { it.copy(scanCompleted = false, error = null, message = null) }
         repository.startScan()
+        scanTimeout?.cancel()
+        scanTimeout = viewModelScope.launch {
+            delay(10_000)
+            finishDiscovery()
+        }
     }
 
-    fun stopScan() = repository.stopScan()
+    private fun finishDiscovery() {
+        if (repository.discoveryPhase.value == MiBandConnectionPhase.Scanning) {
+            repository.stopScan()
+            _uiState.update { it.copy(scanCompleted = true) }
+        }
+    }
+
+    fun stopScan() {
+        scanTimeout?.cancel()
+        finishDiscovery()
+    }
+
+    override fun onCleared() {
+        stopScan()
+        super.onCleared()
+    }
 
     fun connectSelected() {
         val s = _uiState.value
@@ -113,6 +147,8 @@ class MiBandConnectionViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, error = null, message = null) }
             runCatching {
+                stopScan()
+                MiBandBleForegroundService.start(context)
                 repository.saveAndConnect(address, name, key)
             }.onFailure { e ->
                 _uiState.update {

@@ -79,6 +79,7 @@ class MiBandBleClient @Inject constructor(
             _statusMessage.value = "Включите Bluetooth"
             return
         }
+        stopScan()
         _scanned.value = emptyList()
         _phase.value = MiBandConnectionPhase.Scanning
         _statusMessage.value = "Поиск Mi Band / Xiaomi…"
@@ -94,7 +95,8 @@ class MiBandBleClient @Inject constructor(
 
         scanCallback = object : ScanCallback() {
             override fun onScanResult(callbackType: Int, result: ScanResult) {
-                val name = result.device.name
+                if (scanCallback !== this) return
+                val name = result.scanRecord?.deviceName ?: result.device.name
                 if (!MiBandBleUuids.isLikelyMiBandName(name) && name != null) return
                 val item = MiBandScannedDevice(
                     address = result.device.address,
@@ -107,17 +109,39 @@ class MiBandBleClient @Inject constructor(
             }
 
             override fun onScanFailed(errorCode: Int) {
+                if (scanCallback !== this) return
+                scanCallback = null
                 _phase.value = MiBandConnectionPhase.Error
                 _statusMessage.value = "Сканирование не удалось (код $errorCode)"
             }
         }
-        bt.bluetoothLeScanner.startScan(filters, settings, scanCallback)
+        try {
+            val scanner = bt.bluetoothLeScanner ?: error("Scanner unavailable")
+            scanner.startScan(filters, settings, scanCallback)
+        } catch (_: SecurityException) {
+            scanCallback = null
+            _phase.value = MiBandConnectionPhase.Error
+            _statusMessage.value = "Нет доступа к поиску Bluetooth-устройств"
+        } catch (_: IllegalStateException) {
+            scanCallback = null
+            _phase.value = MiBandConnectionPhase.Error
+            _statusMessage.value = "Сканирование Bluetooth недоступно"
+        }
     }
 
     @SuppressLint("MissingPermission")
     fun stopScan() {
-        scanCallback?.let { adapter?.bluetoothLeScanner?.stopScan(it) }
+        val callback = scanCallback
         scanCallback = null
+        if (callback != null) {
+            try {
+                adapter?.bluetoothLeScanner?.stopScan(callback)
+            } catch (_: SecurityException) {
+                // Permission may have been withdrawn during discovery.
+            } catch (_: IllegalStateException) {
+                // Bluetooth may have been turned off during discovery.
+            }
+        }
         if (_phase.value == MiBandConnectionPhase.Scanning) {
             _phase.value = MiBandConnectionPhase.Idle
         }
