@@ -74,3 +74,9 @@
 - [x] M04.2 actual Receptoria peer returns complete owner-authored nutrition and synthetic import succeeds; no live enable.
 - [ ] Physical offline 250 ml from Nutrition, relaunch, real reconnect/retry; PostgreSQL concurrency, receipts retained only 14 days, derived analytics post-commit recovery.
 - [ ] Actual Receptoria Telegram/Android staging gate and R16 verified ingredient database/automatic calculation; original working DB migration and previous wearable/HC criteria remain open.
+
+## Iteration 7
+- [x] H07 app-specific session/origin consent and central reader/import guards; direct HC preview and new wearable/widget export protections.
+- [x] H08 stale/unknown-age diary actions retained, no automatic send beyond 12d, review feedback and active scope counts.
+- [x] R09/R10 search/favorites/portions on real Receptoria API; no M04 drift.
+- [ ] Physical HC Toolbox synthetic A/B, denied/partial type permissions, mid-read/revoke/switch, Widget/Wear lifecycle and real offline reconnect. Long-clock-change risk and individual conflict resolution remain; existing DB/FK and production/staging gates unchanged.

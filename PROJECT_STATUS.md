@@ -108,3 +108,8 @@ Original checkout and working database are unchanged.
 ## Iteration 6 · H08/H02 × R16/M04.2
 - Atomic diary row/receipt (water, activity, sleep) with same-key replay after sleep owner lock and rollback on receipt failure. Android scoped durable pending water queue and confirmed vs pending display; offline cold start/retry behavior covered by targeted JVM tests. No Home changes.
 - R16 peer now returns full user-entered nutrition or null, version-bound; actual synthetic ASGI import verified including zero, scaling, owner isolation, exact-once retry, stale preview. 367 unique backend PASS/2 skipped, Android 114 PASS, assembleDebug/lint 0 errors. See docs/audit/product-quality/ITERATION_6_H08_R16_RU.md. Original QA still running, no deployment/migration.
+
+## Iteration 7 H07/H14 + H08 + R09/R10
+- Health Connect: login+owner+origin opt-in independent of Android grants, guard direct reads and manual imports; revoke clears previews/stops new sends; per-type permissions. Physical synthetic A/B and actual OS revoke still NOT_RUN; no transfer of actual health data. Widgets/worker use server-only steps and login-scoped local snapshot; in-flight non-HC widget writes remain separate lifecycle caveat.
+- Offline records held before receipt retention expires (12 days vs 14), unknown timestamp retained instead of sent; read-only review banner, active-account queue counts and ready-only retry. No automatic deletion or rebinding.
+- Receptoria R09/R10 search/favorites/serving recalculation verified with 138 backend, 9 front tests, real signed synthetic browser; M04 7 tests PASS. See docs/audit/product-quality/ITERATION_7_H07_H08_R09_R10_RU.md. Existing QA untouched.

@@ -64,3 +64,8 @@
 - Atomically save water, activity, sleep and idempotent response; preserve sleep overlap policy.
 - Restore pending scoped water from device queue and visibly distinguish unconfirmed versus server totals.
 - Add actual R16 cross-service ASGI scenario with complete owner-entered nutrition and stale-version rejection.
+
+## 2026-12-22 Iteration 7
+- Separate account/session/endpoint consent for Health Connect; OS grants not sufficient for app reads/imports.
+- Safe 12-day automatic diary replay horizon and retained review queue.
+- Receptoria actual search+favorites+portion scaling; M04 compatibility verified.
