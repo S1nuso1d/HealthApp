@@ -26,3 +26,7 @@ Original checkout and working database are unchanged.
 - HA-V5-04 technical implementation verified: 52/52 Android tests; assembleDebug PASS; release resource processing PASS; debug APK installed (adb install -r Success). Android UI with real test account and USB recheck pending. Persistent origin binding across future default changes belongs to V5-05.
 - HA-V5-02 per-type Health Connect permissions and honest history, then coherent server sync after migration review.
 - HA-V5-01 provider/cache/nutrient quality, HA-V5-03 verified wearable setup, HA-V5-05 security/data reliability.
+
+## Migration preflight (HA-V5-02/05)
+- Restored the five original scripts byte-for-byte from 94508fc. Added merge revision 7217297a4e06 without modifying historical IDs or performing DDL in the merge itself.
+- PASS: synthetic fresh, 0006_sleep_overlap and 0010_meal_preferences databases upgraded to one head; read-only backup copy of actual SQLite upgraded too, all existing table row counts unchanged. Backup copy removed; original DB remains 0010_meal_preferences. No stamp, reset or working migration. Actual database upgrade requires a separate maintenance step with backup.

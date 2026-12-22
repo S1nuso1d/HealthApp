@@ -11,3 +11,5 @@ No device support, health sensor accuracy or LAN acceptance claims unless confir
 
 ## V5-004 — migrations
 Keep two historical chains intact until their compatibility has been proven on isolated databases. No stamp, destructive reset or production migration.
+
+The compatibility check passed on fresh, both historical starting revisions and a disposable copy of the actual SQLite. Restore code only in V5; don't apply to the working DB until approved maintenance.
