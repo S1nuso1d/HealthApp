@@ -13,21 +13,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Leaderboard
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +36,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.components.CollapsibleAppCard
 import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureHighlightPanel
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
@@ -56,6 +53,7 @@ import com.example.healtapp.data.network.dto.gamification.AchievementItemDto
 import com.example.healtapp.data.network.dto.gamification.AchievementLeaderboardEntryDto
 import com.example.healtapp.data.network.dto.gamification.AchievementPointRuleDto
 import com.example.healtapp.data.network.dto.gamification.AchievementTierDto
+import com.example.healtapp.data.network.dto.gamification.AchievementTierDefDto
 import com.example.healtapp.features.achievements.presentation.AchievementsViewModel
 import com.example.healtapp.features.achievements.ui.components.achievementIcon
 import com.example.healtapp.features.achievements.ui.components.formatAchievementProgressValue
@@ -64,37 +62,25 @@ import com.example.healtapp.features.achievements.ui.components.formatAchievemen
 fun AchievementsScreen(onBack: () -> Unit = {}) {
     val viewModel: AchievementsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
 
     FeatureScreenShell(
         title = "Достижения",
-        subtitle = "Награды, сезон и турнирная таблица",
+        subtitle = "Награды и сезонный рейтинг",
         icon = Icons.Filled.EmojiEvents,
         onBack = onBack,
-        heroFooter = if (!uiState.isLoading) {
-            {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    FeatureHeroChip(label = "${uiState.totalPoints} очков")
-                    FeatureHeroChip(label = uiState.tier?.title ?: "Бронза")
-                    FeatureHeroChip(label = "Сезон ${uiState.seasonPoints}")
-                }
-            }
-        } else {
-            null
-        },
+        compactHeader = true,
     ) {
         if (uiState.isLoading) {
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 32.dp),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                 contentAlignment = Alignment.Center,
-            ) {
-                CircularProgressIndicator()
-            }
+            ) { CircularProgressIndicator() }
+            return@FeatureScreenShell
+        }
+        if (uiState.error != null) {
+            FeatureInlineNotice(text = "Не удалось загрузить достижения", isError = true)
+            TextButton(onClick = viewModel::refresh) { Text("Повторить") }
             return@FeatureScreenShell
         }
 
@@ -107,54 +93,46 @@ fun AchievementsScreen(onBack: () -> Unit = {}) {
             total = uiState.totalCount,
         )
 
+        SeasonRanks(tiers = uiState.tiers, currentTierCode = uiState.tier?.code)
+
         RoundedSectionTabs(
             tabs = listOf(
-                RoundedTabItem(0, "День", Icons.Filled.CalendarToday),
-                RoundedTabItem(1, "Месяц", Icons.Filled.CalendarMonth),
-                RoundedTabItem(2, "Путь", Icons.Filled.Timeline),
-                RoundedTabItem(3, "Рекорды", Icons.Filled.Star),
-                RoundedTabItem(4, "Турнир", Icons.Filled.Leaderboard),
+                RoundedTabItem(0, "Награды", Icons.Filled.EmojiEvents),
+                RoundedTabItem(1, "Турнир", Icons.Filled.Leaderboard),
             ),
             selected = tab,
             onSelect = { tab = it },
         )
 
-        when (tab) {
-            4 -> TournamentTab(
+        if (tab == 1) {
+            TournamentTab(
                 leaderboard = uiState.leaderboard,
                 pointRules = uiState.pointRules,
-                seasonPoints = uiState.seasonPoints,
-                tier = uiState.tier,
             )
-            else -> {
-                val items = when (tab) {
-                    0 -> uiState.achievements.filter { it.kind == "daily" }
-                    1 -> uiState.achievements.filter { it.kind == "monthly" }
-                    2 -> uiState.achievements.filter { it.kind == "journey" }
-                    3 -> uiState.achievements.filter { it.kind == "record" }
-                    else -> uiState.achievements
-                }
-                val (title, subtitle) = when (tab) {
-                    0 -> "Ежедневные" to "Быстрые победы за сегодня"
-                    1 -> "Ежемесячные" to "Цели на текущий календарный месяц"
-                    2 -> "Долгий путь" to "Награды, которые собираются не за один день"
-                    3 -> "Личные рекорды" to "Можно улучшать снова и снова"
-                    else -> "Каталог" to "Выполняйте цели — награды откроются сами"
-                }
-                FeatureSectionTitle(title = title, subtitle = subtitle)
-                if (items.isEmpty()) {
-                    EmptyStateCard(
-                        text = "В этой категории пока нет достижений. Продолжайте вести дневник.",
-                        icon = Icons.Filled.EmojiEvents,
-                    )
-                } else {
-                    items.forEach { item -> AchievementRow(item) }
+        } else {
+            RewardsTab(uiState.achievements)
+        }
+    }
+}
+
+@Composable
+private fun RewardsTab(achievements: List<AchievementItemDto>) {
+    if (achievements.isEmpty()) {
+        EmptyStateCard(text = "Пока нет доступных наград.", icon = Icons.Filled.EmojiEvents)
+        return
+    }
+
+    achievementGroups(achievements).forEachIndexed { index, group ->
+        key(group.kind) {
+            CollapsibleAppCard(
+                title = group.title,
+                subtitle = "Получено ${group.items.count { it.unlocked }} из ${group.items.size}",
+                initiallyExpanded = index == 0,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    group.items.forEach { item -> key(item.code) { AchievementRow(item) } }
                 }
             }
-        }
-
-        uiState.error?.let {
-            FeatureInlineNotice(text = it, isError = true)
         }
     }
 }
@@ -170,13 +148,7 @@ private fun SeasonRankCard(
 ) {
     val nextTitle = tier?.next_title
     val toNext = tier?.points_to_next
-    val progress = if (tier?.next_code != null && toNext != null) {
-        val gained = (seasonPoints - tier.min_points).coerceAtLeast(0)
-        val need = toNext.coerceAtLeast(1) + gained
-        (gained.toFloat() / need.toFloat()).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
+
 
     FeatureHighlightPanel {
         Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -192,7 +164,7 @@ private fun SeasonRankCard(
                         color = contentSecondaryColor(),
                     )
                     Text(
-                        text = tier?.title ?: "Бронза",
+                        text = tier?.title ?: "Ранг недоступен",
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                         color = contentPrimaryColor(),
@@ -225,9 +197,9 @@ private fun SeasonRankCard(
                     )
                 }
             }
-            if (nextTitle != null && toNext != null) {
+            if (tier != null && nextTitle != null && toNext != null) {
                 LinearProgressIndicator(
-                    progress = { progress },
+                    progress = { seasonRankProgress(seasonPoints, tier.min_points, toNext) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(8.dp)
@@ -238,9 +210,9 @@ private fun SeasonRankCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = contentSecondaryColor(),
                 )
-            } else {
+            } else if (tier != null && tier.next_code == null) {
                 Text(
-                    text = "Максимальный ранг сезона — Легенда",
+                    text = "Максимальный ранг сезона достигнут",
                     style = MaterialTheme.typography.labelSmall,
                     color = contentSecondaryColor(),
                 )
@@ -250,63 +222,69 @@ private fun SeasonRankCard(
 }
 
 @Composable
-private fun TournamentTab(
-    leaderboard: List<AchievementLeaderboardEntryDto>,
-    pointRules: List<AchievementPointRuleDto>,
-    seasonPoints: Int,
-    tier: AchievementTierDto?,
+private fun SeasonRanks(
+    tiers: List<AchievementTierDefDto>,
+    currentTierCode: String?,
 ) {
-    FeatureSectionTitle(
-        title = "Турнирная таблица",
-        subtitle = "Очки за записи воды, сна, питания и активности в этом месяце",
-    )
-
-    AppCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = "Как начисляются очки",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = contentPrimaryColor(),
-            )
-            pointRules.forEach { rule ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = rule.title,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentSecondaryColor(),
-                    )
-                    Text(
-                        text = "+${rule.points}",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
+    if (tiers.isNotEmpty()) {
+        CollapsibleAppCard(title = "Ранги сезона", subtitle = "Пороги сезонных очков") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                tiers.sortedBy { it.min_points }.forEach { tier ->
+                    TournamentDetailRow(
+                        label = if (tier.code == currentTierCode) "${tier.title} · ваш ранг" else tier.title,
+                        value = "${tier.min_points}",
                     )
                 }
             }
-            Text(
-                text = "Ранги: Бронза → Серебро → Золото → Платина → Алмаз → Легенда",
-                style = MaterialTheme.typography.labelSmall,
-                color = contentSecondaryColor(),
-            )
+        }
+    }
+}
+
+@Composable
+private fun TournamentTab(
+    leaderboard: List<AchievementLeaderboardEntryDto>,
+    pointRules: List<AchievementPointRuleDto>,
+) {
+    if (pointRules.isNotEmpty()) {
+        CollapsibleAppCard(title = "Как начисляются очки") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                pointRules.forEach { rule ->
+                    TournamentDetailRow(label = rule.title, value = "+${rule.points}")
+                }
+            }
         }
     }
 
-    FeatureSectionTitle(
-        title = "Лидеры месяца",
-        subtitle = "Ваш результат: $seasonPoints · ${tier?.title ?: "Бронза"}",
-    )
-
+    FeatureSectionTitle(title = "Таблица лидеров", subtitle = "Очки за текущий сезон")
     if (leaderboard.isEmpty()) {
         EmptyStateCard(
-            text = "Пока никого в таблице. Записывайте привычки — очки появятся здесь.",
+            text = "Пока никого в таблице. Записывай привычки, чтобы набрать очки.",
             icon = Icons.Filled.Leaderboard,
         )
     } else {
         leaderboard.forEach { entry -> LeaderboardRow(entry) }
+    }
+}
+
+@Composable
+private fun TournamentDetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+            color = contentSecondaryColor(),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 

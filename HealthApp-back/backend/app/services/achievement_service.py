@@ -25,11 +25,12 @@ RUN_TYPES = {"run", "running", "jogging", "бег", "пробежка"}
 # Ранги турнира по сезонным очкам (текущий месяц).
 TIER_DEFS: list[dict[str, Any]] = [
     {"code": "bronze", "title": "Бронза", "min_points": 0},
+    {"code": "bronze_ii", "title": "Бронза II", "min_points": 60},
     {"code": "silver", "title": "Серебро", "min_points": 120},
     {"code": "gold", "title": "Золото", "min_points": 280},
     {"code": "platinum", "title": "Платина", "min_points": 500},
+    {"code": "sapphire", "title": "Сапфир", "min_points": 680},
     {"code": "diamond", "title": "Алмаз", "min_points": 850},
-    {"code": "legend", "title": "Легенда", "min_points": 1300},
 ]
 
 POINT_RULES: list[dict[str, Any]] = [
