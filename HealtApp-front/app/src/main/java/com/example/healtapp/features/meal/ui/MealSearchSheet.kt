@@ -35,6 +35,8 @@ import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.accentContainerOr
+import com.example.healtapp.core.ui.theme.onAccentContainerOr
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
 import com.example.healtapp.data.network.dto.meal.SavedDishDto
 import com.example.healtapp.features.meal.presentation.MealUiState
@@ -381,6 +383,10 @@ private fun FoodEntryMethods(
         Triple("Штрихкод", Icons.Filled.QrCodeScanner, onBarcode),
         Triple("Камера", Icons.Filled.PhotoCamera, onCamera),
     )
+    val scheme = MaterialTheme.colorScheme
+    val iconBackground = if (enabled) accentContainerOr(scheme.surfaceVariant) else scheme.surfaceVariant
+    val iconColor = if (enabled) onAccentContainerOr(scheme.onSurfaceVariant)
+        else scheme.onSurface.copy(alpha = 0.38f)
     AppCard(modifier = Modifier.fillMaxWidth(), animateEnter = false, quiet = true) {
         Text("Выберите способ записи еды", style = MaterialTheme.typography.titleSmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -398,9 +404,8 @@ private fun FoodEntryMethods(
                         Surface(
                             modifier = Modifier.size(44.dp),
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
-                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                            color = iconBackground,
+                            contentColor = iconColor,
                         ) {
                             Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
                         }
@@ -415,6 +420,9 @@ private fun FoodEntryMethods(
 
 @Composable
 private fun FoodTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    val selectedBackground = accentContainerOr(scheme.surfaceVariant)
+    val selectedText = onAccentContainerOr(scheme.onSurface)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -428,14 +436,14 @@ private fun FoodTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit) 
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                         .semantics { this.selected = selected; role = Role.Tab },
                     shape = CircleShape,
-                    color = if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                    color = if (selected) selectedBackground else scheme.surface,
                 ) {
                     Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                         Text(
                             label,
                             style = MaterialTheme.typography.labelMedium,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (selected) selectedText else scheme.onSurfaceVariant,
                         )
                     }
                 }

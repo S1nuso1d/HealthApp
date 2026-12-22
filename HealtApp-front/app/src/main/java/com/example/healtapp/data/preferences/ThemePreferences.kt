@@ -70,6 +70,22 @@ class ThemePreferences(
         context.themeDataStore.edit { it[seasonalGarlandKey] = enabled }
     }
 
+    private val accentEnabledKey = booleanPreferencesKey("accent_enabled")
+    private val accentSeedKey = stringPreferencesKey("accent_seed_hex")
+
+    val accentAppearance: Flow<AccentAppearance> = context.themeDataStore.data.map { preferences ->
+        AccentAppearance.fromStorage(preferences[accentEnabledKey], preferences[accentSeedKey])
+    }
+
+    suspend fun setAccentEnabled(enabled: Boolean) {
+        context.themeDataStore.edit { it[accentEnabledKey] = enabled }
+    }
+
+    suspend fun setAccentColor(seedArgb: Long) {
+        val hex = AccentAppearance(seedArgb = seedArgb).seedHex
+        context.themeDataStore.edit { it[accentSeedKey] = hex }
+    }
+
     private val themeKey = stringPreferencesKey("theme_mode")
     private val chartKeys = ChartMetric.entries.associateWith { stringPreferencesKey("chart_${it.name}") }
     val charts = context.themeDataStore.data.map { preferences ->

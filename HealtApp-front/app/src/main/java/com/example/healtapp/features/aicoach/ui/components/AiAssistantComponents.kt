@@ -52,6 +52,7 @@ import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.components.AppFormMetrics
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.SkyPrimary
+import com.example.healtapp.core.ui.theme.accentOr
 import com.example.healtapp.core.ui.theme.SuccessColor
 import com.example.healtapp.core.ui.theme.WarningColor
 import com.example.healtapp.core.ui.theme.brandingGradient
@@ -386,7 +387,7 @@ fun AiAssistantBubble(
                 text = "ИИ помощник",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MintPrimary,
+                color = accentOr(MintPrimary),
             )
             Spacer(Modifier.height(4.dp))
             AiFormattedText(text = text)
@@ -465,7 +466,7 @@ private fun AiTypingDots() {
                     .alpha(alpha)
                     .clip(CircleShape)
                     .background(
-                        Brush.linearGradient(listOf(MintPrimary, SkyPrimary)),
+                        Brush.linearGradient(listOf(accentOr(MintPrimary), accentOr(SkyPrimary))),
                     ),
             )
         }
@@ -530,7 +531,7 @@ fun AiComposerDock(
                 .weight(1f)
                 .padding(vertical = 10.dp),
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = contentPrimaryColor()),
-            cursorBrush = SolidColor(MintPrimary),
+            cursorBrush = SolidColor(accentOr(MintPrimary)),
             maxLines = 6,
             decorationBox = { inner ->
                 if (value.isEmpty()) {

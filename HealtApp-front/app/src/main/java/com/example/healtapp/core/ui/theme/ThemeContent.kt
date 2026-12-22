@@ -20,4 +20,4 @@ fun iconTintColor(): Color =
 /** Акцент для прогресса / выбранного пункта. */
 @Composable
 fun accentColor(): Color =
-    if (isAppDarkTheme()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
+    accentOr(if (isAppDarkTheme()) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary)

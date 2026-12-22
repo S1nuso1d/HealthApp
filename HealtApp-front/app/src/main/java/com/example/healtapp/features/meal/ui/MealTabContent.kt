@@ -48,6 +48,9 @@ import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppDialogMessage
 import com.example.healtapp.core.ui.components.AppTextField
+import com.example.healtapp.core.ui.theme.accentContainerOr
+import com.example.healtapp.core.ui.theme.onAccentContainerOr
+import com.example.healtapp.core.ui.theme.onAccentOr
 import com.example.healtapp.data.network.dto.meal.SavedDishDto
 import com.example.healtapp.features.meal.DishIngredientsJson
 import com.example.healtapp.features.meal.ui.components.SavedDishApplyDialog
@@ -85,17 +88,20 @@ fun MealTabContent(
 ) {
     val accent = com.example.healtapp.core.ui.theme.areaFoodColor()
     val scheme = MaterialTheme.colorScheme
-    val onAccent = if (com.example.healtapp.core.ui.theme.isAppDarkTheme())
+    val classicOnAccent = if (com.example.healtapp.core.ui.theme.isAppDarkTheme())
         androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White
+    val onAccent = onAccentOr(classicOnAccent)
+    val container = accentContainerOr(androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f))
+    val onContainer = onAccentContainerOr(scheme.onSurface)
     MaterialTheme(colorScheme = scheme.copy(
         primary = accent,
         onPrimary = onAccent,
-        primaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
-        onPrimaryContainer = scheme.onSurface,
+        primaryContainer = container,
+        onPrimaryContainer = onContainer,
         secondary = accent,
         onSecondary = onAccent,
-        secondaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
-        onSecondaryContainer = scheme.onSurface,
+        secondaryContainer = container,
+        onSecondaryContainer = onContainer,
     )) {
         MealTabContentBody(snackbarHostState, onOpenPlanner, openFoodCamera, onManageDishes)
     }

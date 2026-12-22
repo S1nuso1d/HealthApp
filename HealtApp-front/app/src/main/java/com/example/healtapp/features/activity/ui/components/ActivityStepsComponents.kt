@@ -1,5 +1,6 @@
 package com.example.healtapp.features.activity.ui.components
 
+import com.example.healtapp.core.ui.theme.accentOr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
@@ -114,7 +115,7 @@ fun ActivityStepsHeroCard(
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         AppCard(modifier = Modifier.progressCelebrateEffect(celebrateToken)) {
             val accent = areaMoveColor()
-            val energyAccent = lerp(accent, Color(0xFF009688), 0.45f)
+            val energyAccent = accentOr(lerp(accent, Color(0xFF009688), 0.45f))
             val steps by animateIntAsState(stepsToday, tween(450), label = "steps")
             val minutes by animateIntAsState(trainingMinutesToday, tween(450), label = "minutes")
             val calories by animateIntAsState(caloriesBurnedToday, tween(450), label = "calories")

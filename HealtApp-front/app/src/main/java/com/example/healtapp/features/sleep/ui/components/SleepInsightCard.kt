@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.theme.chartSweepGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
 import com.example.healtapp.core.ui.theme.brandingGradient
 
 @Composable
@@ -38,7 +40,7 @@ fun SleepInsightCard(text: String) {
                     .width(4.dp)
                     .height(48.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(brandingGradient())),
+                    .background(Brush.verticalGradient(if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient())),
             )
             Column(
                 modifier = Modifier.weight(1f),

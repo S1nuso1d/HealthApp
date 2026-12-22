@@ -10,23 +10,35 @@ fun isAppDarkTheme(): Boolean =
     MaterialTheme.colorScheme.background.luminance() < 0.5f
 
 @Composable
-fun themedCardBlue(): Color = if (isAppDarkTheme()) CardBlueDark else CardBlue
+fun accentOr(classic: Color): Color = LocalAccentPalette.current?.let { Color(it.foreground) } ?: classic
 
 @Composable
-fun themedCardMint(): Color = if (isAppDarkTheme()) CardMintDark else CardMint
+fun accentContainerOr(classic: Color): Color = LocalAccentPalette.current?.let { Color(it.container) } ?: classic
 
 @Composable
-fun themedCardLavender(): Color = if (isAppDarkTheme()) CardLavenderDark else CardLavender
+fun onAccentOr(classic: Color): Color = LocalAccentPalette.current?.let { Color(it.onAccent) } ?: classic
+
+@Composable
+fun onAccentContainerOr(classic: Color): Color = LocalAccentPalette.current?.let { Color(it.onContainer) } ?: classic
+
+@Composable
+fun themedCardBlue(): Color = accentContainerOr(if (isAppDarkTheme()) CardBlueDark else CardBlue)
+
+@Composable
+fun themedCardMint(): Color = accentContainerOr(if (isAppDarkTheme()) CardMintDark else CardMint)
+
+@Composable
+fun themedCardLavender(): Color = accentContainerOr(if (isAppDarkTheme()) CardLavenderDark else CardLavender)
 
 /** Один цвет — одна область здоровья во всём приложении (светлая и тёмная версии). */
 @Composable
-fun areaSleepColor(): Color = if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep
+fun areaSleepColor(): Color = accentOr(if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep)
 
 @Composable
-fun areaWaterColor(): Color = if (isAppDarkTheme()) AccentWaterOnDark else AccentWater
+fun areaWaterColor(): Color = accentOr(if (isAppDarkTheme()) AccentWaterOnDark else AccentWater)
 
 @Composable
-fun areaMoveColor(): Color = if (isAppDarkTheme()) AccentMoveOnDark else AccentMove
+fun areaMoveColor(): Color = accentOr(if (isAppDarkTheme()) AccentMoveOnDark else AccentMove)
 
 @Composable
-fun areaFoodColor(): Color = if (isAppDarkTheme()) AccentFoodOnDark else AccentFood
+fun areaFoodColor(): Color = accentOr(if (isAppDarkTheme()) AccentFoodOnDark else AccentFood)

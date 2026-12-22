@@ -1,5 +1,8 @@
 package com.example.healtapp.features.activity.ui
 
+import com.example.healtapp.core.ui.theme.accentContainerOr
+import com.example.healtapp.core.ui.theme.onAccentContainerOr
+import com.example.healtapp.core.ui.theme.onAccentOr
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -77,14 +80,16 @@ fun ActivityScreen(
 ) {
     val accent = areaMoveColor()
     val scheme = MaterialTheme.colorScheme
+    val container = accentContainerOr(androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f))
     MaterialTheme(colorScheme = scheme.copy(
         primary = accent,
-        onPrimary = if (isAppDarkTheme()) Color.Black else Color.White,
-        primaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
-        onPrimaryContainer = scheme.onSurface,
+        onPrimary = onAccentOr(if (isAppDarkTheme()) Color.Black else Color.White),
+        primaryContainer = container,
+        onPrimaryContainer = onAccentContainerOr(scheme.onSurface),
         secondary = accent,
-        secondaryContainer = androidx.compose.ui.graphics.lerp(scheme.surface, accent, 0.14f),
-        onSecondaryContainer = scheme.onSurface,
+        onSecondary = onAccentOr(scheme.onSecondary),
+        secondaryContainer = container,
+        onSecondaryContainer = onAccentContainerOr(scheme.onSurface),
     )) {
         ActivityScreenBody(onOpenProfile, onImmersiveChanged)
     }

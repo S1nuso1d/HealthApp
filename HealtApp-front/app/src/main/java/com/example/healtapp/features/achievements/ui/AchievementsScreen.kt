@@ -44,6 +44,10 @@ import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.components.RoundedSectionTabs
 import com.example.healtapp.core.ui.components.RoundedTabItem
+import com.example.healtapp.core.ui.theme.LocalAccentAppearance
+import com.example.healtapp.core.ui.theme.MintPrimary
+import com.example.healtapp.core.ui.theme.SkyPrimary
+import com.example.healtapp.core.ui.theme.accentOr
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
@@ -439,7 +443,7 @@ private fun AchievementProgress(item: AchievementItemDto, alpha: Float) {
                 modifier = Modifier
                     .fillMaxWidth(progress)
                     .height(7.dp)
-                    .background(Brush.horizontalGradient(brandingGradient())),
+                    .background(Brush.horizontalGradient(if (LocalAccentAppearance.current.enabled) listOf(accentOr(MintPrimary), accentOr(SkyPrimary)) else brandingGradient())),
             )
         }
         Text(

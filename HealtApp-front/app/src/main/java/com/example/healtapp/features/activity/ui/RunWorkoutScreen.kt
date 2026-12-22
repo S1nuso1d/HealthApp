@@ -68,6 +68,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
+import com.example.healtapp.core.ui.theme.chartSweepGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.features.activity.live.LiveWorkoutService
@@ -624,7 +626,7 @@ private fun DistanceWheels(
                 .fillMaxWidth()
                 .height(140.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(brandingGradient().map { it.copy(alpha = 0.12f) })),
+                .background(Brush.linearGradient((if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient()).map { it.copy(alpha = 0.12f) })),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -674,7 +676,7 @@ private fun CaloriesWheel(
                 .fillMaxWidth()
                 .height(140.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Brush.linearGradient(brandingGradient().map { it.copy(alpha = 0.12f) })),
+                .background(Brush.linearGradient((if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient()).map { it.copy(alpha = 0.12f) })),
             contentAlignment = Alignment.Center,
         ) {
             NumberWheel(
@@ -810,7 +812,7 @@ private fun MetricTile(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Brush.linearGradient(brandingGradient().map { it.copy(alpha = 0.16f) }))
+            .background(Brush.linearGradient((if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient()).map { it.copy(alpha = 0.16f) }))
             .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {

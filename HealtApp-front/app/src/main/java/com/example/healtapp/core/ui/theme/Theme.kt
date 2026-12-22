@@ -8,8 +8,15 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
+import com.example.healtapp.data.preferences.AccentAppearance
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+
+val LocalAccentAppearance = compositionLocalOf { AccentAppearance() }
+internal val LocalAccentPalette = compositionLocalOf<AccentPalette?> { null }
 
 private val LightColors = lightColorScheme(
     primary = BrandTeal,
@@ -75,10 +82,44 @@ fun HealthAppTheme(
      * обоями стоит только по явному желанию пользователя.
      */
     dynamicColor: Boolean = false,
+    accentAppearance: AccentAppearance = AccentAppearance(),
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
+    val palette = remember(accentAppearance, darkTheme) {
+        if (accentAppearance.enabled) deriveAccentPalette(accentAppearance.seedArgb, darkTheme) else null
+    }
     val colorScheme = when {
+        palette != null -> remember(palette, darkTheme, accentAppearance.seedArgb) {
+            val base = if (darkTheme) DarkColors else LightColors
+            val accent = Color(palette.foreground)
+            val tone = Color(palette.container)
+            val onTone = Color(palette.onContainer)
+            val onAccent = Color(palette.onAccent)
+            val neutral = Color(palette.surface)
+            val onNeutral = Color(palette.onSurface)
+            base.copy(
+                primary = accent, onPrimary = onAccent, primaryContainer = tone, onPrimaryContainer = onTone,
+                secondary = accent, onSecondary = onAccent, secondaryContainer = tone, onSecondaryContainer = onTone,
+                tertiary = accent, onTertiary = onAccent, tertiaryContainer = tone, onTertiaryContainer = onTone,
+                background = Color(palette.background), onBackground = onNeutral,
+                surface = neutral, onSurface = onNeutral,
+                surfaceVariant = Color(palette.surfaceVariant), onSurfaceVariant = Color(palette.onSurfaceVariant),
+                surfaceTint = accent,
+                outline = if (darkTheme) Color(0xFF8F8F8F) else Color(0xFF737373),
+                outlineVariant = if (darkTheme) Color(0xFF424242) else Color(0xFFD8D8D8),
+                inverseSurface = if (darkTheme) Color.White else Color(0xFF202020),
+                inverseOnSurface = if (darkTheme) Color(0xFF202020) else Color.White,
+                inversePrimary = Color(deriveAccentPalette(accentAppearance.seedArgb, !darkTheme).foreground),
+                surfaceContainerLowest = Color(palette.background),
+                surfaceContainerLow = neutral,
+                surfaceContainer = Color(palette.surfaceVariant),
+                surfaceContainerHigh = Color(mixAccent(palette.surface, palette.onSurface, 0.07)),
+                surfaceContainerHighest = Color(mixAccent(palette.surface, palette.onSurface, 0.10)),
+                surfaceBright = Color(mixAccent(palette.surface, 0xFFFFFFFFL, 0.06)),
+                surfaceDim = Color(mixAccent(palette.surface, 0xFF000000L, 0.09)),
+            )
+        }
         // Динамическая палитра появилась в Android 12; на более старых версиях
         // системного источника цветов просто нет.
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
@@ -88,10 +129,12 @@ fun HealthAppTheme(
         else -> LightColors
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = AppTypography,
-        shapes = AppShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalAccentAppearance provides accentAppearance, LocalAccentPalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = AppTypography,
+            shapes = AppShapes,
+            content = content
+        )
+    }
 }

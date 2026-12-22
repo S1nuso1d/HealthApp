@@ -60,6 +60,8 @@ import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.iconBadgeGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
 import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.cardHeaderGradient
@@ -434,7 +436,7 @@ fun ActivityTrainingLogScreen(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.linearGradient(brandingGradient().map { it.copy(alpha = 0.55f) })),
+                    .background(Brush.linearGradient(if (LocalAccentPalette.current != null) iconBadgeGradient() else brandingGradient().map { it.copy(alpha = 0.55f) })),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(trainingIconForSlug(slug), null, tint = iconTintColor(), modifier = Modifier.size(26.dp))

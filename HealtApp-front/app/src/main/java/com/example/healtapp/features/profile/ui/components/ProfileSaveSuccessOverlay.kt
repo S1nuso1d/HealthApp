@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.SkyPrimary
 import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.theme.accentOr
 
 @Composable
 fun ProfileSaveSuccessOverlay(
@@ -57,8 +58,8 @@ fun ProfileSaveSuccessOverlay(
                     brush = Brush.linearGradient(
                         listOf(
                             Color.White.copy(alpha = 0.55f),
-                            MintPrimary.copy(alpha = 0.35f),
-                            SkyPrimary.copy(alpha = 0.35f),
+                            accentOr(MintPrimary).copy(alpha = 0.35f),
+                            accentOr(SkyPrimary).copy(alpha = 0.35f),
                         ),
                     ),
                     shape = CircleShape,

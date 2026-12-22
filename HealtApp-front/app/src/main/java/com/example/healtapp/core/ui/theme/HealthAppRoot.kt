@@ -21,6 +21,7 @@ import com.example.healtapp.core.navigation.AppNavGraph
 import com.example.healtapp.core.ui.components.UpdateRequiredDialog
 import com.example.healtapp.data.preferences.ThemePreferences
 import com.example.healtapp.data.preferences.SeasonalAppearance
+import com.example.healtapp.data.preferences.AccentAppearance
 
 internal val LocalChartStyles = compositionLocalOf<Map<ChartMetric, ChartStyle>> { emptyMap() }
 internal val LocalSeasonalAppearance = compositionLocalOf { SeasonalAppearance() }
@@ -39,7 +40,8 @@ fun HealthAppRoot(themePreferences: ThemePreferences) {
 
     SystemBarsAppearance(darkTheme = darkTheme)
 
-    HealthAppTheme(darkTheme = darkTheme) {
+    val accent by themePreferences.accentAppearance.collectAsStateWithLifecycle(initialValue = AccentAppearance())
+    HealthAppTheme(darkTheme = darkTheme, accentAppearance = accent) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background,

@@ -1,5 +1,8 @@
 package com.example.healtapp.features.sleep.ui.components
 
+import com.example.healtapp.core.ui.theme.chartSweepGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
+import com.example.healtapp.core.ui.theme.accentOr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -163,7 +166,7 @@ fun SleepSoundRecorderCard(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MintPrimary)
+                            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = accentOr(MintPrimary))
                             Text(
                                 "Умный анализ",
                                 fontWeight = FontWeight.SemiBold,
@@ -241,8 +244,8 @@ private fun PlaybackHintBanner() {
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        MintPrimary.copy(alpha = 0.14f),
-                        SkyPrimary.copy(alpha = 0.14f),
+                        accentOr(MintPrimary).copy(alpha = 0.14f),
+                        accentOr(SkyPrimary).copy(alpha = 0.14f),
                     ),
                 ),
             )
@@ -272,8 +275,8 @@ private fun DayAnalyticsBlock(summary: String) {
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        MintPrimary.copy(alpha = 0.1f),
-                        SkyPrimary.copy(alpha = 0.1f),
+                        accentOr(MintPrimary).copy(alpha = 0.1f),
+                        accentOr(SkyPrimary).copy(alpha = 0.1f),
                     ),
                 ),
             )
@@ -284,7 +287,7 @@ private fun DayAnalyticsBlock(summary: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = MintPrimary)
+            Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = accentOr(MintPrimary))
             Text(
                 text = "Умный анализ",
                 fontWeight = FontWeight.SemiBold,
@@ -407,8 +410,8 @@ private fun TrackingStatusRow(
             .background(
                 Brush.horizontalGradient(
                     listOf(
-                        MintPrimary.copy(alpha = 0.12f),
-                        SkyPrimary.copy(alpha = 0.12f),
+                        accentOr(MintPrimary).copy(alpha = 0.12f),
+                        accentOr(SkyPrimary).copy(alpha = 0.12f),
                     ),
                 ),
             )
@@ -472,7 +475,7 @@ private fun SleepSoundClipRow(
                 .width(4.dp)
                 .height(36.dp)
                 .clip(RoundedCornerShape(2.dp))
-                .background(Brush.verticalGradient(brandingGradient())),
+                .background(Brush.verticalGradient(if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient())),
         )
         Column(modifier = Modifier.weight(1f)) {
             Text(

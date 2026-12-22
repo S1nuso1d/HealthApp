@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.chartSweepGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
@@ -162,7 +164,7 @@ private fun FocusInfoCard(item: TodayFocusItemUi) {
                             .fillMaxWidth(fraction.coerceAtLeast(0.04f))
                             .height(8.dp)
                             .background(
-                                Brush.horizontalGradient(brandingGradient()),
+                                Brush.horizontalGradient(if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient()),
                                 RoundedCornerShape(4.dp),
                             ),
                     )

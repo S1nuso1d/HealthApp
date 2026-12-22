@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.example.healtapp.core.common.ShareUtils
 import com.example.healtapp.core.ui.components.AppButton
+import com.example.healtapp.core.ui.theme.LocalAccentAppearance
+import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.SkyPrimary
 import kotlinx.coroutines.launch
@@ -147,7 +149,7 @@ fun ShareableAchievementCard(
             .clip(RoundedCornerShape(24.dp))
             .background(
                 Brush.linearGradient(
-                    colors = listOf(MintPrimary, SkyPrimary)
+                    colors = if (LocalAccentAppearance.current.enabled) brandingGradient() else listOf(MintPrimary, SkyPrimary)
                 )
             )
             .drawWithContent {

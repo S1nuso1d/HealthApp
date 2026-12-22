@@ -36,7 +36,16 @@ import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppScreen
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.AccentSleep
+import com.example.healtapp.core.ui.theme.AccentSleepOnDark
+import com.example.healtapp.core.ui.theme.LocalAccentAppearance
+import com.example.healtapp.core.ui.theme.MintOnDark
+import com.example.healtapp.core.ui.theme.MintPrimary
+import com.example.healtapp.core.ui.theme.SkyOnDark
+import com.example.healtapp.core.ui.theme.SkyPrimary
+import com.example.healtapp.core.ui.theme.accentOr
 import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.theme.isAppDarkTheme
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.data.network.dto.health.HealthSampleDto
 import com.example.healtapp.features.health.presentation.HealthVitalsViewModel
@@ -124,7 +133,9 @@ fun HealthVitalsScreen(
                         dualValues = metric == "blood_pressure_mmhg",
                         chartDays = uiState.chartDays,
                         metric = metric,
-                        secondaryLineColor = MaterialTheme.colorScheme.tertiary,
+                        secondaryLineColor = if (LocalAccentAppearance.current.enabled && metric == "blood_pressure_mmhg") {
+                            if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep
+                        } else MaterialTheme.colorScheme.tertiary,
                     )
                     ZoneLegend(metric = metric)
                     val last = series.lastOrNull()
@@ -293,7 +304,13 @@ private fun TimeSeriesChart(
     val tSpan = max(ChronoUnit.MILLIS.between(rangeStart, rangeEnd), 60_000L).toFloat()
 
     val bands = remember(metric, v1) { bandsForMetric(metric, v1) }
-    val lineGradient = brandingGradient()
+    // Keep the two blood-pressure series distinguishable under a single app accent.
+    val lineGradient = when {
+        !LocalAccentAppearance.current.enabled -> brandingGradient()
+        dualValues && isAppDarkTheme() -> listOf(MintOnDark, SkyOnDark)
+        dualValues -> listOf(MintPrimary, SkyPrimary)
+        else -> listOf(accentOr(MintPrimary), accentOr(SkyPrimary))
+    }
 
     Canvas(
         modifier = Modifier

@@ -1,5 +1,8 @@
 package com.example.healtapp.features.dashboard.ui.components
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import kotlin.math.roundToInt
 import com.example.healtapp.core.ui.theme.areaFoodColor
 import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.core.ui.theme.areaSleepColor
@@ -305,6 +308,22 @@ internal fun DashboardGoalsCalendarBlock(
     }
 }
 
+private fun calendarProgressDescription(day: GoalsCalendarDayDto?, foodProgress: Float?): String {
+    if (day?.has_any_data != true) return "Нет данных о целях"
+    val stepsRecorded = day.steps_recorded == true || day.steps_observed == true || day.steps > 0
+    val progress = listOf(
+        "Шаги" to day.activity_progress.takeIf { stepsRecorded },
+        "Питание" to foodProgress?.takeIf { it > 0f },
+        "Вода" to day.hydration_progress.takeIf { day.water_ml > 0 },
+        "Сон" to day.sleep_progress.takeIf { day.sleep_hours > 0f },
+    ).mapNotNull { (label, fraction) ->
+        fraction?.takeIf { it.isFinite() }?.let {
+            "$label: ${(it.coerceIn(0f, 1f) * 100).roundToInt()}% цели"
+        }
+    }
+    return progress.joinToString(", ").ifEmpty { "Нет данных о целях" }
+}
+
 @Composable
 private fun WeekDayDot(
     date: LocalDate,
@@ -326,8 +345,11 @@ private fun WeekDayDot(
         if (selected || isToday) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else Color.Transparent,
         animationSpec = tween(220), label = "dayOutline",
     )
+    val description = if (future) "Будущий день" else calendarProgressDescription(dto, foodProgress)
     Column(
-        modifier = modifier.heightIn(min = Dimens.MinTouchTarget).clickable(enabled = date <= LocalDate.now(), onClick = onClick),
+        modifier = modifier.heightIn(min = Dimens.MinTouchTarget)
+            .clickable(enabled = !future, onClick = onClick)
+            .semantics { stateDescription = description },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -438,6 +460,7 @@ private fun GoalDayCell(
         else -> Color.Transparent
     }
 
+    val description = if (enabled) calendarProgressDescription(dto, foodProgress) else "Будущий день"
     Box(
         modifier = modifier
             .aspectRatio(1f)
@@ -448,7 +471,8 @@ private fun GoalDayCell(
                 color = borderColor,
                 shape = RoundedCornerShape(10.dp),
             )
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { stateDescription = description },
         contentAlignment = Alignment.Center,
     ) {
         if (hasData) GoalProgressRings(

@@ -1,5 +1,6 @@
 package com.example.healtapp.features.sleep.ui.components
 
+import com.example.healtapp.core.ui.theme.onAccentOr
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -103,7 +104,7 @@ internal fun SleepDateSheetPicker(
                                                 else -> androidx.compose.ui.graphics.Color.Transparent
                                             },
                                             contentColor = when {
-                                                chosen -> androidx.compose.ui.graphics.Color.White
+                                                chosen -> onAccentOr(androidx.compose.ui.graphics.Color.White)
                                                 column == 6 -> MaterialTheme.colorScheme.error
                                                 else -> MaterialTheme.colorScheme.onSurface
                                             },

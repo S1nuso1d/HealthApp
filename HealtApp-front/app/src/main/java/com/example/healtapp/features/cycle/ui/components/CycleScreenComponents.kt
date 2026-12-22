@@ -72,8 +72,14 @@ import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.components.ProgressRing
+import com.example.healtapp.core.ui.theme.AccentSleep
+import com.example.healtapp.core.ui.theme.AccentSleepOnDark
+import com.example.healtapp.core.ui.theme.LocalAccentAppearance
+import com.example.healtapp.core.ui.theme.MintOnDark
 import com.example.healtapp.core.ui.theme.MintPrimary
+import com.example.healtapp.core.ui.theme.isAppDarkTheme
 import com.example.healtapp.core.ui.theme.SkyPrimary
+import com.example.healtapp.core.ui.theme.accentOr
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.chipSelectedColor
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
@@ -465,8 +471,8 @@ fun CycleCalendarCard(
         ) {
             CycleLegendDot(color = MaterialTheme.colorScheme.error.copy(alpha = 0.75f), label = "Месячные")
             CycleLegendDot(color = MaterialTheme.colorScheme.errorContainer, label = "Задержка")
-            CycleLegendDot(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f), label = "Прогноз")
-            CycleLegendDot(color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.75f), label = "Овуляция")
+            CycleLegendDot(color = cycleForecastColor().copy(alpha = 0.55f), label = "Прогноз")
+            CycleLegendDot(color = cycleOvulationColor().copy(alpha = 0.75f), label = "Овуляция")
             CycleLegendDot(color = SkyPrimary.copy(alpha = 0.65f), label = "Фертильность")
         }
     }
@@ -482,10 +488,10 @@ private fun CycleCalendarCell(
     val background = when {
         day.isLoggedPeriod -> MaterialTheme.colorScheme.error.copy(alpha = 0.75f)
         day.isOverdue -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.9f)
-        day.isPredictedPeriod -> MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
-        day.isOvulation -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.65f)
+        day.isPredictedPeriod -> cycleForecastColor().copy(alpha = 0.45f)
+        day.isOvulation -> cycleOvulationColor().copy(alpha = 0.65f)
         day.isFertile -> SkyPrimary.copy(alpha = 0.35f)
-        day.isToday -> MintPrimary.copy(alpha = 0.25f)
+        day.isToday -> accentOr(MintPrimary).copy(alpha = 0.25f)
         else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.4f)
     }
     Box(
@@ -511,6 +517,17 @@ private fun CycleCalendarCell(
         )
     }
 }
+
+// Calendar categories stay distinct even when the decorative colors are unified.
+@Composable
+private fun cycleForecastColor(): Color =
+    if (!LocalAccentAppearance.current.enabled) MaterialTheme.colorScheme.primary
+    else if (isAppDarkTheme()) MintOnDark else MintPrimary
+
+@Composable
+private fun cycleOvulationColor(): Color =
+    if (!LocalAccentAppearance.current.enabled) MaterialTheme.colorScheme.tertiary
+    else if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep
 
 @Composable
 private fun CycleLegendDot(color: Color, label: String) {
@@ -642,7 +659,7 @@ fun CycleHistoryBubble(
                     text = "Запись цикла",
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = MintPrimary,
+                    color = accentOr(MintPrimary),
                 )
                 Row {
                     IconButton(onClick = onEdit) {
@@ -1127,7 +1144,7 @@ private fun CycleRangeDayCell(
         !enabled -> Color.Transparent
         isStart || isEnd -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
         inRange -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-        isToday -> MintPrimary.copy(alpha = 0.25f)
+        isToday -> accentOr(MintPrimary).copy(alpha = 0.25f)
         else -> MaterialTheme.colorScheme.surface.copy(alpha = 0.5f)
     }
     val textColor = when {

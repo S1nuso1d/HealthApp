@@ -16,6 +16,7 @@ import com.example.healtapp.core.common.BmiHelper
 
 @Composable
 fun brandingGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.heroStart), Color(it.heroEnd)) } ?:
     if (isAppDarkTheme()) {
         listOf(MintOnDark, SkyOnDark)
     } else {
@@ -24,6 +25,7 @@ fun brandingGradient(): List<Color> =
 
 @Composable
 fun heroBlockGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.heroStart), Color(it.heroEnd)) } ?:
     if (isAppDarkTheme()) {
         listOf(Color(0xFF1D5A57), Color(0xFF1B4F58), Color(0xFF17414A))
     } else {
@@ -33,6 +35,7 @@ fun heroBlockGradient(): List<Color> =
 
 @Composable
 fun screenBackgroundGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.background), Color(it.background)) } ?:
     if (isAppDarkTheme()) {
         listOf(AppBackgroundTopDark, AppBackgroundBottomDark)
     } else {
@@ -40,7 +43,8 @@ fun screenBackgroundGradient(): List<Color> =
     }
 
 @Composable
-fun heroContentColor(): Color = Color.White
+fun heroContentColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.onHero) } ?: Color.White
 
 @Composable
 fun heroIconBackdrop(): Color =
@@ -48,6 +52,7 @@ fun heroIconBackdrop(): Color =
 
 @Composable
 fun iconBadgeGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.foreground).copy(alpha = 0.18f), Color(it.foreground).copy(alpha = 0.11f)) } ?:
     if (isAppDarkTheme()) {
         listOf(MintOnDark.copy(alpha = 0.24f), SkyOnDark.copy(alpha = 0.24f))
     } else {
@@ -56,6 +61,7 @@ fun iconBadgeGradient(): List<Color> =
 
 @Composable
 fun scoreRingGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.onHero), Color(it.heroMark), Color(it.onHero)) } ?:
     // Кольцо лежит на тёмно-бирюзовом hero-блоке: акцент должен быть светлым, иначе сольётся с фоном
     listOf(Color.White, HeroAccentSoft, Color.White)
 
@@ -65,6 +71,7 @@ fun brandingAccentColor(): Color = MaterialTheme.colorScheme.primary
 /** Кольца и диаграммы (сон, шаги, БЖУ). */
 @Composable
 fun chartSweepGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.foreground), Color(it.foreground)) } ?:
     if (isAppDarkTheme()) {
         listOf(MintOnDark, SkyOnDark, MintOnDark)
     } else {
@@ -73,6 +80,7 @@ fun chartSweepGradient(): List<Color> =
 
 @Composable
 fun chartSweepGradientWithSurface(surface: Color): List<Color> =
+    LocalAccentPalette.current?.let { listOf(surface, Color(it.foreground), Color(it.foreground), surface) } ?:
     if (isAppDarkTheme()) {
         listOf(surface, SkyOnDark, MintOnDark, surface)
     } else {
@@ -82,6 +90,7 @@ fun chartSweepGradientWithSurface(surface: Color): List<Color> =
 /** Иконка в плитке дашборда / карточке метрики. */
 @Composable
 fun metricIconGradient(cardBase: Color, mintTint: Boolean = false): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.container), Color(it.foreground).copy(alpha = 0.30f)) } ?:
     if (isAppDarkTheme()) {
         listOf(
             cardBase,
@@ -97,6 +106,7 @@ fun metricIconGradient(cardBase: Color, mintTint: Boolean = false): List<Color> 
 /** Двухтоновый фон иконки (карточки сна, воды, HC). */
 @Composable
 fun cardHeaderGradient(cardBase: Color, accentAlpha: Float = 0.4f): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.container), Color(it.foreground).copy(alpha = accentAlpha)) } ?:
     if (isAppDarkTheme()) {
         listOf(cardBase.copy(alpha = 0.95f), SkyOnDark.copy(alpha = accentAlpha))
     } else {
@@ -105,10 +115,12 @@ fun cardHeaderGradient(cardBase: Color, accentAlpha: Float = 0.4f): List<Color> 
 
 @Composable
 fun cardHeaderGradientMuted(cardBase: Color): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.container), Color(it.foreground).copy(alpha = 0.16f)) } ?:
     listOf(cardBase.copy(alpha = 0.85f), cardBase.copy(alpha = 0.45f))
 
 @Composable
 fun subtleTintGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.foreground).copy(alpha = 0.16f), Color(it.foreground).copy(alpha = 0.09f)) } ?:
     if (isAppDarkTheme()) {
         listOf(MintOnDark.copy(alpha = 0.18f), SkyOnDark.copy(alpha = 0.18f))
     } else {
@@ -117,6 +129,7 @@ fun subtleTintGradient(): List<Color> =
 
 @Composable
 fun subtleFillGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.foreground).copy(alpha = 0.10f), Color(it.foreground).copy(alpha = 0.04f)) } ?:
     if (isAppDarkTheme()) {
         listOf(MintOnDark.copy(alpha = 0.1f), SkyOnDark.copy(alpha = 0.08f))
     } else {
@@ -125,10 +138,12 @@ fun subtleFillGradient(): List<Color> =
 
 @Composable
 fun chartBarGuideColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.foreground) } ?:
     if (isAppDarkTheme()) MintOnDark.copy(alpha = 0.45f) else MintPrimary.copy(alpha = 0.5f)
 
 @Composable
 fun chartBarFillGradient(): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.foreground), Color(it.foreground)) } ?:
     if (isAppDarkTheme()) {
         listOf(SkyOnDark, MintOnDark)
     } else {
@@ -137,6 +152,7 @@ fun chartBarFillGradient(): List<Color> =
 
 @Composable
 fun chartBarFillGradientSoft(cardBase: Color): List<Color> =
+    LocalAccentPalette.current?.let { listOf(Color(it.foreground), Color(it.foreground)) } ?:
     if (isAppDarkTheme()) {
         listOf(cardBase.copy(alpha = 0.7f), SkyOnDark.copy(alpha = 0.45f))
     } else {
@@ -146,6 +162,7 @@ fun chartBarFillGradientSoft(cardBase: Color): List<Color> =
 /** Подложка цветной карточки: в тёмной теме — приглушённый аналог светлой. */
 @Composable
 fun cardTint(light: Color): Color =
+    LocalAccentPalette.current?.let { Color(it.container) } ?:
     if (!isAppDarkTheme()) {
         light
     } else {
@@ -202,6 +219,7 @@ fun bmiScaleGradient(): List<Color> {
 
 @Composable
 fun tipBannerColors(): Pair<Color, Color> =
+    LocalAccentPalette.current?.let { Color(it.container) to Color(it.onContainer) } ?:
     if (isAppDarkTheme()) {
         SkyOnDark.copy(alpha = 0.14f) to SkyOnDark
     } else {
@@ -210,12 +228,13 @@ fun tipBannerColors(): Pair<Color, Color> =
 
 @Composable
 fun priorityBadgeBackground(): Color =
+    LocalAccentPalette.current?.let { Color(it.container) } ?:
     if (isAppDarkTheme()) CardLavenderDark else CardLavender
 
 @Composable
 fun chipSelectedColor(card: Color): Color {
     val base = cardTint(card)
-    return if (isAppDarkTheme()) {
+    return LocalAccentPalette.current?.let { Color(it.container) } ?: if (isAppDarkTheme()) {
         base
     } else {
         base.copy(alpha = if (card == CardBlue || card == CardMint) 0.85f else 0.95f)
@@ -224,4 +243,5 @@ fun chipSelectedColor(card: Color): Color {
 
 @Composable
 fun sliderAccentColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.foreground) } ?:
     if (isAppDarkTheme()) MintOnDark else MintPrimary

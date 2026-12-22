@@ -62,7 +62,9 @@ import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.components.PersonAvatar
 import com.example.healtapp.core.ui.theme.MintPrimary
+import com.example.healtapp.core.ui.theme.accentOr
 import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.subtleFillGradient
@@ -241,7 +243,7 @@ private fun CreateClubSheetHeader(onDismiss: () -> Unit) {
                 Icon(
                     Icons.Filled.Groups,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = heroContentColor(),
                     modifier = Modifier.size(26.dp),
                 )
             }
@@ -381,7 +383,7 @@ private fun CreateClubCommunityHero(
                     text = "Сообщество по интересам",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = heroContentColor(),
                 )
                 Text(
                     text = if (avatarUri != null) {
@@ -390,7 +392,7 @@ private fun CreateClubCommunityHero(
                         "Обсуждения, опросы и обмен достижениями — всё в одном месте"
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color.White.copy(alpha = 0.9f),
+                    color = heroContentColor().copy(alpha = 0.9f),
                 )
             }
         }
@@ -418,13 +420,13 @@ private fun CreateClubFeatureChip(icon: ImageVector, label: String) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color.White,
+            tint = heroContentColor(),
             modifier = Modifier.size(16.dp),
         )
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            color = Color.White,
+            color = heroContentColor(),
             fontWeight = FontWeight.Medium,
         )
     }
@@ -478,7 +480,7 @@ private fun CreateClubPreviewCard(
             Text(
                 text = "1 участник · вы основатель",
                 style = MaterialTheme.typography.labelMedium,
-                color = MintPrimary,
+                color = accentOr(MintPrimary),
                 fontWeight = FontWeight.SemiBold,
             )
         }

@@ -33,6 +33,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.theme.chartSweepGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
@@ -136,9 +138,9 @@ fun DashboardMetricTile(
                             .background(
                                 Brush.horizontalGradient(
                                     if (goalMet) {
-                                        brandingGradient().map { it.copy(alpha = 0.45f) }
+                                        (if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient()).map { it.copy(alpha = 0.45f) }
                                     } else {
-                                        brandingGradient()
+                                        if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient()
                                     },
                                 ),
                                 RoundedCornerShape(4.dp),
@@ -207,7 +209,7 @@ fun WaterGlassMeter(
                 .fillMaxWidth()
                 .fillMaxHeight(fill.coerceAtLeast(0.06f))
                 .clip(RoundedCornerShape(8.dp))
-                .background(Brush.verticalGradient(brandingGradient())),
+                .background(Brush.verticalGradient(if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient())),
         )
     }
 }

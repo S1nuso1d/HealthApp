@@ -45,7 +45,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.SkyPrimary
+import com.example.healtapp.core.ui.theme.accentOr
 import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 
 data class FeatureGuidePage(
@@ -238,7 +240,7 @@ private fun FeatureGuideHeroIcon(
                 .background(Brush.linearGradient(brandingGradient()))
                 .border(
                     width = 1.dp,
-                    brush = Brush.linearGradient(listOf(MintPrimary.copy(0.4f), SkyPrimary.copy(0.4f))),
+                    brush = Brush.linearGradient(listOf(accentOr(MintPrimary).copy(0.4f), accentOr(SkyPrimary).copy(0.4f))),
                     shape = RoundedCornerShape(26.dp),
                 ),
             contentAlignment = Alignment.Center,
@@ -247,7 +249,7 @@ private fun FeatureGuideHeroIcon(
                 imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(48.dp),
-                tint = Color.White,
+                tint = heroContentColor(),
             )
         }
         if (miniIcons.size > 1) {
@@ -294,7 +296,7 @@ private fun FeatureGuideBulletRow(text: String) {
                 .padding(top = 6.dp)
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(MintPrimary, SkyPrimary))),
+                .background(Brush.linearGradient(listOf(accentOr(MintPrimary), accentOr(SkyPrimary)))),
         )
         Text(
             text = text,

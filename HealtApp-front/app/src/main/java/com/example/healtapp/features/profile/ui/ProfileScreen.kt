@@ -115,7 +115,10 @@ import com.example.healtapp.features.profile.ui.components.ProfilePersonalDataFi
 import com.example.healtapp.features.profile.ui.components.ProfileSaveSuccessOverlay
 import com.example.healtapp.features.profile.ui.components.ProfileThemeSelector
 import com.example.healtapp.features.profile.ui.components.ProfileSeasonalSelector
+import com.example.healtapp.data.preferences.AccentAppearance
 import com.example.healtapp.data.preferences.SeasonalAppearance
+import com.example.healtapp.features.profile.ui.components.ProfileAccentSelector
+import com.example.healtapp.features.profile.ui.components.profileAccentLabel
 import androidx.compose.material.icons.filled.AutoAwesome
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
@@ -168,6 +171,8 @@ fun ProfileScreen(
     var showProfileDataSheet by rememberSaveable { mutableStateOf(false) }
     var showDietSheet by rememberSaveable { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
+    var showAccentSheet by rememberSaveable { mutableStateOf(false) }
+    val accent by viewModel.accentAppearance.collectAsStateWithLifecycle(initialValue = AccentAppearance())
     var showSeasonalSheet by rememberSaveable { mutableStateOf(false) }
     val seasonal by viewModel.seasonalAppearance.collectAsStateWithLifecycle(initialValue = SeasonalAppearance())
     var showPasswordSheet by remember { mutableStateOf(false) }
@@ -414,6 +419,12 @@ fun ProfileScreen(
                     AppCard {
                         ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
                         ProfileNavLink(
+                            Icons.Filled.Palette, "Единый акцент", profileAccentLabel(accent),
+                            onClick = { showAccentSheet = true },
+                            showDivider = false,
+                            grouped = true,
+                        )
+                        ProfileNavLink(
                             Icons.Filled.AutoAwesome, "Праздничное оформление",
                             when {
                                 !seasonal.enabled -> "Выключено"
@@ -528,6 +539,19 @@ fun ProfileScreen(
                 onBarSelected = viewModel::setWhiteBottomBar,
                 selected = uiState.themeMode,
                 onSelected = viewModel::setThemeMode,
+            )
+        }
+
+        ProfileFormSheet(
+            visible = showAccentSheet,
+            title = "Единый акцент",
+            onDismiss = { showAccentSheet = false },
+            limitHeight = true,
+        ) {
+            ProfileAccentSelector(
+                appearance = accent,
+                onEnabled = viewModel::setAccentEnabled,
+                onColor = viewModel::setAccentColor,
             )
         }
 

@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.common.LocaleRu
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.theme.chartSweepGradient
+import com.example.healtapp.core.ui.theme.LocalAccentPalette
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.cardHeaderGradient
 import com.example.healtapp.core.ui.theme.themedCardLavender
@@ -68,7 +70,7 @@ fun SleepHistoryRow(
                     .width(4.dp)
                     .height(52.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Brush.verticalGradient(brandingGradient())),
+                    .background(Brush.verticalGradient(if (LocalAccentPalette.current != null) chartSweepGradient() else brandingGradient())),
             )
             Box(
                 modifier = Modifier
