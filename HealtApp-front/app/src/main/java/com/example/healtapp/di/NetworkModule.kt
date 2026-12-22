@@ -102,17 +102,19 @@ object NetworkModule {
     @Provides
     @Singleton
     fun provideAuthInterceptor(
-        tokenProvider: TokenProvider,
-    ): AuthInterceptor = AuthInterceptor(tokenProvider)
+        tokenStorage: TokenStorage,
+        serverConfig: ApiServerConfig,
+    ): AuthInterceptor = AuthInterceptor(tokenStorage, serverConfig)
 
     @Provides
     @Singleton
     fun provideTokenAuthenticator(
         tokenProvider: TokenProvider,
         tokenStorage: TokenStorage,
-        authApiProvider: dagger.Lazy<AuthApi>
+        authApiProvider: dagger.Lazy<AuthApi>,
+        serverConfig: ApiServerConfig,
     ): com.example.healtapp.data.network.interceptor.TokenAuthenticator = 
-        com.example.healtapp.data.network.interceptor.TokenAuthenticator(tokenProvider, tokenStorage, authApiProvider)
+        com.example.healtapp.data.network.interceptor.TokenAuthenticator(tokenProvider, tokenStorage, authApiProvider, serverConfig)
 
     private fun buildOkHttpClient(
         authInterceptor: AuthInterceptor,
@@ -136,6 +138,8 @@ object NetworkModule {
             .addInterceptor(dynamicBaseUrlInterceptor)
             .addInterceptor(authInterceptor)
             .authenticator(tokenAuthenticator)
+            .followRedirects(false)
+            .followSslRedirects(false)
             .addInterceptor(logging)
             .connectTimeout(connectTimeoutSec, TimeUnit.SECONDS)
             .readTimeout(readTimeoutSec, TimeUnit.SECONDS)
@@ -358,10 +362,10 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOpenFoodFactsApi(client: OkHttpClient): OpenFoodFactsApi {
+    fun provideOpenFoodFactsApi(): OpenFoodFactsApi {
         return Retrofit.Builder()
             .baseUrl("https://world.openfoodfacts.org/")
-            .client(client)
+            .client(OkHttpClient())
             .addConverterFactory(GsonConverterFactory.create())
             .build()
             .create(OpenFoodFactsApi::class.java)

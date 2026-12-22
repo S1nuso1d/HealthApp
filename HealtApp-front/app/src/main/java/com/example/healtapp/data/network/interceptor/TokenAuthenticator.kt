@@ -1,6 +1,7 @@
 package com.example.healtapp.data.network.interceptor
 
 import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.data.network.ApiServerConfig
 import com.example.healtapp.data.network.api.AuthApi
 import com.example.healtapp.data.network.auth.TokenProvider
 import com.example.healtapp.data.network.dto.auth.RefreshTokenRequestDto
@@ -17,27 +18,28 @@ import javax.inject.Inject
 class TokenAuthenticator @Inject constructor(
     private val tokenProvider: TokenProvider,
     private val tokenStorage: TokenStorage,
-    private val authApiProvider: Lazy<AuthApi>
+    private val authApiProvider: Lazy<AuthApi>,
+    private val serverConfig: ApiServerConfig,
 ) : Authenticator {
 
     override fun authenticate(route: Route?, response: Response): Request? {
         // Уже пробовали обновить токен для этого запроса и снова 401 — не зацикливаемся
         if (responseCount(response) >= 2) return null
 
-        val currentToken = tokenProvider.getToken()
-        
-        // If there's no token, we can't refresh
-        if (currentToken.isNullOrBlank()) {
-            return null
-        }
-
         // Check if the request already failed with the *same* token we currently have.
         // If it failed with a different token, another thread might have already refreshed it.
-        val requestToken = response.request.header("Authorization")?.removePrefix("Bearer ")
+        val requestToken = response.request.header("Authorization")?.removePrefix("Bearer ") ?: return null
+        val origin = response.request.url.newBuilder()
+            .encodedPath("/").query(null).fragment(null).build().toString()
+        if (origin != serverConfig.baseUrl()) return null
+        // No recursive refresh of the refresh call itself.
+        if (response.request.tag(RefreshOrigin::class.java) != null) return null
         
         synchronized(this) {
-            val newToken = tokenProvider.getToken()
-            if (requestToken != newToken && !newToken.isNullOrBlank()) {
+            val (storedAccess, refreshToken) = runBlocking(Dispatchers.IO) { tokenStorage.readSessionTokens() }
+            val newToken = storedAccess?.takeIf(String::isNotBlank) ?: return null
+            if (origin != serverConfig.baseUrl()) return null
+            if (requestToken != newToken) {
                 // Token was already refreshed by another thread
                 return response.request.newBuilder()
                     .header("Authorization", "Bearer $newToken")
@@ -45,21 +47,23 @@ class TokenAuthenticator @Inject constructor(
             }
 
             // Need to actually perform refresh
-            val refreshToken = tokenProvider.getRefreshToken()
             if (refreshToken.isNullOrBlank()) {
-                notifySessionExpiredOnce()
+                notifySessionExpiredOnce(newToken, refreshToken)
                 return null
             }
 
             return try {
                 val authApi = authApiProvider.get()
                 val tokenResponse = runBlocking(Dispatchers.IO) {
-                    authApi.refreshToken(RefreshTokenRequestDto(refresh_token = refreshToken))
+                    authApi.refreshToken(RefreshTokenRequestDto(refresh_token = refreshToken), RefreshOrigin(origin))
                 }
 
-                runBlocking(Dispatchers.IO) {
-                    tokenStorage.saveTokens(tokenResponse.access_token, tokenResponse.refresh_token)
+                val saved = runBlocking(Dispatchers.IO) {
+                    if (origin != serverConfig.baseUrl()) false else tokenStorage.replaceTokensIfCurrent(
+                        refreshToken, tokenResponse.access_token, tokenResponse.refresh_token,
+                    )
                 }
+                if (!saved) return null
                 
                 // Clear cached token so it will be fetched from storage or updated
                 // The DataStoreTokenProvider automatically updates its var token when storage changes,
@@ -70,7 +74,9 @@ class TokenAuthenticator @Inject constructor(
                     .build()
             } catch (e: retrofit2.HttpException) {
                 // Сервер отверг refresh-токен — сессия действительно закончилась
-                if (e.code() == 400 || e.code() == 401) notifySessionExpiredOnce()
+                if ((e.code() == 400 || e.code() == 401) && origin == serverConfig.baseUrl()) {
+                    notifySessionExpiredOnce(newToken, refreshToken)
+                }
                 null
             } catch (e: Exception) {
                 // Нет сети, таймаут, 5xx: разлогинивать нельзя — это временный сбой,
@@ -90,15 +96,11 @@ class TokenAuthenticator @Inject constructor(
         return count
     }
 
-    private fun notifySessionExpiredOnce() {
-        // Токена уже нет — о выходе уже сообщили. После нового входа токен появится
-        // снова, и следующее истечение сессии опять будет замечено (раньше флаг
-        // не сбрасывался до перезапуска приложения).
-        if (tokenProvider.getToken().isNullOrBlank()) return
-        tokenProvider.clearCachedToken()
-        runBlocking(Dispatchers.IO) {
-            tokenStorage.clearToken()
+    private fun notifySessionExpiredOnce(access: String, refresh: String?) {
+        val cleared = runBlocking(Dispatchers.IO) { tokenStorage.clearTokensIfCurrent(access, refresh) }
+        if (cleared) {
+            tokenProvider.clearCachedToken()
+            AppRefreshBus.notifySessionExpired()
         }
-        AppRefreshBus.notifySessionExpired()
     }
 }

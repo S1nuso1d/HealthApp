@@ -1,0 +1,28 @@
+# HealthApp V5.0 — Project status
+
+Baseline: `v4.3.14` / `0dc1306561d2b2139295597fe84e4b2957f5c055`.
+Working branch: `feature/backend-data-integrations-v5` (isolated checkout created from exact tag).
+Original checkout and working database are unchanged.
+
+## Stage 0 — targeted audit (2026-12-22)
+
+- Git and tag verified locally. Original tracked tree clean; local .codex/ and .serena/ preserved.
+- RTK 1.4.0, Git 2.45.1, Graphify 0.9.131, ADB, Docker, Gradle wrapper, Playwright CLI, Python 3.12.10 / pytest 8.4.1 / Alembic 1.18.4 available. GitHub and Context7 available. Chrome DevTools configured in desktop MCP; Serena not exposed as callable MCP in this session. Graphify query did not return under sandbox; read existing graph report instead. No extra installations.
+- ADB read-only sandbox failed; escalated read succeeded on connected Xiaomi device.
+- LAN security: server-origin isolation is necessary for JWT refresh, WebSocket, and offline writes. Release HTTP must remain disabled.
+- Health Connect: partial grants blocked by combined sleep+steps gate; raw read pagination missing; the fixed lookback and synthetic walking records distort history; overlapping sleep can roll back imports; existing import cannot update source totals downward.
+- Catalog: existing OFF/FatSecret integrations, no need to recreate. Search lacks pagination and robust throttle; name deduplication can merge distinct products; uncertain nutrient basis and missing data need normalization.
+- Wearables: direct Mi Band path requires an auth key; Wear OS listener is not sensor ingestion. Health Connect and optional Gadgetbridge export are preferred; no physical model support claimed.
+- Alembic baseline has `0006_sleep_overlap`; read-only check of the original SQLite confirmed `0010_meal_preferences` in alembic_version. Do not stamp/reset; verify on copies before new schema changes. [Historical files](https://github.com/S1nuso1d/HealthApp/tree/94508fc142ddebfd197f051dc0d595148f52f20b/HealthApp-back/backend/alembic/versions).
+
+## HA-V5-04 — LAN
+- PowerShell launcher and tests implemented. Red: original launcher missing Port parameter. Green: syntax, diagnostics, public IP rejection.
+- HTTP smoke test on temporary SQLite at loopback port 18001: /healthz returned status=ok, database=ok, environment=dev, version=1.1.0; diagnostic command verified readiness. Test service stopped.
+- Targeted backend auth, resource isolation and security-hardening pytest run: exit 0 (25 passing tests, no failures).
+- No working database, firewall, or production configuration changes.
+- Actual phone route to private PC IP used wlan0; fresh temporary backend returned /healthz, login succeeded, and a synthetic 250 ml hydration write/read succeeded over Wi-Fi using curl from Android shell. No adb reverse used for this route. App UI login/acceptance remains separate; no claim of production release.
+
+## Remaining
+- HA-V5-04 technical implementation verified: 52/52 Android tests; assembleDebug PASS; release resource processing PASS; debug APK installed (adb install -r Success). Android UI with real test account and USB recheck pending. Persistent origin binding across future default changes belongs to V5-05.
+- HA-V5-02 per-type Health Connect permissions and honest history, then coherent server sync after migration review.
+- HA-V5-01 provider/cache/nutrient quality, HA-V5-03 verified wearable setup, HA-V5-05 security/data reliability.

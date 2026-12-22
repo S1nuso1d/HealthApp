@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.google.gson.JsonParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -44,6 +47,9 @@ class ServerConnectionViewModel @Inject constructor(
     private val probeClient = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .build()
 
     fun onUrlChange(value: String) {
@@ -56,8 +62,8 @@ class ServerConnectionViewModel @Inject constructor(
 
     fun resetToBuildDefault() {
         viewModelScope.launch {
-            serverConfig.clearOverride()
-            refreshFromConfig("Сброшено на адрес из сборки (домашняя Wi‑Fi).")
+            _uiState.update { it.copy(draftUrl = serverConfig.buildTimeDefault) }
+            save()
         }
     }
 
@@ -104,13 +110,19 @@ class ServerConnectionViewModel @Inject constructor(
                 return@launch
             }
             val probe = Request.Builder()
-                .url("${url.trimEnd('/')}/")
+                .url("${url.trimEnd('/')}/healthz")
                 .get()
                 .build()
             runCatching {
-                probeClient.newCall(probe).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        error("HTTP ${response.code}")
+                withContext(Dispatchers.IO) {
+                    probeClient.newCall(probe).execute().use { response ->
+                        check(response.isSuccessful) { "HTTP ${response.code}" }
+                        val payload = response.body?.charStream()?.let { JsonParser.parseReader(it) }
+                        check(payload?.isJsonObject == true &&
+                            payload.asJsonObject.get("status")?.asString == "ok" &&
+                            payload.asJsonObject.get("database")?.asString == "ok") {
+                            "Сервер не подтвердил готовность HealthApp"
+                        }
                     }
                 }
             }.onSuccess {

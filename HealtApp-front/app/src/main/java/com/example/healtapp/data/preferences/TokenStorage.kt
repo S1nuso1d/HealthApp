@@ -35,6 +35,38 @@ class TokenStorage(
         }
     }
 
+    suspend fun replaceTokensIfCurrent(expectedRefresh: String, access: String, refresh: String?): Boolean {
+        var replaced = false
+        context.dataStore.edit { prefs ->
+            val current = prefs[REFRESH_TOKEN_KEY]?.let { SecureText.decrypt(it) }
+            if (current != expectedRefresh) return@edit
+            prefs[TOKEN_KEY] = SecureText.encrypt(access)
+            if (refresh == null) prefs.remove(REFRESH_TOKEN_KEY)
+            else prefs[REFRESH_TOKEN_KEY] = SecureText.encrypt(refresh)
+            replaced = true
+        }
+        return replaced
+    }
+
+    suspend fun readSessionTokens(): Pair<String?, String?> {
+        val prefs = context.dataStore.data.first()
+        return prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) } to
+            prefs[REFRESH_TOKEN_KEY]?.let { SecureText.decrypt(it) }
+    }
+
+    suspend fun clearTokensIfCurrent(access: String, refresh: String?): Boolean {
+        var cleared = false
+        context.dataStore.edit { prefs ->
+            if (prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) } != access ||
+                prefs[REFRESH_TOKEN_KEY]?.let { SecureText.decrypt(it) } != refresh) return@edit
+            prefs.remove(TOKEN_KEY)
+            prefs.remove(REFRESH_TOKEN_KEY)
+            prefs.remove(USER_ID_KEY)
+            cleared = true
+        }
+        return cleared
+    }
+
     suspend fun saveToken(token: String) {
         context.dataStore.edit { prefs ->
             prefs[TOKEN_KEY] = SecureText.encrypt(token)

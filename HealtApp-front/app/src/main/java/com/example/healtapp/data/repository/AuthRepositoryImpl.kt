@@ -1,6 +1,7 @@
 package com.example.healtapp.data.repository
 
 import com.example.healtapp.data.network.api.AuthApi
+import com.example.healtapp.data.network.ApiServerConfig
 import com.example.healtapp.data.network.dto.auth.ChangePasswordRequestDto
 import com.example.healtapp.data.network.dto.auth.ForgotPasswordRequestDto
 import com.example.healtapp.data.network.dto.auth.ResetPasswordRequestDto
@@ -19,6 +20,7 @@ import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
     private val authApi: AuthApi,
+    private val serverConfig: ApiServerConfig,
     private val tokenStorage: TokenStorage,
     private val profileCache: ProfileCache,
     private val dashboardCache: DashboardCache,
@@ -34,12 +36,14 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun login(email: String, password: String): Result<Unit> {
         return runCatching {
-            clearLocalUserData()
-            val response = authApi.login(
-                username = email,
-                password = password
-            )
-            tokenStorage.saveTokens(response.access_token, response.refresh_token)
+            serverConfig.withStableEndpoint {
+                clearLocalUserData()
+                val response = authApi.login(
+                    username = email,
+                    password = password,
+                )
+                tokenStorage.saveTokens(response.access_token, response.refresh_token)
+            }
             realtimeUpdatesClient.start()
         }
     }
@@ -72,16 +76,18 @@ class AuthRepositoryImpl @Inject constructor(
         profile: RegisterProfileDraftDto?,
     ): Result<Unit> {
         return runCatching {
-            clearLocalUserData()
-            val response = authApi.registerComplete(
-                RegisterVerifyDto(
-                    email = email,
-                    password = password,
-                    code = code.trim(),
-                    profile = profile,
-                ),
-            )
-            tokenStorage.saveTokens(response.access_token, response.refresh_token)
+            serverConfig.withStableEndpoint {
+                clearLocalUserData()
+                val response = authApi.registerComplete(
+                    RegisterVerifyDto(
+                        email = email,
+                        password = password,
+                        code = code.trim(),
+                        profile = profile,
+                    ),
+                )
+                tokenStorage.saveTokens(response.access_token, response.refresh_token)
+            }
             realtimeUpdatesClient.start()
         }
     }

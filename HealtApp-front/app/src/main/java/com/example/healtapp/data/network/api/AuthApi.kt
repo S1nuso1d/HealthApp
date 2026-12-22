@@ -15,6 +15,8 @@ import retrofit2.http.FormUrlEncoded
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
+import retrofit2.http.Tag
+import com.example.healtapp.data.network.interceptor.RefreshOrigin
 
 import com.example.healtapp.data.network.dto.auth.RefreshTokenRequestDto
 
@@ -24,7 +26,7 @@ interface AuthApi {
     suspend fun checkNickname(@Query("nickname") nickname: String): NicknameCheckResponseDto
 
     @POST("auth/refresh")
-    suspend fun refreshToken(@Body body: RefreshTokenRequestDto): TokenResponseDto
+    suspend fun refreshToken(@Body body: RefreshTokenRequestDto, @Tag origin: RefreshOrigin): TokenResponseDto
 
     @POST("auth/delete-account")
     suspend fun deleteAccount(@Body body: PasswordConfirmDto): Map<String, String>

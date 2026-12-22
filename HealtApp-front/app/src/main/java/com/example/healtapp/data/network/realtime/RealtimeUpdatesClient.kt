@@ -22,7 +22,7 @@ class RealtimeUpdatesClient @Inject constructor(
     private val serverConfig: ApiServerConfig,
     @ApplicationScope private val applicationScope: CoroutineScope,
 ) {
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
     private var websocket: WebSocket? = null
     private var connectJob: Job? = null
     private var manuallyStopped = false
@@ -47,10 +47,14 @@ class RealtimeUpdatesClient @Inject constructor(
 
     private suspend fun connectInternal() {
         if (pauseReconnectForAuth) return
-        val token = tokenStorage.getToken()
-        if (token.isNullOrBlank()) return
-
-        val wsUrl = "${serverConfig.webSocketBase()}/ws?token=$token"
+        val wsUrl = try {
+            serverConfig.withStableEndpoint {
+                val token = tokenStorage.getToken()
+                if (token.isNullOrBlank()) null else "${serverConfig.webSocketBase()}/ws?token=$token"
+            }
+        } catch (_: java.io.IOException) {
+            null
+        } ?: return
 
         val request = Request.Builder()
             .url(wsUrl)

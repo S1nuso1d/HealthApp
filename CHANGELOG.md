@@ -1,0 +1,8 @@
+# Changelog
+
+## Unreleased — V5.0
+- Isolated work from v4.3.14.
+- Added safe debug launcher options `-Port`, `-LanAddress`, `-DiagnosticsOnly`, `-InstallDependencies`.
+- Dev LAN requires a trusted private network and non-default signing key. Health-check diagnostics do not start a server or touch the working DB.
+- Added PowerShell launcher regression test.
+- Android: only debug allows local cleartext, server health probe runs off UI thread, endpoint changes blocked with active tokens or unsynced data, origin guards for authorization/refresh and separate external catalog client. 52/52 tests, debug assemble/install, release resource processing passed.

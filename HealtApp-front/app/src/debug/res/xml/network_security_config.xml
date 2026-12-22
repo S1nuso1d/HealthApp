@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Selected backend URLs still enforce the development host policy. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

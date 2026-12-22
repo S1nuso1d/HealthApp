@@ -1,17 +1,37 @@
 package com.example.healtapp.data.network.interceptor
 
 import com.example.healtapp.BuildConfig
+import com.example.healtapp.data.network.ApiServerConfig
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import java.io.IOException
 import com.example.healtapp.core.common.AppRefreshBus
-import com.example.healtapp.data.network.auth.TokenProvider
+import com.example.healtapp.data.preferences.TokenStorage
 import okhttp3.Interceptor
 import okhttp3.Response
 
+internal fun sameServerOrigin(url: HttpUrl, backend: HttpUrl): Boolean =
+    url.scheme == backend.scheme && url.host == backend.host && url.port == backend.port
+
 class AuthInterceptor(
-    private val tokenProvider: TokenProvider,
+    private val tokenStorage: TokenStorage,
+    private val serverConfig: ApiServerConfig,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
-        val token = tokenProvider.getToken()
+        val url = chain.request().url
+        val backend = try {
+            runBlocking(Dispatchers.IO) { serverConfig.networkBaseUrl() }.toHttpUrl()
+        } catch (_: IOException) {
+            return chain.proceed(chain.request())
+        }
+        if (!sameServerOrigin(url, backend)) {
+            return chain.proceed(chain.request())
+        }
+        val token = runBlocking(Dispatchers.IO) { tokenStorage.getToken() }
+            .takeIf { serverConfig.baseUrl() == backend.toString() }
 
         val request = chain.request().newBuilder().apply {
             // Сервер по этой версии решает, не пора ли требовать обновление (ответ 426)
