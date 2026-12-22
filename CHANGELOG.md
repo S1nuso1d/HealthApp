@@ -69,3 +69,8 @@
 - Separate account/session/endpoint consent for Health Connect; OS grants not sufficient for app reads/imports.
 - Safe 12-day automatic diary replay horizon and retained review queue.
 - Receptoria actual search+favorites+portion scaling; M04 compatibility verified.
+
+## 2026-12-22 Iteration 8
+- Actual diary coverage, completed equal windows and honest missing/zero; historical analytics compare validation.
+- Weekly Android measured comparisons, neutral factor wording; no Home redesign.
+- Receptoria cooking and timer read-only Mini App.

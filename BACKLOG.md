@@ -80,3 +80,8 @@
 - [x] H08 stale/unknown-age diary actions retained, no automatic send beyond 12d, review feedback and active scope counts.
 - [x] R09/R10 search/favorites/portions on real Receptoria API; no M04 drift.
 - [ ] Physical HC Toolbox synthetic A/B, denied/partial type permissions, mid-read/revoke/switch, Widget/Wear lifecycle and real offline reconnect. Long-clock-change risk and individual conflict resolution remain; existing DB/FK and production/staging gates unchanged.
+
+## Iteration 8
+- [x] H12 measured diary coverage and equal-window comparisons; incomplete snapshots and input errors handled without 500/fake zero. Weekly UI and noncausal wording.
+- [x] R11/R12 read-only actual cooking steps/timers with server clock and visible refresh. Shared mutation/actual Telegram staging remain separate.
+- [ ] Physical analytics acceptance, timezone-personal boundaries, PostgreSQL, prior H07/H08/wearable/release blockers; legacy health scores and correlation evidence still separate.

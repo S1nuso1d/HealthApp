@@ -47,3 +47,5 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 - Iteration 6: keep diary data and its replay receipt in the same transaction, derive analytics afterwards; no global receipt retention redesign. Device pending water is not added into confirmed totals, preventing display of a duplicate during lost-response races. Real-stage flags for Receptoria remain off.
 
 - Iteration 7: Health Connect opt-in is bound to the login generation and API origin, not inherited from OS grant; new login/revoke invalidates old reads. Never publish direct device steps to widgets or wear snapshots. Receipt lifetime remains 14 days; queue auto replay restricted to a conservative 12-day age, unknown/expired actions retained for manual verification, not deleted or regenerated.
+
+- Iteration 8: legacy overview today-inclusive, comparison separately two completed equal UTC windows, threshold max(2,ceil(days/2)). Only owner observed records count, no empty summary or partial calories as daily total. Mini App read-only cooking status; bot remains sole writer for timer controls.
