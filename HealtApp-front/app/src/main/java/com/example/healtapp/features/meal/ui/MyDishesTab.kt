@@ -181,6 +181,7 @@ fun MyDishesTab(
         onQueryChange = viewModel::updateFoodSearchQuery,
         onSearchDebounced = viewModel::searchFoodByNameDebounced,
         onSearchNow = viewModel::searchFoodByNameNow,
+        onLoadMore = viewModel::loadMoreFoodResults,
         onFetchFood = viewModel::fetchIngredientTemplate,
         onBarcodeLookup = { code, onFound ->
             viewModel.searchBarcodeForDishTemplate(code, onFound)

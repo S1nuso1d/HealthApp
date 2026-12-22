@@ -77,6 +77,7 @@ fun DishBuilderSheet(
     onQueryChange: (String) -> Unit,
     onSearchDebounced: () -> Unit,
     onSearchNow: () -> Unit,
+    onLoadMore: () -> Unit,
     onFetchFood: (FoodCatalogItemDto, (DishIngredient) -> Unit) -> Unit,
     onBarcodeLookup: (String, (DishIngredient) -> Unit) -> Unit,
     onSave: () -> Unit,
@@ -282,7 +283,7 @@ fun DishBuilderSheet(
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    uiState.foodSearchResults.take(12).forEach { hit ->
+                    uiState.foodSearchResults.forEach { hit ->
                         MealFoodCatalogHitRow(
                             hit = hit,
                             onClick = {
@@ -290,6 +291,12 @@ fun DishBuilderSheet(
                             },
                         )
                     }
+                }
+            }
+
+            if (uiState.foodSearchNextOffset != null) {
+                TextButton(onClick = onLoadMore, enabled = !uiState.isFoodSearchLoading) {
+                    Text(if (uiState.foodSearchError != null) "Повторить загрузку" else "Показать ещё")
                 }
             }
 

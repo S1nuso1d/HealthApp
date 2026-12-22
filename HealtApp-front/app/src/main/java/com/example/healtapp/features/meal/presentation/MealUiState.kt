@@ -26,6 +26,8 @@ data class MealUiState(
     val portionMultiplier: Float = 1f,
     val servingOptions: List<FatSecretServingOption> = emptyList(),
     val selectedServingIndex: Int = 0,
+    val draftMealSource: String? = null,
+    val draftMealPortionG: Float? = null,
 
     val todayMeal: MealDto? = null,
     val mealHistory: List<MealDto> = emptyList(),
@@ -54,6 +56,7 @@ data class MealUiState(
     val loadingLibrary: Boolean = false,
     val foodSearchResults: List<FoodCatalogItemDto> = emptyList(),
     val isFoodSearchLoading: Boolean = false,
+    val foodSearchNextOffset: Int? = null,
     val foodSearchError: String? = null,
 
     val selectedCatalogItem: FoodCatalogItemDto? = null,

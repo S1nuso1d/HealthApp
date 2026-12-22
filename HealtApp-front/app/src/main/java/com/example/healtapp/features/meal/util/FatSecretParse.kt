@@ -228,7 +228,10 @@ object FatSecretParse {
 
                 ?: "Порция"
 
-            val metricG = floatField(o, "metric_serving_amount")?.takeIf { it > 0f }
+            // FatSecret also returns millilitres. Never store their numeric amount as grams.
+            val metricG = if (stringField(o, "metric_serving_unit").equals("g", ignoreCase = true)) {
+                floatField(o, "metric_serving_amount")?.takeIf { it.isFinite() && it > 0f }
+            } else null
 
             out.add(
 

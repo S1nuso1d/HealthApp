@@ -68,7 +68,12 @@ interface MealApi {
     suspend fun myFoods(): FoodCatalogSearchResponseDto
 
     @GET("meal/foods/search")
-    suspend fun searchFoodCatalog(@Query("q") query: String, @Query("remote") remote: Boolean = true): FoodCatalogSearchResponseDto
+    suspend fun searchFoodCatalog(
+        @Query("q") query: String,
+        @Query("remote") remote: Boolean,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): FoodCatalogSearchResponseDto
 
     @GET("meal/foods/barcode/{code}")
     suspend fun getFoodByBarcode(@Path("code") barcode: String): FoodCatalogItemDto

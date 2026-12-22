@@ -205,6 +205,14 @@ fun MealSearchSheet(
                                 FavoriteButton(item, uiState, viewModel)
                             }
                         }
+                        if (searching && filter == 0 && uiState.foodSearchNextOffset != null) {
+                            TextButton(
+                                onClick = viewModel::loadMoreFoodResults,
+                                enabled = !uiState.isFoodSearchLoading,
+                            ) {
+                                Text(if (uiState.foodSearchError != null) "Повторить загрузку" else "Показать ещё")
+                            }
+                        }
                         if (items.isEmpty() && !uiState.loadingLibrary && !uiState.isFoodSearchLoading &&
                             !(searching && filter == 0) && (searching || libraryTab != 2)) {
                             Text(if (searching) "Нет совпадений" else if (libraryTab == 0) "Отметьте продукты сердцем в поиске" else "Своих продуктов пока нет")

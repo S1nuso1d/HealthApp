@@ -74,8 +74,8 @@ class MealRepositoryImpl @Inject constructor(
     override suspend fun myFoods(): Result<List<FoodCatalogItemDto>> =
         runCatching { api.myFoods().items }
 
-    override suspend fun searchFoodCatalog(query: String, remote: Boolean): Result<FoodCatalogSearchResponseDto> =
-        runCatching { api.searchFoodCatalog(query, remote) }
+    override suspend fun searchFoodCatalog(query: String, remote: Boolean, limit: Int, offset: Int): Result<FoodCatalogSearchResponseDto> =
+        runCatching { api.searchFoodCatalog(query, remote, limit, offset) }
 
     override suspend fun getFoodByBarcode(barcode: String): Result<FoodCatalogItemDto> =
         runCatching { api.getFoodByBarcode(barcode) }

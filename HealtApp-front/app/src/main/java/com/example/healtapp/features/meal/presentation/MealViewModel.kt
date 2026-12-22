@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
+import com.example.healtapp.data.network.dto.meal.FoodCatalogSearchResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogUpsertRequestDto
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.MealDto
@@ -78,8 +79,9 @@ class MealViewModel @Inject constructor(
     }
 
     private var lastExplicitSearch: String? = null
-    private val searchCache = object : LinkedHashMap<String, List<FoodCatalogItemDto>>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<FoodCatalogItemDto>>): Boolean =
+    private var searchGeneration = 0L
+    private val searchCache = object : LinkedHashMap<String, FoodCatalogSearchResponseDto>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, FoodCatalogSearchResponseDto>): Boolean =
             size > 24
     }
 
@@ -152,7 +154,9 @@ class MealViewModel @Inject constructor(
             val user = profileRepository.getMyProfile().getOrNull()?.user_id
             ensureActive()
             if (user != libraryUser) {
+                invalidateFoodSearch()
                 searchCache.clear()
+                _uiState.update { it.copy(foodSearchResults = emptyList(), foodSearchNextOffset = null, isFoodSearchLoading = false) }
                 _uiState.update { it.copy(favoriteFoods = emptyList(), myFoods = emptyList(), recentQueries = emptyList()) }
                 libraryUser = user
             }
@@ -185,7 +189,7 @@ class MealViewModel @Inject constructor(
         searchJob?.cancel()
         clearMealSearchSelection()
         _uiState.update { it.copy(
-            mealName = meal.name, calories = meal.calories?.toString().orEmpty(),
+            draftMealSource = meal.source, draftMealPortionG = meal.portion_g, mealName = meal.name, calories = meal.calories?.toString().orEmpty(),
             protein = meal.protein_g?.toString().orEmpty(), fat = meal.fat_g?.toString().orEmpty(),
             carbs = meal.carbs_g?.toString().orEmpty(), caffeineMg = meal.caffeine_mg?.toString().orEmpty(),
             isFoodSearchLoading = false, foodSearchError = null,
@@ -282,30 +286,25 @@ class MealViewModel @Inject constructor(
         }
     }
 
-    fun updateFoodSearchQuery(value: String) {
-        lastExplicitSearch = null
+    private fun invalidateFoodSearch() {
+        searchGeneration++
         searchJob?.cancel()
-        _uiState.update { it.copy(foodSearchQuery = value, foodSearchError = null,
-            foodSearchResults = emptyList(), isFoodSearchLoading = false) }
+        lastExplicitSearch = null
     }
 
-    fun clearFoodSearch() {
-        lastExplicitSearch = null
-        searchJob?.cancel()
-        _uiState.update {
-            it.copy(foodSearchResults = emptyList(), foodSearchError = null, foodSearchQuery = "", isFoodSearchLoading = false)
-        }
+    fun updateFoodSearchQuery(value: String) {
+        invalidateFoodSearch()
+        _uiState.update { it.copy(foodSearchQuery = value, foodSearchError = null,
+            foodSearchResults = emptyList(), isFoodSearchLoading = false, foodSearchNextOffset = null) }
     }
+
+    fun clearFoodSearch() = updateFoodSearchQuery("")
 
     fun searchFoodByNameDebounced() {
         val q = _uiState.value.foodSearchQuery.trim()
-        if (q.length < 2) {
-            _uiState.update { it.copy(foodSearchResults = emptyList(), foodSearchError = null) }
-            return
-        }
+        if (q.length < 2) return
         if (!shouldRunLocalSearch(q, lastExplicitSearch)) return
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch { executeFoodSearch(q, forceRefresh = false) }
+        startFoodSearch(q, remote = false)
     }
 
     fun searchFoodByNameNow() {
@@ -314,57 +313,65 @@ class MealViewModel @Inject constructor(
             _uiState.update { it.copy(foodSearchError = "Введите минимум 2 символа") }
             return
         }
-        searchJob?.cancel()
         lastExplicitSearch = q
-        searchJob = viewModelScope.launch { executeFoodSearch(q, forceRefresh = true) }
+        startFoodSearch(q, remote = true)
     }
 
-    private suspend fun executeFoodSearch(q: String, forceRefresh: Boolean) {
-        val key = foodSearchCacheKey(q, remote = forceRefresh)
-        _uiState.update { state -> state.copy(recentQueries = (listOf(q) + state.recentQueries).distinct().take(6)) }
-        if (!forceRefresh) {
-            searchCache[key]?.let { cached ->
-                _uiState.update {
-                    it.copy(
-                        isFoodSearchLoading = false,
-                        foodSearchResults = cached,
-                        foodSearchError = null,
-                    )
-                }
-                return
-            }
+    fun loadMoreFoodResults() {
+        val state = _uiState.value
+        val offset = state.foodSearchNextOffset ?: return
+        if (state.isFoodSearchLoading) return
+        val query = state.foodSearchQuery.trim()
+        if (query.length < 2) return
+        startFoodSearch(query, remote = lastExplicitSearch == query, offset = offset)
+    }
+
+    private fun startFoodSearch(query: String, remote: Boolean, offset: Int = 0) {
+        searchJob?.cancel()
+        val generation = ++searchGeneration
+        _uiState.update { it.copy(
+            isFoodSearchLoading = true,
+            foodSearchError = null,
+            foodSearchNextOffset = if (offset > 0) offset else null,
+        ) }
+        searchJob = viewModelScope.launch { executeFoodSearch(query, remote, offset, generation) }
+    }
+
+    private suspend fun executeFoodSearch(q: String, remote: Boolean, offset: Int, generation: Long) {
+        val key = foodSearchCacheKey(q, remote)
+        if (offset == 0) {
+            _uiState.update { it.copy(recentQueries = (listOf(q) + it.recentQueries).distinct().take(6)) }
         }
-        _uiState.update { it.copy(isFoodSearchLoading = true, foodSearchError = null) }
-        val result = repository.searchFoodCatalog(q, remote = forceRefresh)
+        val cached = if (!remote && offset == 0) searchCache[key] else null
+        val result = cached?.let { Result.success(it) }
+            ?: repository.searchFoodCatalog(q, remote = remote, limit = FOOD_CATALOG_PAGE_SIZE, offset = offset)
         currentCoroutineContext().ensureActive()
-        if (_uiState.value.foodSearchQuery.trim() != q || (!forceRefresh && lastExplicitSearch == q)) return
-        result
-            .onSuccess { response ->
-                val hits = response.items
-                if (cacheFoodSearchResult(hits.size, response.remote_status)) searchCache[key] = hits
-                _uiState.update {
-                    it.copy(
-                        isFoodSearchLoading = false,
-                        foodSearchResults = hits,
-                        foodSearchError = when {
-                            response.remote_status == "rate_limited" -> "Внешний каталог временно ограничил запросы. Попробуй позже."
-                            response.remote_status == "unavailable" -> "Внешний каталог недоступен. Показаны доступные локальные результаты."
-                            hits.isNotEmpty() -> null
-                            !forceRefresh -> "Нет локальных совпадений. Нажми «Искать в каталоге»."
-                            else -> "Ничего не найдено."
-                        },
-                    )
-                }
+        if (generation != searchGeneration || _uiState.value.foodSearchQuery.trim() != q) return
+        result.onSuccess { response ->
+            if (!remote && offset == 0 && cacheFoodSearchResult(response.items.size, response.remote_status)) {
+                searchCache[key] = response
             }
-            .onFailure { e ->
-                _uiState.update {
-                    it.copy(
-                        isFoodSearchLoading = false,
-                        foodSearchResults = emptyList(),
-                        foodSearchError = e.message ?: "Ошибка поиска",
-                    )
-                }
+            _uiState.update { state ->
+                val page = applyFoodCatalogPage(state.foodSearchResults, offset, response)
+                state.copy(
+                    isFoodSearchLoading = false,
+                    foodSearchResults = page.items,
+                    foodSearchNextOffset = page.nextOffset,
+                    foodSearchError = when {
+                        response.remote_status == "rate_limited" -> "Внешний каталог ограничил запросы. Попробуй позже."
+                        response.remote_status == "unavailable" -> "Внешний каталог недоступен. Попробуй позже."
+                        page.items.isNotEmpty() -> null
+                        !remote -> "Нет локальных совпадений. Нажми «Искать в каталоге»."
+                        else -> "Ничего не найдено."
+                    },
+                )
             }
+        }.onFailure {
+            _uiState.update { it.copy(
+                isFoodSearchLoading = false,
+                foodSearchError = "Не удалось загрузить каталог. Попробуй ещё раз.",
+            ) }
+        }
     }
 
     fun searchBarcodeForDishTemplate(barcode: String, onAdded: (DishIngredient) -> Unit) {
@@ -422,6 +429,7 @@ class MealViewModel @Inject constructor(
                     _uiState.update {
                         it.copy(
                             foodSearchResults = hits.take(8),
+                            foodSearchNextOffset = null,
                             foodSearchError = "По штрихкоду не найдено; варианты по поиску «$query»:",
                         )
                     }
@@ -648,6 +656,9 @@ class MealViewModel @Inject constructor(
                 foodSearchResults = emptyList(),
                 foodSearchError = if (needsCompletion) "У продукта только калории — дополните БЖУ" else null,
                 selectedCatalogItem = item,
+                draftMealSource = item.source,
+                draftMealPortionG = null,
+                foodSearchNextOffset = null,
                 showMacroCompletionSheet = needsCompletion,
                 macroCompletionProtein = if (needsCompletion) state.macroCompletionProtein else "",
                 macroCompletionFat = if (needsCompletion) state.macroCompletionFat else "",
@@ -674,6 +685,8 @@ class MealViewModel @Inject constructor(
                 portionMultiplier = 1f,
                 selectedServingIndex = 0,
                 selectedCatalogItem = null,
+                draftMealSource = null,
+                draftMealPortionG = null,
                 showMacroCompletionSheet = false,
             )
         }
@@ -714,6 +727,10 @@ class MealViewModel @Inject constructor(
                             carbs = "",
                             caffeineMg = "",
                             servingOptions = emptyList(),
+                            draftMealSource = null,
+                            draftMealPortionG = null,
+                            selectedCatalogItem = null,
+                            foodSearchNextOffset = null,
                             portionMultiplier = 1f,
                             selectedServingIndex = 0,
                             foodSearchResults = emptyList(),
@@ -939,6 +956,10 @@ class MealViewModel @Inject constructor(
             state.copy(
                 isFoodSearchLoading = false,
                 mealName = parsed.foodName,
+                draftMealSource = "fatsecret",
+                draftMealPortionG = null,
+                selectedCatalogItem = null,
+                foodSearchNextOffset = null,
                 servingOptions = servings,
                 selectedServingIndex = index,
                 calories = macros.calories,
@@ -1009,6 +1030,9 @@ class MealViewModel @Inject constructor(
             it.copy(
                 mealType = dish.meal_type?.let { t -> displayMealTypeFromApi(t) } ?: it.mealType,
                 mealName = dish.name,
+                draftMealSource = null,
+                draftMealPortionG = null,
+                selectedCatalogItem = null,
                 calories = dish.calories?.let { v -> "%.0f".format(v) } ?: "",
                 protein = dish.protein_g?.let { v -> "%.1f".format(v) } ?: "",
                 fat = dish.fat_g?.let { v -> "%.1f".format(v) } ?: "",
@@ -1140,23 +1164,23 @@ class MealViewModel @Inject constructor(
     }
 
     fun updateMealName(value: String) {
-        _uiState.update { it.copy(mealName = value, selectedServingIndex = -1, portionMultiplier = 1f) }
+        _uiState.update { it.copy(mealName = value, draftMealSource = null, draftMealPortionG = null, selectedCatalogItem = null, selectedServingIndex = -1, portionMultiplier = 1f) }
     }
 
     fun updateCalories(value: String) {
-        _uiState.update { it.copy(calories = value, selectedServingIndex = -1, portionMultiplier = 1f) }
+        _uiState.update { it.copy(calories = value, draftMealPortionG = null, selectedServingIndex = -1, portionMultiplier = 1f) }
     }
 
     fun updateProtein(value: String) {
-        _uiState.update { it.copy(protein = value, selectedServingIndex = -1, portionMultiplier = 1f) }
+        _uiState.update { it.copy(protein = value, draftMealPortionG = null, selectedServingIndex = -1, portionMultiplier = 1f) }
     }
 
     fun updateFat(value: String) {
-        _uiState.update { it.copy(fat = value, selectedServingIndex = -1, portionMultiplier = 1f) }
+        _uiState.update { it.copy(fat = value, draftMealPortionG = null, selectedServingIndex = -1, portionMultiplier = 1f) }
     }
 
     fun updateCarbs(value: String) {
-        _uiState.update { it.copy(carbs = value, selectedServingIndex = -1, portionMultiplier = 1f) }
+        _uiState.update { it.copy(carbs = value, draftMealPortionG = null, selectedServingIndex = -1, portionMultiplier = 1f) }
     }
 
     fun updateCaffeine(value: String) {
@@ -1177,14 +1201,15 @@ class MealViewModel @Inject constructor(
             sugar_g = null,
             caffeine_mg = state.caffeineMg.toFloatOrNull(),
             water_ml = null,
-            portion_g = null,
+            portion_g = foodPortionGrams(state.servingOptions.getOrNull(state.selectedServingIndex)?.metricGrams,
+                state.portionMultiplier) ?: foodPortionGrams(state.draftMealPortionG, 1f),
             glycemic_load = null,
             meal_category = null,
             minutes_before_sleep = null,
             is_late_meal = null,
             meal_time = mealTimeIso,
             notes = null,
-            source = if (state.servingOptions.isNotEmpty()) "fatsecret" else "manual",
+            source = foodDiarySource(state.draftMealSource),
         )
     }
 
@@ -1213,6 +1238,10 @@ class MealViewModel @Inject constructor(
                             carbs = "",
                             caffeineMg = "",
                             servingOptions = emptyList(),
+                            draftMealSource = null,
+                            draftMealPortionG = null,
+                            selectedCatalogItem = null,
+                            foodSearchNextOffset = null,
                             portionMultiplier = 1f,
                             selectedServingIndex = 0,
                             error = null,
@@ -1293,6 +1322,10 @@ class MealViewModel @Inject constructor(
                                 it.copy(
                                     isFoodSearchLoading = false,
                                     mealName = first.name,
+                                    draftMealSource = null,
+                                    draftMealPortionG = null,
+                                    selectedCatalogItem = null,
+                                    servingOptions = emptyList(),
                                     calories = first.calories.toString(),
                                     protein = first.protein.toString(),
                                     fat = first.fat.toString(),
@@ -1310,6 +1343,10 @@ class MealViewModel @Inject constructor(
                                 it.copy(
                                     isFoodSearchLoading = false,
                                     mealName = names.take(50) + if (names.length > 50) "..." else "",
+                                    draftMealSource = null,
+                                    draftMealPortionG = null,
+                                    selectedCatalogItem = null,
+                                    servingOptions = emptyList(),
                                     calories = totalCal.toString(),
                                     protein = totalProt.toString(),
                                     fat = totalFat.toString(),

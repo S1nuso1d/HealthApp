@@ -24,7 +24,7 @@ interface MealRepository {
     suspend fun deleteSavedDish(id: Int): Result<Unit>
     suspend fun copyMealsFromDay(sourceDateIso: String, targetDateIso: String? = null): Result<CopyDayResponseDto>
 
-    suspend fun searchFoodCatalog(query: String, remote: Boolean = true): Result<FoodCatalogSearchResponseDto>
+    suspend fun searchFoodCatalog(query: String, remote: Boolean = true, limit: Int = 20, offset: Int = 0): Result<FoodCatalogSearchResponseDto>
     suspend fun getFoodByBarcode(barcode: String): Result<FoodCatalogItemDto>
     suspend fun createFoodCatalogItem(
         name: String,
