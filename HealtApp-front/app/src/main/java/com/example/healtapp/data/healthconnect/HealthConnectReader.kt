@@ -23,6 +23,7 @@ import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.Vo2MaxRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import com.example.healtapp.data.network.dto.activity.ActivityCreateRequestDto
@@ -491,6 +492,23 @@ class HealthConnectReader @Inject constructor(
         require(days > 0)
         val today = LocalDate.now()
         return readStepsForDates(today.minusDays(days.toLong() - 1), today)
+    }
+
+    internal suspend fun observedStepWriters(): StepSourceDiagnostics {
+        val client = getClient() ?: return StepSourceDiagnostics.Unsupported
+        if (stepsReadPermission() !in client.permissionController.getGrantedPermissions()) {
+            return StepSourceDiagnostics.PermissionRequired
+        }
+        val now = LocalDateTime.now()
+        val (start, end) = stepHistoryRange(now.toLocalDate().minusDays(6), now.toLocalDate(), now)
+        if (!start.isBefore(end)) return StepSourceDiagnostics.Empty
+        val aggregate = client.aggregate(
+            AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(start, end),
+            ),
+        )
+        return classifyStepSourceWriters(aggregate.dataOrigins.map { it.packageName })
     }
 
     internal suspend fun readStepsForDates(firstDay: LocalDate, lastDay: LocalDate): Map<String, Int> {

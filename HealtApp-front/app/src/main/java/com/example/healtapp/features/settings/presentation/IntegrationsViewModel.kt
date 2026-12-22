@@ -4,12 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.healthconnect.HealthConnectReader
+import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
 import com.example.healtapp.data.healthconnect.hasImportableRecords
 import com.example.healtapp.data.network.api.IntegrationsApi
 import com.example.healtapp.data.network.dto.integrations.FatSecretLinkDto
 import com.example.healtapp.domain.repository.ImportRepository
 import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,6 +42,25 @@ class IntegrationsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val gson = Gson()
+    private var stepSourceJob: Job? = null
+    private val _stepSources = MutableStateFlow<StepSourceDiagnostics>(StepSourceDiagnostics.NotChecked)
+    internal val stepSources = _stepSources.asStateFlow()
+
+    internal fun checkStepSources() {
+        stepSourceJob?.cancel()
+        _stepSources.value = StepSourceDiagnostics.Checking
+        stepSourceJob = viewModelScope.launch {
+            _stepSources.value = try {
+                healthConnectReader.observedStepWriters()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                StepSourceDiagnostics.PermissionRequired
+            } catch (_: Exception) {
+                StepSourceDiagnostics.Error
+            }
+        }
+    }
 
     private val _uiState = MutableStateFlow(IntegrationsUiState())
     val uiState: StateFlow<IntegrationsUiState> = _uiState.asStateFlow()
@@ -59,6 +81,8 @@ class IntegrationsViewModel @Inject constructor(
     }
 
     fun refreshHealthConnectPermissions() {
+        stepSourceJob?.cancel()
+        _stepSources.value = StepSourceDiagnostics.NotChecked
         if (!healthConnectReader.canRequestPermissions()) {
             _uiState.update { it.copy(healthConnectPermissionsGranted = false) }
             return

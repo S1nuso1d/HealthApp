@@ -250,7 +250,7 @@ fun MiBandConnectionScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
                 SettingsInfoText(
-                    text = "Эти часы синхронизируются автоматически через Google Health Connect (Android) или Apple Health (iOS). Дополнительное сопряжение по Bluetooth в HealthApp не требуется.",
+                    text = "HealthApp может импортировать данные только из приложений, которые действительно записывают их в Health Connect. Совместимость зависит от модели и приложения производителя.",
                 )
             }
         }

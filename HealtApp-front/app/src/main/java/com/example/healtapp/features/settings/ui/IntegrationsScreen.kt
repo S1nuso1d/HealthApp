@@ -43,6 +43,7 @@ import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.data.healthconnect.HealthConnectReader
+import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
 import com.example.healtapp.features.settings.presentation.IntegrationsViewModel
 import com.example.healtapp.features.settings.ui.components.SettingsCapabilityPanel
 import com.example.healtapp.features.settings.ui.components.SettingsInfoText
@@ -56,6 +57,7 @@ fun IntegrationsScreen(
 ) {
     val viewModel: IntegrationsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val stepSources by viewModel.stepSources.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var showFatSecretOAuth by remember { mutableStateOf(false) }
@@ -93,7 +95,7 @@ fun IntegrationsScreen(
         heroFooter = {
             Spacer(Modifier.height(10.dp))
             FeatureHeroChip(
-                label = if (connectedCount > 0) "Подключено: $connectedCount" else "Настройте сервисы",
+                label = if (connectedCount > 0) "Настроено: $connectedCount" else "Настройте сервисы",
                 modifier = Modifier.padding(start = 12.dp),
             )
         },
@@ -156,13 +158,6 @@ fun IntegrationsScreen(
                                 "Выбери показатели, которыми хочешь поделиться с HealthApp."
                             },
                         )
-                        if (uiState.healthConnectPermissionsGranted) {
-                            Text(
-                                text = "Для Mi Band 8 без Health Connect используйте раздел «Mi Band 8 — прямой BLE» ниже.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = contentSecondaryColor(),
-                            )
-                        }
                         AppButton(
                             text = "Настроить разрешения",
                             enabled = !uiState.isBusy,
@@ -189,12 +184,41 @@ fun IntegrationsScreen(
         }
 
         FeatureCollapsibleCard(
-            title = "Mi Band 8 — прямой BLE",
-            subtitle = "Шаги и пульс без Health Connect",
+            title = "Часы и браслеты",
+            subtitle = "Импорт через Health Connect",
+            initiallyExpanded = false,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SettingsInfoText(
+                    text = "Сначала синхронизируйте браслет с приложением производителя. Если оно умеет записывать в Health Connect, включите экспорт шагов и разрешите HealthApp их чтение. Ключ разработчика не нужен. Если экспорта нет, этот способ не поддерживается.",
+                )
+                SettingsInfoText(
+                    text = when (val state = stepSources) {
+                        StepSourceDiagnostics.NotChecked -> "Можно проверить, какие приложения участвовали в расчёте шагов за последние 7 дней."
+                        StepSourceDiagnostics.Checking -> "Проверяем источники шагов…"
+                        StepSourceDiagnostics.Unsupported -> "Health Connect недоступен. Проверьте раздел Health Connect выше."
+                        StepSourceDiagnostics.PermissionRequired -> "Разрешите чтение шагов в разделе Health Connect выше."
+                        StepSourceDiagnostics.Empty -> "За последние 7 дней источники шагов не найдены. Проверьте экспорт в приложении производителя."
+                        StepSourceDiagnostics.Error -> "Не получилось проверить источники. Попробуйте ещё раз."
+                        is StepSourceDiagnostics.Observed -> "Приложения-источники шагов: " + state.packages.joinToString() +
+                            ". Это не подтверждает модель браслета или его текущее подключение."
+                    },
+                )
+                AppButton(
+                    text = "Проверить источники шагов",
+                    enabled = stepSources != StepSourceDiagnostics.Checking,
+                    onClick = viewModel::checkStepSources,
+                )
+            }
+        }
+
+        FeatureCollapsibleCard(
+            title = "Экспериментальный режим BLE",
+            subtitle = "Mi Band 8 · требуется ключ сопряжения",
             initiallyExpanded = false,
         ) {
             SettingsInfoText(
-                text = "Mi Band 8 использует закрытый протокол fe95. HealthApp подключается напрямую по BLE, как Gadgetbridge — с ключом, полученным после привязки в Mi Fitness.",
+                text = "Дополнительный режим для Mi Band 8. Без ключа сопряжения подключение недоступно; поддержка других моделей не подтверждена.",
             )
             AppButton(
                 text = "Настроить Mi Band BLE",

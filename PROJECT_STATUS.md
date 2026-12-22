@@ -42,3 +42,6 @@ Original checkout and working database are unchanged.
 ## HA-V5-01 first slice
 - 33/33 targeted backend, Android 60/60 and assembleDebug PASS. Whole backend before final two targeted refinements: 200 passed, 2 skipped; fixed four invalid baseline test fixtures (form vs JSON and missing required meal_time), not API validation. Final frozen backend suite: 202 passed, 2 skipped (Tesseract missing), 3 existing deprecation warnings.
 - OFF actual Russian search and known barcode succeeded once, provider later returned unavailable through authenticated app API. Explicit external-only search, local suggestions, stable bounded pagination and selected-product resolve. No new paid license or credentials.
+
+## HA-V5-03 first slice
+- Key-free Health Connect-first onboarding guidance and contributor metadata diagnostics are working at code/test level. No automatic Mi Band pairing, no unsupported hardware claims. Android unit/build: 62 passed, 0 failures; manual device writer verification pending.

@@ -12,3 +12,5 @@
 - Health Connect: daily measurements are no longer fabricated workout rows; partial permissions, pagination, manual versioned steps upload, idempotency, ownership, stale/deletion handling and measured calendar/analytics totals added.
 
 - Product catalog: cache and rate limits for existing OFF, normalized explicit nutrients, RU local casefold search, bounded pagination, explicit search/selection, truthful unavailable state; obsolete test request fixtures corrected.
+
+- Wearable setup: Health Connect-first guidance, explicit contributor-app diagnostics and clear experimental BLE label; no claims of paired hardware.
