@@ -1,0 +1,407 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Receptoria M04 server contract",
+    "version": "1.0.0-pre",
+    "description": "Draft implementation contract. Server-only; HealthApp sends only a pseudonymous reference. Receptoria is the single source of link status. Separate Telegram-side confirmation is required. No credentials in recipe navigation links. Production/staging configuration and real acceptance are separate."
+  },
+  "servers": [
+    {
+      "url": "/api/integration/v1"
+    }
+  ],
+  "paths": {
+    "/links/start": {
+      "post": {
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkTicket"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated service"
+          },
+          "404": {
+            "description": "Unavailable link or recipe"
+          },
+          "409": {
+            "description": "Link conflict"
+          },
+          "410": {
+            "description": "Expired ticket"
+          },
+          "422": {
+            "description": "Invalid input"
+          },
+          "503": {
+            "description": "Disabled or temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthRef"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/links/status": {
+      "get": {
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated service"
+          },
+          "404": {
+            "description": "Unavailable link or recipe"
+          },
+          "409": {
+            "description": "Link conflict"
+          },
+          "410": {
+            "description": "Expired ticket"
+          },
+          "422": {
+            "description": "Invalid input"
+          },
+          "503": {
+            "description": "Disabled or temporarily unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "health_ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ]
+      }
+    },
+    "/links/revoke": {
+      "post": {
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated service"
+          },
+          "404": {
+            "description": "Unavailable link or recipe"
+          },
+          "409": {
+            "description": "Link conflict"
+          },
+          "410": {
+            "description": "Expired ticket"
+          },
+          "422": {
+            "description": "Invalid input"
+          },
+          "503": {
+            "description": "Disabled or temporarily unavailable"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthRef"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/recipes/{recipe_id}": {
+      "get": {
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recipe"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthenticated service"
+          },
+          "404": {
+            "description": "Unavailable link or recipe"
+          },
+          "409": {
+            "description": "Link conflict"
+          },
+          "410": {
+            "description": "Expired ticket"
+          },
+          "422": {
+            "description": "Invalid input"
+          },
+          "503": {
+            "description": "Disabled or temporarily unavailable"
+          }
+        },
+        "parameters": [
+          {
+            "name": "recipe_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            }
+          },
+          {
+            "name": "health_ref",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "serviceBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "HealthRef": {
+        "type": "object",
+        "required": [
+          "health_ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "health_ref": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        }
+      },
+      "LinkStatus": {
+        "type": "object",
+        "required": [
+          "linked"
+        ],
+        "properties": {
+          "linked": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LinkTicket": {
+        "type": "object",
+        "required": [
+          "ticket",
+          "expires_at"
+        ],
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{22,58}$"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "Ingredient": {
+        "type": "object",
+        "required": [
+          "name",
+          "amount",
+          "unit"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 400
+          },
+          "amount": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "NutritionPerServing": {
+        "type": "object",
+        "required": [
+          "source",
+          "estimated"
+        ],
+        "properties": {
+          "calories": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "protein_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "fat_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "carbs_g": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "source": {
+            "type": "string"
+          },
+          "estimated": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Recipe": {
+        "type": "object",
+        "required": [
+          "recipe_id",
+          "version",
+          "title",
+          "servings",
+          "ingredients",
+          "steps",
+          "updated_at"
+        ],
+        "properties": {
+          "recipe_id": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "servings": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "exclusiveMinimum": 0
+          },
+          "ingredients": {
+            "type": "array",
+            "maxItems": 300,
+            "items": {
+              "$ref": "#/components/schemas/Ingredient"
+            }
+          },
+          "steps": {
+            "type": "array",
+            "maxItems": 300,
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "nutrition_per_serving": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NutritionPerServing"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

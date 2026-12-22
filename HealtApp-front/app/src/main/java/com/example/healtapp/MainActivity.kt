@@ -1,6 +1,11 @@
 package com.example.healtapp
 
 import android.Manifest
+import android.content.Intent
+import com.example.healtapp.features.receptoria.receptoriaRecipeFromUrl
+import com.example.healtapp.features.receptoria.validRecipeId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -19,6 +24,33 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    private val pendingRecipe = MutableStateFlow<String?>(null)
+    val pendingReceptoriaRecipe = pendingRecipe.asStateFlow()
+
+    fun retainRecipeAfterLogin(recipeId: String?) {
+        if (recipeId != null && validRecipeId(recipeId)) pendingRecipe.value = recipeId
+    }
+
+    fun consumeRecipe(recipeId: String) {
+        if (pendingRecipe.value == recipeId) pendingRecipe.value = null
+    }
+
+    private fun acceptRecipeIntent(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            retainRecipeAfterLogin(receptoriaRecipeFromUrl(intent.dataString))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptRecipeIntent(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("m04_pending_recipe", pendingRecipe.value)
+        super.onSaveInstanceState(outState)
+    }
     @Inject
     lateinit var realtimeUpdatesClient: RealtimeUpdatesClient
 
@@ -30,6 +62,8 @@ class MainActivity : ComponentActivity() {
         // и так обязательно при targetSdk 35, здесь выравниваем поведение и для старых версий.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) acceptRecipeIntent(intent)
+        else retainRecipeAfterLogin(savedInstanceState.getString("m04_pending_recipe"))
 
         QuickLogShortcuts.register(this)
         GentleMode.init(this)

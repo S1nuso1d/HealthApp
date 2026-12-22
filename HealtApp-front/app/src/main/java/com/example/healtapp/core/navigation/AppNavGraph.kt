@@ -34,6 +34,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.BuildConfig
+import com.example.healtapp.MainActivity
+import com.example.healtapp.features.receptoria.ReceptoriaLinkScreen
+import com.example.healtapp.features.receptoria.ReceptoriaRecipeScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.ui.animation.AppNavTransitions
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
@@ -96,6 +100,9 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val needsTunnel by syncViewModel.needsTunnel.collectAsStateWithLifecycle()
 
     val activity = LocalContext.current as ComponentActivity
+    val mainActivity = activity as? MainActivity
+    val fallbackRecipeFlow = remember { MutableStateFlow<String?>(null) }
+    val pendingRecipe by (mainActivity?.pendingReceptoriaRecipe ?: fallbackRecipeFlow).collectAsStateWithLifecycle()
     LaunchedEffect(activity.intent) {
         val route = activity.intent.getStringExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE) ?: return@LaunchedEffect
         activity.intent.removeExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE)
@@ -123,6 +130,9 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     LaunchedEffect(navController) {
         AppRefreshBus.sessionExpired.collectLatest {
             val loginRoute = NavRoutes.Login.route
+            if (navController.currentDestination?.route == NavRoutes.ReceptoriaRecipe.route) {
+                mainActivity?.retainRecipeAfterLogin(navController.currentBackStackEntry?.arguments?.getString("recipeId"))
+            }
             if (navController.currentDestination?.route != loginRoute) {
                 navController.navigate(loginRoute) {
                     popUpTo(navController.graph.id) {
@@ -137,6 +147,18 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val bottomBarRoutes = AppDestinations.bottomNavItems.map { it.route }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    LaunchedEffect(pendingRecipe, currentRoute) {
+        val id = pendingRecipe ?: return@LaunchedEffect
+        if (currentRoute != null && currentRoute !in setOf(
+            NavRoutes.Splash.route, NavRoutes.Login.route, NavRoutes.Register.route,
+            NavRoutes.ForgotPassword.route, NavRoutes.RegisterSetup.route, NavRoutes.Onboarding.route
+        )) {
+            val same = currentRoute == NavRoutes.ReceptoriaRecipe.route &&
+                navBackStackEntry?.arguments?.getString("recipeId") == id
+            if (!same) navController.navigate(NavRoutes.ReceptoriaRecipe.route(id))
+            mainActivity?.consumeRecipe(id)
+        }
+    }
     LaunchedEffect(currentRoute) {
         // QA app has a distinct package and fixed isolated backend. Never bypass login.
         if (BuildConfig.UI_AUDIT && currentRoute == NavRoutes.Dashboard.route) {
@@ -391,7 +413,18 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                 IntegrationsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenMiBandBle = { navController.navigate(NavRoutes.MiBandBle.route) },
+                    onOpenReceptoria = { navController.navigate(NavRoutes.ReceptoriaLink.route) },
                 )
+            }
+            composable(NavRoutes.ReceptoriaLink.route) {
+                ReceptoriaLinkScreen(onBack = { navController.popBackStack() },
+                    onRecipe = { id -> navController.navigate(NavRoutes.ReceptoriaRecipe.route(id)) })
+            }
+            composable(NavRoutes.ReceptoriaRecipe.route,
+                arguments = listOf(navArgument("recipeId") { type = NavType.StringType })) { entry ->
+                val id = entry.arguments?.getString("recipeId").orEmpty()
+                ReceptoriaRecipeScreen(id, onBack = { navController.popBackStack() },
+                    onConnect = { navController.navigate(NavRoutes.ReceptoriaLink.route) { launchSingleTop = true } })
             }
             composable(NavRoutes.MiBandBle.route) {
                 MiBandConnectionScreen(onBack = { navController.popBackStack() })

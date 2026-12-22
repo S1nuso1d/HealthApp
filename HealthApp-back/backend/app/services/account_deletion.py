@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import logging
 
 from sqlalchemy.orm import Session
 
@@ -70,6 +71,18 @@ def _delete_media_file(media_url: str | None) -> None:
 def delete_user_and_related_data(db: Session, user_id: int) -> None:
     """Удаляет все строки, ссылающиеся на пользователя, затем самого пользователя."""
     lock_diary_owner(db, user_id)
+    # Explicit account deletion also revokes the integration when reachable.
+    # An unavailable peer must not prevent local erasure; the random local ref
+    # is deleted below, and Receptoria's owner-side revoke remains available.
+    if settings.RECEPTORIA_ENABLED:
+        from fastapi import HTTPException
+        from app.services import receptoria_client
+        try:
+            ref = receptoria_client.account_ref(db, user_id)
+            if ref:
+                receptoria_client.revoke(ref)
+        except HTTPException:
+            logging.getLogger(__name__).warning("Receptoria revoke deferred during account deletion")
     delete_avatar_file(user_id)
 
     # Общий каталог продуктов принадлежит всем: сами карточки остаются (в них нет личных данных),

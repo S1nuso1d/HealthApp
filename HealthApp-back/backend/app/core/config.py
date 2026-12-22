@@ -124,6 +124,13 @@ class Settings:
     # Локальная таймзона для советов ИИ (сон, вода, активность по времени суток)
     APP_TIMEZONE: str = os.getenv("APP_TIMEZONE", "Europe/Moscow")
 
+    # Receptoria: server-only, disabled by default; separate opt-in for diary writes.
+    RECEPTORIA_ENABLED: bool = _env_bool("RECEPTORIA_ENABLED", False)
+    RECEPTORIA_IMPORT_ENABLED: bool = _env_bool("RECEPTORIA_IMPORT_ENABLED", False)
+    RECEPTORIA_BASE_URL: str = _env_strip("RECEPTORIA_BASE_URL")
+    RECEPTORIA_SERVICE_TOKEN: str = _env_strip("RECEPTORIA_SERVICE_TOKEN")
+    RECEPTORIA_BOT_USERNAME: str = _env_strip("RECEPTORIA_BOT_USERNAME")
+
     # FatSecret Platform (OAuth 1.0) — ключи приложения с https://platform.fatsecret.com/api/
     # Публичные методы (foods.search и т.д.) подписываются только consumer key/secret.
     FATSECRET_CONSUMER_KEY: str = _env_strip("FATSECRET_CONSUMER_KEY")

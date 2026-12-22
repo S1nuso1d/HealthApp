@@ -39,6 +39,7 @@ import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
 import com.example.healtapp.data.healthconnect.stepWriterLabel
 import com.example.healtapp.features.settings.presentation.IntegrationsViewModel
+import com.example.healtapp.features.receptoria.ReceptoriaEntry
 import com.example.healtapp.features.settings.ui.components.SettingsInfoText
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -49,6 +50,7 @@ fun IntegrationsScreen(
     onOpenMiBandBle: () -> Unit = {},
     registrationMode: Boolean = false,
     onContinueToApp: (() -> Unit)? = null,
+    onOpenReceptoria: (() -> Unit)? = null,
 ) {
     val viewModel: IntegrationsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -95,6 +97,8 @@ fun IntegrationsScreen(
     ) {
         uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
         uiState.message?.let { FeatureInlineNotice(text = it) }
+
+        if (!registrationMode && onOpenReceptoria != null) ReceptoriaEntry(onOpen = onOpenReceptoria)
 
         FeatureCollapsibleCard(
             title = "Health Connect",

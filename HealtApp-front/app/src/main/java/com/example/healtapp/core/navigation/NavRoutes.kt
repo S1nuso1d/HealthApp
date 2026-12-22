@@ -22,6 +22,10 @@ sealed class NavRoute(val route: String) {
     data object DataImport : NavRoute("data_import")
     data object Integrations : NavRoute("integrations")
     data object MiBandBle : NavRoute("miband_ble")
+    data object ReceptoriaLink : NavRoute("receptoria_link")
+    data object ReceptoriaRecipe : NavRoute("receptoria_recipe/{recipeId}") {
+        fun route(recipeId: String) = "receptoria_recipe/$recipeId"
+    }
     data object GoalsCalendar : NavRoute("goals_calendar")
     data object ServerConnection : NavRoute("server_connection")
     data object HealthVitals : NavRoute("health_vitals")
@@ -66,6 +70,8 @@ object NavRoutes {
     val DataImport = NavRoute.DataImport
     val Integrations = NavRoute.Integrations
     val MiBandBle = NavRoute.MiBandBle
+    val ReceptoriaLink = NavRoute.ReceptoriaLink
+    val ReceptoriaRecipe = NavRoute.ReceptoriaRecipe
     val GoalsCalendar = NavRoute.GoalsCalendar
     val ServerConnection = NavRoute.ServerConnection
     val HealthVitals = NavRoute.HealthVitals

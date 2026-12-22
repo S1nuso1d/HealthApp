@@ -7,8 +7,30 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Query
+import retrofit2.http.Path
+import retrofit2.http.Header
+import com.example.healtapp.features.receptoria.*
 
 interface IntegrationsApi {
+    @GET("integrations/receptoria/status")
+    suspend fun receptoriaStatus(): RecipeLinkStatus
+
+    @POST("integrations/receptoria/link/start")
+    suspend fun receptoriaStart(): RecipeLinkStart
+
+    @POST("integrations/receptoria/link/revoke")
+    suspend fun receptoriaRevoke(): RecipeLinkStatus
+
+    @GET("integrations/receptoria/recipes/{id}")
+    suspend fun receptoriaRecipe(@Path("id") id: String): RecipeCard
+
+    @POST("integrations/receptoria/recipes/{id}/preview")
+    suspend fun receptoriaPreview(@Path("id") id: String, @Body body: RecipePortion): RecipePreview
+
+    @POST("integrations/receptoria/recipes/{id}/import")
+    suspend fun receptoriaImport(@Path("id") id: String, @Header("Idempotency-Key") key: String,
+                                 @Body body: RecipeImport): com.example.healtapp.data.network.dto.meal.MealDto
+
 
     @POST("integrations/fatsecret/link")
     suspend fun linkFatSecret(@Body body: FatSecretLinkDto): Map<String, String>
