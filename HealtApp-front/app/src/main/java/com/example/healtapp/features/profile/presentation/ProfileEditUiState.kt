@@ -6,6 +6,7 @@ import com.example.healtapp.data.preferences.WeightEntry
 
 data class ProfileEditUiState(
     val isLoading: Boolean = true,
+    val hasLoadedProfile: Boolean = false,
     val isSaving: Boolean = false,
     val isUploadingAvatar: Boolean = false,
     val error: String? = null,
@@ -50,3 +51,6 @@ data class ProfileEditUiState(
     val weightHistory: List<WeightEntry> = emptyList(),
     val weightWeeklyReminder: String? = null,
 )
+
+internal val ProfileEditUiState.canEditSocialProfile: Boolean
+    get() = hasLoadedProfile && !isLoading && !isSaving && !isUploadingAvatar

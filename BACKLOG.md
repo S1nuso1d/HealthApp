@@ -122,3 +122,6 @@
 - [x] Selected OpenFreeMap + MapLibre, user approved public online mode. No CARTO key required.
 
 - [ ] Production map readiness: verify real GPS workout, device/network failure behavior, provider availability without VPN, data disclosure policy and capacity; no SLA for free public maps. Optional offline tile download not implemented.
+
+- [x] Iteration 22: shared dated nutrition cards, centered headers, private editor shared with ordinary profile, remove duplicate profile community entry.
+- [ ] Physical acceptance: editable profile save and cross-view refresh with disposable account, dated nutrition empty/partial data and past-date edit/queue behavior.

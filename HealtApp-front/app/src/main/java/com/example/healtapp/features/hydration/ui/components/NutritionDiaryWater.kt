@@ -22,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.data.network.dto.hydration.HydrationDto
@@ -30,6 +29,7 @@ import com.example.healtapp.features.hydration.presentation.HydrationUiState
 import com.example.healtapp.features.nutrition.presentation.nutritionHistoryMayBeIncomplete
 import com.example.healtapp.features.nutrition.presentation.nutritionRecordDate
 import com.example.healtapp.features.nutrition.presentation.nutritionRecordTime
+import com.example.healtapp.features.nutrition.presentation.nutritionSummaryWaterMl
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -57,26 +57,27 @@ internal fun NutritionDiaryWater(
     var amountText by remember(date) { mutableStateOf("") }
     val canWrite = !date.isAfter(today) && !state.savingWater && !state.diaryHistorySaving
 
-    AppCard {
-        Text("Вода", style = MaterialTheme.typography.titleMedium)
-        Text(
-            text = when {
-                historyIncomplete -> "За эту дату загружена не вся история воды"
-                records != null -> "${records.sumOf { it.amount_ml.toLong() }} мл"
-                state.diaryHistoryLoading -> "Загружаем записи…"
-                else -> "Нет подтверждённых данных о воде"
-            },
-            style = MaterialTheme.typography.bodyLarge,
+    if (date == today) {
+        NutritionWaterCard(state, onChoose = onAdd, actionAllowed = canWrite)
+    } else {
+        NutritionWaterCard(
+            confirmedMl = nutritionSummaryWaterMl(records?.map { it.amount_ml }, !historyIncomplete),
+            target = state.diaryReferenceTarget ?: 0,
+            isLoading = records == null && state.diaryHistoryLoading,
+            enabled = canWrite,
+            onChoose = onAdd,
+            pendingMessage = if (pendingMl > 0) "Ожидает синхронизации: +$pendingMl мл" else null,
+            error = state.diaryHistoryLoadError,
+            unavailableMessage = if (historyIncomplete) "За эту дату загружена не вся история воды"
+                else "Нет подтверждённых данных о воде",
+            compareToCurrentGoal = true,
         )
-        if (pendingMl > 0) Text(
-            "Ожидает синхронизации: +$pendingMl мл",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall,
-        )
-        state.diaryHistoryLoadError?.let {
-            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (state.diaryHistoryLoadError != null) {
             TextButton(onClick = onRetry, enabled = !state.diaryHistoryLoading) { Text("Повторить") }
         }
+    }
+    if (records.orEmpty().isNotEmpty()) AppCard {
+        Text("Записи воды", style = MaterialTheme.typography.titleSmall)
         records.orEmpty().sortedBy { nutritionRecordTime(it.record_time) }.forEach { record ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val time = nutritionRecordTime(record.record_time)?.format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -98,7 +99,6 @@ internal fun NutritionDiaryWater(
                 }
             }
         }
-        AppButton("Добавить воду", onAdd, isSecondary = true, enabled = canWrite)
     }
 
     editing?.let { record ->

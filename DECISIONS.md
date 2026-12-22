@@ -49,3 +49,5 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 - Iteration 7: Health Connect opt-in is bound to the login generation and API origin, not inherited from OS grant; new login/revoke invalidates old reads. Never publish direct device steps to widgets or wear snapshots. Receipt lifetime remains 14 days; queue auto replay restricted to a conservative 12-day age, unknown/expired actions retained for manual verification, not deleted or regenerated.
 
 - Iteration 8: legacy overview today-inclusive, comparison separately two completed equal UTC windows, threshold max(2,ceil(days/2)). Only owner observed records count, no empty summary or partial calories as daily total. Mini App read-only cooking status; bot remains sole writer for timer controls.
+
+- Iteration 22: one private owner profile editor across app and community, only existing personal-save payload; no second account store or public demographic fields. Historical Nutrition reuses today design, compares only against explicitly identified current goals, keeps selected-date record totals and unknown coverage distinct.

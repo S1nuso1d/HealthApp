@@ -1,7 +1,7 @@
 package com.example.healtapp.core.navigation
 
 internal val socialTabRoutes = setOf(NavRoutes.Timeline.route, NavRoutes.Friends.route, NavRoutes.Clubs.route, NavRoutes.OwnSocialProfile.route)
-internal val socialDetailRoutes = setOf(NavRoutes.ClubDetail.route, NavRoutes.ClubMembers.route, NavRoutes.ClubSettings.route, NavRoutes.FriendProfile.route)
+internal val socialDetailRoutes = setOf(NavRoutes.ClubDetail.route, NavRoutes.ClubMembers.route, NavRoutes.ClubSettings.route, NavRoutes.FriendProfile.route, NavRoutes.OwnSocialProfileEdit.route)
 internal val socialScreenRoutes = socialTabRoutes + socialDetailRoutes
 
 /** Detail tabs return to a single social root, preserving the non-social parent. */

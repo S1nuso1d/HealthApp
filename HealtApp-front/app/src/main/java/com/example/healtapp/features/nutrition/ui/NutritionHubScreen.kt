@@ -123,6 +123,7 @@ fun NutritionHubScreen(
                 AppScreen(
                     title = title,
                     subtitle = subtitle,
+                    centerTitle = tab == 0,
                     headerLeading = {
                         val accent = if (tab == 2) areaWaterColor() else areaFoodColor()
                         Surface(shape = RoundedCornerShape(Dimens.RadiusS), color = accent.copy(alpha = 0.13f)) {

@@ -6,6 +6,7 @@ import com.example.healtapp.data.preferences.HydrationPrefs
 data class HydrationUiState(
     val confirmedWaterToday: Int? = null,
     val target: Int = 2500,
+    val diaryReferenceTarget: Int? = null,
     val todayRecords: List<HydrationDto> = emptyList(),
     val diaryHistory: List<HydrationDto>? = null,
     val diaryHistoryLoading: Boolean = false,

@@ -216,6 +216,7 @@ private fun ActivityScreenBody(
         ) {
             AppScreen(
                 title = "Активность",
+                centerTitle = true,
                 headerLeading = {
                     Box {
                         IconButton(

@@ -34,10 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Medication
 import androidx.compose.material.icons.filled.Notifications
@@ -130,9 +127,6 @@ fun ProfileScreen(
     onOpenServerConnection: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenAchievements: () -> Unit = {},
-    onOpenCommunity: () -> Unit = {},
-    onOpenFriends: () -> Unit = {},
-    onOpenClubs: () -> Unit = {},
     onOpenPills: () -> Unit = {},
     onOpenCycle: () -> Unit = {},
     onLogout: () -> Unit = {},
@@ -178,6 +172,12 @@ fun ProfileScreen(
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showGuide by remember { mutableStateOf(false) }
     var showSaveSuccessAnim by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewModel) {
+        if (!uiState.isLoading && !uiState.isSaving &&
+            !showProfileDataSheet && !showGoalsSheet && !showDietSheet && !showPasswordSheet
+        ) viewModel.load()
+    }
 
     LaunchedEffect(Unit) {
         showGuide = FeatureGuidePrefs.shouldShow(context, FeatureGuideScreen.Profile)
@@ -291,6 +291,7 @@ fun ProfileScreen(
     }
 
     var page by rememberSaveable { mutableStateOf("home") }
+    LaunchedEffect(Unit) { if (page == "community") page = "home" }
     var weightTab by rememberSaveable { mutableStateOf(0) }
     var weightPeriod by rememberSaveable { mutableStateOf(30) }
     var weightPeriodMenu by remember { mutableStateOf(false) }
@@ -320,7 +321,6 @@ fun ProfileScreen(
                     "body" -> "Показатели здоровья"
                     "weight" -> "Вес"
                     "health" -> "Здоровье"
-                    "community" -> "Сообщество"
                     else -> "Профиль"
                 }, Modifier.weight(1f), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -409,7 +409,6 @@ fun ProfileScreen(
                     ProfileSectionTitle("Связь и прогресс")
                     AppCard {
                         ProfileNavLink(Icons.Filled.Watch, "Устройства и интеграции", onClick = onOpenIntegrations, showDivider = false, grouped = true)
-                        ProfileNavLink(Icons.Filled.Group, "Сообщество", onClick = { page = "community" }, showDivider = false, grouped = true)
                         ProfileNavLink(Icons.Filled.EmojiEvents, "Достижения", onClick = onOpenAchievements, showDivider = false, grouped = true)
                     }
                     ProfileSectionTitle("Персонализация")
@@ -432,7 +431,6 @@ fun ProfileScreen(
                 "body" -> ProfileBodyStatsCard(heightCm = uiState.height, weightKg = uiState.weight, weightHistory = uiState.weightHistory, weightWeeklyReminder = uiState.weightWeeklyReminder, age = uiState.age, onOpenWeight = { weightTab = 0; page = "weight" })
                 "weight" -> ProfileWeightDetail(uiState.weight, uiState.weightHistory, uiState.height, uiState.age, weightTab, { weightTab = it }, weightPeriod)
                 "health" -> ProfileHealthTab(uiState, onOpenPills, onOpenCycle)
-                "community" -> ProfileCircleTab(onOpenCommunity, onOpenFriends, onOpenClubs)
             }
         }
 
@@ -611,37 +609,6 @@ private fun ProfileHealthTab(
                 showDivider = false,
             )
         }
-    }
-}
-
-@Composable
-private fun ProfileCircleTab(
-    onOpenCommunity: () -> Unit,
-    onOpenFriends: () -> Unit,
-    onOpenClubs: () -> Unit,
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ProfileNavLink(
-                icon = Icons.Filled.DynamicFeed,
-                title = "Сообщество",
-                subtitle = "Лента постов, истории и реакции",
-                onClick = onOpenCommunity,
-                showDivider = false,
-            )
-            ProfileNavLink(
-                icon = Icons.Filled.Group,
-                title = "Друзья",
-                subtitle = "Поиск, заявки и челлендж",
-                onClick = onOpenFriends,
-                showDivider = false,
-            )
-            ProfileNavLink(
-                icon = Icons.Filled.Groups,
-                title = "Каналы",
-                subtitle = "Обсуждения, опросы и достижения",
-                onClick = onOpenClubs,
-                showDivider = false,
-            )
     }
 }
 

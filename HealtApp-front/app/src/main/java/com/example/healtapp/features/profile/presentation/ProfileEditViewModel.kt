@@ -182,6 +182,7 @@ class ProfileEditViewModel @Inject constructor(
                 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
+                    hasLoadedProfile = true,
                     error = null,
                     firstName = profile.first_name.orEmpty(),
                     lastName = profile.last_name.orEmpty(),

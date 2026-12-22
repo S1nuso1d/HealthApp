@@ -25,6 +25,14 @@ import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
 import retrofit2.HttpException
 
+internal fun profileRelationshipLabel(isSelf: Boolean, isFriend: Boolean, isBlocked: Boolean): String? =
+    when {
+        isSelf -> null
+        isBlocked -> "Заблокирован"
+        isFriend -> "В друзьях"
+        else -> null
+    }
+
 data class FriendProfileUiState(
     val isLoading: Boolean = true,
     val error: String? = null,

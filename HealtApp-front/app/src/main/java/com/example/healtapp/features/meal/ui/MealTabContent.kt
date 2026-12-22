@@ -4,13 +4,11 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.key
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.res.stringResource
-import com.example.healtapp.R
 import com.example.healtapp.core.common.LocaleRu
 import com.example.healtapp.data.preferences.GentleMode
 import com.example.healtapp.features.hydration.ui.components.NutritionDiaryWater
 import com.example.healtapp.features.nutrition.presentation.nutritionHistoryMayBeIncomplete
-import com.example.healtapp.features.nutrition.presentation.nutritionMetricTotal
+import com.example.healtapp.features.nutrition.presentation.nutritionSummaryMetric
 import com.example.healtapp.features.nutrition.presentation.nutritionRecordDate
 import com.example.healtapp.features.nutrition.presentation.nutritionRecordTime
 import java.time.format.DateTimeFormatter
@@ -259,12 +257,20 @@ private fun MealTabContentBody(
         editCaf = formatMealNumber(meal.caffeine_mg)
     }
 
-    val kcalProgress =
-        if (mealUiState.caloriesTarget > 0) {
-            (mealUiState.dayCaloriesTotal / mealUiState.caloriesTarget.toFloat()).coerceIn(0f, 1.15f)
-        } else {
-            0f
-        }
+    val incompleteHistory = remember(mealUiState.mealHistory, diaryDate, todaySelected) {
+        !todaySelected && nutritionHistoryMayBeIncomplete(diaryDate, mealUiState.mealHistory.map { it.meal_time })
+    }
+    val completeHistory = mealUiState.mealHistoryLoaded && !incompleteHistory
+    val summaryStatus = when {
+        todaySelected -> null
+        incompleteHistory -> "За эту дату загружена не вся история. Итоги недоступны."
+        mealUiState.mealHistoryLoadError != null -> mealUiState.mealHistoryLoadError
+        !completeHistory -> "Загружаем записи…"
+        selectedMeals.isEmpty() -> "Записей нет"
+        selectedMeals.any { it.calories == null || it.protein_g == null || it.fat_g == null || it.carbs_g == null } ->
+            "Некоторые показатели не заполнены; для них сумма недоступна."
+        else -> null
+    }
 
     MealNutritionTargetsSheet(
         visible = showTargetsSheet,
@@ -327,28 +333,25 @@ private fun MealTabContentBody(
                 }
             }
         }
-        if (!todaySelected) {
-            Text("Новые записи: завтрак — 08:00, обед — 13:00, перекус — 16:00, ужин — 19:00. Вода — по текущему времени на выбранную дату.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val incomplete = remember(mealUiState.mealHistory, diaryDate) {
-                nutritionHistoryMayBeIncomplete(diaryDate, mealUiState.mealHistory.map { it.meal_time })
-            }
-            HistoricalMealSummary(selectedMeals, mealUiState.isLoading, mealUiState.mealHistoryLoaded,
-                incomplete, mealUiState.mealHistoryLoadError, gentle)
-        }
-        if (todaySelected) MealNutritionSummaryCard(
-            caloriesConsumed = mealUiState.dayCaloriesTotal,
+        MealNutritionSummaryCard(
+            caloriesConsumed = if (todaySelected) mealUiState.dayCaloriesTotal
+                else nutritionSummaryMetric(selectedMeals.map { it.calories }, completeHistory)?.toInt(),
             caloriesTarget = mealUiState.caloriesTarget,
-            proteinConsumed = mealUiState.dayProteinTotal,
+            proteinConsumed = if (todaySelected) mealUiState.dayProteinTotal
+                else nutritionSummaryMetric(selectedMeals.map { it.protein_g }, completeHistory),
             proteinTarget = mealUiState.targetProteinG,
-            fatConsumed = mealUiState.dayFatTotal,
+            fatConsumed = if (todaySelected) mealUiState.dayFatTotal
+                else nutritionSummaryMetric(selectedMeals.map { it.fat_g }, completeHistory),
             fatTarget = mealUiState.targetFatG,
-            carbsConsumed = mealUiState.dayCarbsTotal,
+            carbsConsumed = if (todaySelected) mealUiState.dayCarbsTotal
+                else nutritionSummaryMetric(selectedMeals.map { it.carbs_g }, completeHistory),
             carbsTarget = mealUiState.targetCarbsG,
-            caffeine = mealUiState.dayCaffeineTotal,
-            kcalProgress = kcalProgress,
+            caffeine = if (todaySelected) mealUiState.dayCaffeineTotal
+                else nutritionSummaryMetric(selectedMeals.map { it.caffeine_mg }, completeHistory),
+            isHistorical = !todaySelected,
+            dataStatus = summaryStatus,
             targetsHint = mealUiState.nutritionTargetsHint?.takeUnless { it == "Ваши цели из профиля" },
-            celebrateToken = mealUiState.progressCelebrateToken,
+            celebrateToken = if (todaySelected) mealUiState.progressCelebrateToken else 0,
             onEditTargets = {
                 editTargetCalories = mealUiState.caloriesTarget.toString()
                 editTargetProtein = "%.0f".format(mealUiState.targetProteinG)
@@ -674,45 +677,6 @@ private fun MealTabContentBody(
                     }
                 },
             )
-        }
-    }
-}
-
-@Composable
-private fun HistoricalMealSummary(
-    meals: List<MealDto>,
-    loading: Boolean,
-    loaded: Boolean,
-    incomplete: Boolean,
-    loadError: String?,
-    gentle: Boolean,
-) {
-    AppCard {
-        Text("КБЖУ за день", style = MaterialTheme.typography.titleMedium)
-        if (gentle) {
-            Text(stringResource(R.string.gentle_meals_hidden), style = MaterialTheme.typography.bodySmall)
-        } else if (incomplete || !loaded || meals.isEmpty()) {
-            Text(
-                when {
-                    incomplete -> "За эту дату загружена не вся история. Итоги недоступны."
-                    loadError != null -> loadError
-                    loading || !loaded -> "Загружаем записи…"
-                    else -> "Записей нет"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            fun total(values: List<Float?>): String =
-                nutritionMetricTotal(values)?.let { "%.0f".format(it) } ?: "—"
-
-            Text("${total(meals.map { it.calories })} ккал", style = MaterialTheme.typography.titleLarge)
-            Text("Б ${total(meals.map { it.protein_g })} · Ж ${total(meals.map { it.fat_g })} · У ${total(meals.map { it.carbs_g })} г",
-                style = MaterialTheme.typography.bodyMedium)
-            if (meals.any { it.calories == null || it.protein_g == null || it.fat_g == null || it.carbs_g == null }) {
-                Text("Некоторые показатели не заполнены; для них сумма недоступна.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }

@@ -47,3 +47,9 @@ internal fun nutritionHistoryMayBeIncomplete(
     val oldest = timestamps.mapNotNull { nutritionRecordDate(it) }.minOrNull() ?: return true
     return !date.isAfter(oldest)
 }
+
+internal fun nutritionSummaryMetric(values: List<Float?>, completeHistory: Boolean): Float? =
+    if (completeHistory) nutritionMetricTotal(values) else null
+
+internal fun nutritionSummaryWaterMl(amounts: List<Int>?, completeHistory: Boolean): Long? =
+    if (completeHistory) amounts?.sumOf { it.toLong() } else null

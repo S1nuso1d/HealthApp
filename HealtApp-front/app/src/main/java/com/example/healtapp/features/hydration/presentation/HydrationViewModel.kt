@@ -83,14 +83,10 @@ class HydrationViewModel @Inject constructor(
                 if (it is kotlinx.coroutines.CancellationException) throw it
             }
 
-            val waterTarget = recoveryModePrefs.waterTarget(
-                profileRepository.getMyProfile()
-                    .getOrNull()
-                    ?.target_water_ml
-                    ?.toInt()
-                    ?.takeIf { it > 0 }
-                    ?: 2500,
-            ) + workoutWaterBoostPrefs.extraMlToday()
+            val referenceTarget = profileRepository.getMyProfile().getOrNull()
+                ?.target_water_ml?.toInt()?.takeIf { it > 0 }
+            val waterTarget = recoveryModePrefs.waterTarget(referenceTarget ?: 2500) + workoutWaterBoostPrefs.extraMlToday()
+            _uiState.update { it.copy(diaryReferenceTarget = referenceTarget) }
 
             val result = repository.getTodayHydrationSummary()
 

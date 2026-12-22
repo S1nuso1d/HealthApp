@@ -41,16 +41,17 @@ import com.example.healtapp.core.ui.theme.heroContentColor
 
 @Composable
 fun MealNutritionSummaryCard(
-    caloriesConsumed: Int,
+    caloriesConsumed: Int?,
     caloriesTarget: Int,
-    proteinConsumed: Float,
+    proteinConsumed: Float?,
     proteinTarget: Float,
-    fatConsumed: Float,
+    fatConsumed: Float?,
     fatTarget: Float,
-    carbsConsumed: Float,
+    carbsConsumed: Float?,
     carbsTarget: Float,
-    caffeine: Float,
-    kcalProgress: Float,
+    caffeine: Float?,
+    isHistorical: Boolean = false,
+    dataStatus: String? = null,
     targetsHint: String? = null,
     celebrateToken: Int = 0,
     onEditTargets: () -> Unit,
@@ -73,33 +74,49 @@ fun MealNutritionSummaryCard(
             }
         } else {
             AppCard(modifier = Modifier.progressCelebrateEffect(celebrateToken)) {
-                val remaining = caloriesTarget - caloriesConsumed
+                val remaining = caloriesConsumed?.let { caloriesTarget - it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        val value = if (caloriesTarget > 0) kotlin.math.abs(remaining) else caloriesConsumed
+                        val value = if (caloriesTarget > 0) remaining?.let { kotlin.math.abs(it) } else caloriesConsumed
                         Text(
-                            if (remaining < 0 && caloriesTarget > 0) "+$value ккал" else "$value ккал",
+                            when {
+                                value == null -> "— ккал"
+                                remaining != null && remaining < 0 && caloriesTarget > 0 -> "+$value ккал"
+                                else -> "$value ккал"
+                            },
                             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            if (caloriesTarget > 0) "Съедено $caloriesConsumed из $caloriesTarget ккал" else stringResource(R.string.meal_no_target),
+                            when {
+                                caloriesConsumed == null -> "Нет подтверждённого итога по калориям"
+                                caloriesTarget > 0 -> "Съедено $caloriesConsumed из $caloriesTarget ккал"
+                                else -> stringResource(R.string.meal_no_target)
+                            },
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    if (caloriesTarget > 0) ProgressRing(
-                        progress = kcalProgress, text = "${(caloriesConsumed * 100f / caloriesTarget).toInt()}%", color = areaFoodColor(),
+                    if (caloriesTarget > 0 && caloriesConsumed != null) ProgressRing(
+                        progress = (caloriesConsumed / caloriesTarget.toFloat()).coerceIn(0f, 1.15f),
+                        text = "${(caloriesConsumed * 100f / caloriesTarget).toInt()}%",
+                        color = areaFoodColor(),
                     )
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    MacroChip("Белки", proteinConsumed.toInt(), proteinTarget.toInt(), "г", Modifier.weight(1f))
-                    MacroChip("Жиры", fatConsumed.toInt(), fatTarget.toInt(), "г", Modifier.weight(1f))
-                    MacroChip("Углеводы", carbsConsumed.toInt(), carbsTarget.toInt(), "г", Modifier.weight(1f))
+                    MacroChip("Белки", proteinConsumed?.toInt(), proteinTarget.toInt(), "г", Modifier.weight(1f))
+                    MacroChip("Жиры", fatConsumed?.toInt(), fatTarget.toInt(), "г", Modifier.weight(1f))
+                    MacroChip("Углеводы", carbsConsumed?.toInt(), carbsTarget.toInt(), "г", Modifier.weight(1f))
                 }
+                if (isHistorical && (caloriesTarget > 0 || proteinTarget > 0f || fatTarget > 0f || carbsTarget > 0f)) {
+                    Text("Сравнение с текущими целями", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                dataStatus?.let { Text(it, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
-            if (caffeine > 0f) {
+            if (caffeine != null && caffeine > 0f) {
                 Text(
                     text = stringResource(R.string.meal_caffeine, caffeine.toInt()),
                     style = MaterialTheme.typography.bodySmall,
@@ -120,15 +137,21 @@ fun MealNutritionSummaryCard(
 @Composable
 private fun MacroChip(
     label: String,
-    consumed: Int,
+    consumed: Int?,
     target: Int,
     unit: String,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(if (target > 0) "$consumed/$target $unit" else "$consumed $unit", style = MaterialTheme.typography.labelLarge)
-        if (target > 0) com.example.healtapp.core.ui.design.AnimatedProgressBar(
+        Text(
+            text = when {
+                target > 0 -> "${consumed ?: "—"}/$target $unit"
+                else -> "${consumed ?: "—"} $unit"
+            },
+            style = MaterialTheme.typography.labelLarge,
+        )
+        if (target > 0 && consumed != null) com.example.healtapp.core.ui.design.AnimatedProgressBar(
             progress = consumed / target.toFloat(), color = areaFoodColor(), height = 4.dp,
             trackColor = areaFoodColor().copy(alpha = 0.14f),
         )

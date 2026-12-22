@@ -44,6 +44,17 @@ class NutritionDiaryDateTest {
         assertEquals(22.5f, nutritionMetricTotal(listOf(2.5f, 20f)) ?: Float.NaN, 0f)
     }
 
+    @Test fun sharedCardAcceptsConfirmedHistoricalValuesAndNeverFabricatesAnIncompleteTotal() {
+        assertEquals(2145f, nutritionSummaryMetric(listOf(480f, 675f, 990f), true) ?: Float.NaN, 0f)
+        assertNull(nutritionSummaryMetric(listOf(480f, 675f, 990f), false))
+        assertNull(nutritionSummaryMetric(listOf(0f, null), true))
+        assertEquals(0f, nutritionSummaryMetric(listOf(0f), true) ?: Float.NaN, 0f)
+        assertEquals(350L, nutritionSummaryWaterMl(listOf(150, 200), true))
+        assertEquals(0L, nutritionSummaryWaterMl(emptyList(), true))
+        assertNull(nutritionSummaryWaterMl(listOf(150, 200), false))
+        assertNull(nutritionSummaryWaterMl(null, true))
+    }
+
     @Test fun saturatedHistoryPageCannotProveOldestDayComplete() {
         val rows = listOf("2026-12-20T12:00:00", "2026-12-19T13:00:00")
         assertFalse(nutritionHistoryMayBeIncomplete(LocalDate.parse("2026-12-19"), rows))

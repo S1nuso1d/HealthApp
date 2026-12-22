@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -66,6 +67,7 @@ import com.example.healtapp.features.activity.presentation.activityTitleFromApi
 import com.example.healtapp.features.profile.ProfileRus
 import com.example.healtapp.features.social.presentation.FriendProfileUiState
 import com.example.healtapp.features.social.presentation.FriendProfileViewModel
+import com.example.healtapp.features.social.presentation.profileRelationshipLabel
 import com.example.healtapp.features.social.presentation.SocialViewModel
 import com.example.healtapp.features.social.ui.components.CommunityComposeSheet
 import com.example.healtapp.core.ui.components.AppButton
@@ -81,12 +83,14 @@ fun OwnSocialProfileScreen(
     onBack: () -> Unit = {},
     onSelectSocialTab: ((String) -> Unit)? = null,
     whiteBottomBar: Boolean = false,
+    onEditProfile: () -> Unit = {},
 ) {
     FriendProfileScreen(
         onBack = onBack,
         onSelectSocialTab = onSelectSocialTab,
         whiteBottomBar = whiteBottomBar,
         ownProfile = true,
+        onEditProfile = onEditProfile,
     )
 }
 
@@ -96,6 +100,7 @@ fun FriendProfileScreen(
     onSelectSocialTab: ((String) -> Unit)? = null,
     whiteBottomBar: Boolean = false,
     ownProfile: Boolean = false,
+    onEditProfile: () -> Unit = {},
 ) {
     val viewModel: FriendProfileViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -115,7 +120,16 @@ fun FriendProfileScreen(
             extraBottomPadding = LocalSocialBottomBarPadding.current,
             scrollStateKey = "${if (ownProfile) "own" else "friend"}_profile_${user?.user_id ?: 0}_$tab",
         ) {
-            if (!ownProfile && user != null && !user.is_self) {
+            if (ownProfile) {
+                SocialSectionHeader(
+                    title = "Мой профиль",
+                    onBack = onBack,
+                    actionIcon = Icons.Filled.Edit,
+                    actionDescription = "Редактировать профиль",
+                    actionEnabled = user?.is_self == true,
+                    onAction = onEditProfile,
+                )
+            } else if (user != null && !user.is_self) {
                 Box(Modifier.fillMaxWidth()) {
                     SocialSectionHeader(
                         title = "Профиль",
@@ -171,7 +185,7 @@ fun FriendProfileScreen(
                     CircularProgressIndicator()
                 }
             } else if (user != null) {
-                FriendProfileIdentity(user = user, isFriend = uiState.isFriend, isBlocked = uiState.isBlocked)
+                FriendProfileIdentity(user = user, isFriend = !ownProfile && uiState.isFriend, isBlocked = uiState.isBlocked)
                 if (uiState.isBlocked) {
                     FeatureInlineNotice(text = "Вы заблокировали этого пользователя. Его публикации скрыты.")
                 } else {
@@ -447,11 +461,7 @@ private fun FriendProfileIdentity(user: UserCardDto, isFriend: Boolean, isBlocke
             if (detail.isNotEmpty()) {
                 Text(detail, style = MaterialTheme.typography.bodyMedium, color = contentSecondaryColor())
             }
-            val status = when {
-                isBlocked -> "Заблокирован"
-                isFriend -> "В друзьях"
-                else -> null
-            }
+            val status = profileRelationshipLabel(user.is_self, isFriend, isBlocked)
             val metadata = listOfNotNull(
                 status,
                 user.age?.takeIf { it > 0 }?.let(::formatAgeLabel),

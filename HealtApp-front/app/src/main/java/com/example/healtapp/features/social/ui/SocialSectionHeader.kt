@@ -26,6 +26,7 @@ internal fun SocialSectionHeader(
     actionIcon: ImageVector,
     actionDescription: String,
     onAction: () -> Unit,
+    actionEnabled: Boolean = true,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -43,7 +44,7 @@ internal fun SocialSectionHeader(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onAction, modifier = Modifier.size(Dimens.MinTouchTarget)) {
+        IconButton(onClick = onAction, enabled = actionEnabled, modifier = Modifier.size(Dimens.MinTouchTarget)) {
             Icon(actionIcon, contentDescription = actionDescription, tint = MaterialTheme.colorScheme.primary)
         }
     }

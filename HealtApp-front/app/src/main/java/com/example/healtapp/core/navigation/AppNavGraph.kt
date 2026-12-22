@@ -88,6 +88,7 @@ import com.example.healtapp.features.social.ui.ClubDetailScreen
 import com.example.healtapp.features.social.ui.ClubDetailSection
 import com.example.healtapp.features.social.ui.FriendProfileScreen
 import com.example.healtapp.features.social.ui.OwnSocialProfileScreen
+import com.example.healtapp.features.social.ui.OwnSocialProfileEditScreen
 import com.example.healtapp.features.activity.ui.components.QaWorkoutMapPreviewScreen
 import com.example.healtapp.features.cycle.ui.CycleScreen
 import com.example.healtapp.features.pills.ui.PillsScreen
@@ -434,9 +435,6 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     onOpenIntegrations = { navController.navigateFeature(NavRoutes.Integrations.route) },
                     onOpenNotifications = { navController.navigateFeature(NavRoutes.Notifications.route) },
                     onOpenAchievements = { navController.navigateFeature(NavRoutes.Achievements.route) },
-                    onOpenCommunity = { navController.navigateFeature(NavRoutes.Timeline.route) },
-                    onOpenFriends = { navController.navigateFeature(NavRoutes.Friends.route) },
-                    onOpenClubs = { navController.navigateFeature(NavRoutes.Clubs.route) },
                     onOpenPills = { navController.navigateFeature(NavRoutes.Pills.route) },
                     onOpenCycle = { navController.navigateFeature(NavRoutes.Cycle.route) },
                     onOpenServerConnection = { navController.navigateFeature(NavRoutes.ServerConnection.route) },
@@ -589,7 +587,11 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     onBack = { navController.popBackStack() },
                     onSelectSocialTab = onSelectSocialTab,
                     whiteBottomBar = whiteBottomBar,
+                    onEditProfile = { navController.navigateFeature(NavRoutes.OwnSocialProfileEdit.route) },
                 )
+            }
+            composable(NavRoutes.OwnSocialProfileEdit.route) {
+                OwnSocialProfileEditScreen(onBack = { navController.popBackStack() })
             }
             composable(NavRoutes.Clubs.route) {
                 ClubsScreen(
