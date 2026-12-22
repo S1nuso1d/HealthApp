@@ -28,6 +28,19 @@ class MealQuestionnaireOptionsTest {
         assertTrue(moved.mealPreferencesValid())
     }
 
+    @Test fun cuisineRatingCanReturnToNeutral() {
+        val standard = MealPreferencesDto()
+        val cleared = standard.toggleCuisine("russian", liked = false).toggleCuisine("russian", liked = false)
+        assertTrue(cleared.liked_cuisines.isEmpty())
+        assertTrue(cleared.disliked_cuisines.isEmpty())
+    }
+
+    @Test fun localSuggestionsMatchCaseAndYoButNotUnrelatedNames() {
+        assertTrue(mealSuggestionMatches("Свёкла", "  СВЕК "))
+        assertTrue(mealSuggestionMatches("Мёд", "мед"))
+        assertFalse(mealSuggestionMatches("Курица", "рыба"))
+    }
+
     @Test fun literalChoicesTrimRejectDuplicatesAndRespectLength() {
         val added = addMealLiteral(emptyList(), "  Peanuts  ")
         assertEquals(listOf("Peanuts"), added)

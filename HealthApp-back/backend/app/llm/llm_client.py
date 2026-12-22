@@ -318,33 +318,33 @@ class LLMClient:
         if response.status_code != 200:
             return False, f"Ollama HTTP {response.status_code} ({tags_url})"
         try:
-            models = [m.get("name", "") for m in response.json().get("models", [])]
+            payload = response.json()
         except ValueError:
             return False, "Ollama вернула некорректный JSON"
+        entries = payload.get("models") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            return False, "Ollama вернула некорректный список моделей"
+        models = []
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("name")
+            if not isinstance(name, str) or not name.strip():
+                name = entry.get("model")
+            if isinstance(name, str) and name.strip():
+                models.append(name.strip())
         if self._ollama_model_installed(models):
             return True, f"Ollama доступна, модель {self.model_name} найдена"
-        preview = ", ".join(models[:4]) if models else "список пуст"
-        if models:
-            return True, (
-                f"Ollama доступна. В настройках указана {self.model_name}, "
-                f"установлены модели: {preview}"
-            )
         return False, (
-            f"Ollama запущена, но модели не найдены. Выполните: ollama pull {self.model_name}"
+            f"Ollama доступна, но модель {self.model_name} не найдена. "
+            f"Выполните: ollama pull {self.model_name}"
         )
 
     def _ollama_model_installed(self, models: list[str]) -> bool:
-        wanted = (self.model_name or "").strip().lower()
+        wanted = self.model_name.strip()
         if not wanted:
-            return bool(models)
-        wanted_base = wanted.split(":", 1)[0]
-        for raw in models:
-            name = (raw or "").strip().lower()
-            if not name:
-                continue
-            if name == wanted or name.startswith(f"{wanted}:"):
-                return True
-            base = name.split(":", 1)[0]
-            if base == wanted_base:
-                return True
-        return False
+            return False
+        # A registry host can contain a port; only the final path part has a model tag.
+        return wanted in models or (
+            ":" not in wanted.rsplit("/", 1)[-1] and f"{wanted}:latest" in models
+        )

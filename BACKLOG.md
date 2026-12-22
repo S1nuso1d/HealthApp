@@ -141,3 +141,6 @@
 - [x] Iteration 27: primary registration, ten-step persisted questionnaire, local recipes and manual weekly planning + shopping share, read-only M04 cookbook list and stored videos; QA backend and APK updated.
 - [ ] Physical acceptance on verified synthetic account: registration/email/optional avatar, questionnaire edits/invalid input and retry, dated menu/portion replacement and removal, shopping share, timer and actual Telegram staging link/revoke. No actual user inspection.
 - [ ] Extend validated recipe corpus, optional video sources, documented nutrition and evidence-based ranking for actual preferences; preferred-slot guidance, background timer control. No guessed values or allergy guarantees. Bot menu/shopping sync and real Telegram staging remain explicit separate controls.
+
+- [x] Iteration 28: refined questionnaire, direct review edits, true post-save catalog check, local Ollama QA and weekly retry.
+- [ ] Physical acceptance on synthetic account, keyboard/insets and large-font contrast of all 10 steps; real photo food recognition nutrition accuracy, long sessions/streaming, model contention and genuine allergy-safe recommendations remain separate verification.

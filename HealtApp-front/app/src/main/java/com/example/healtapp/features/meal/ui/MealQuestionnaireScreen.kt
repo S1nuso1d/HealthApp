@@ -11,7 +11,34 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,11 +49,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppScreen
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.data.network.dto.profile.MealPreferencesDto
@@ -42,6 +67,11 @@ private val stepTitles = listOf(
 private val exclusionSuggestions = listOf(
     "Лук", "Чеснок", "Грибы", "Рыба", "Яйца", "Творог", "Помидоры", "Баклажаны", "Свинина",
     "Морепродукты", "Овсянка", "Гречка", "Кинза", "Креветки", "Молоко", "Арахис",
+    "Говядина", "Курица", "Индейка", "Тунец", "Лосось", "Сыр", "Йогурт", "Сметана",
+    "Рис", "Перловка", "Булгур", "Макароны", "Фасоль", "Чечевица", "Нут", "Тофу",
+    "Картофель", "Брокколи", "Морковь", "Кабачок", "Шпинат", "Свёкла", "Сельдерей",
+    "Авокадо", "Бананы", "Яблоки", "Апельсины", "Клубника", "Миндаль", "Кунжут",
+    "Мёд", "Оливки", "Горчица", "Шоколад", "Майонез", "Кокос",
 )
 private val allergySuggestions = listOf(
     "Молоко", "Яйца", "Арахис", "Орехи", "Пшеница", "Соя", "Рыба", "Моллюски", "Ракообразные", "Кунжут",
@@ -57,8 +87,12 @@ internal fun MealQuestionnaireScreen(
     onChange: ((MealPreferencesDto) -> MealPreferencesDto) -> Unit,
     onBack: () -> Unit,
     onContinue: () -> Unit,
+    onEditStep: (Int) -> Unit,
+    returningToReview: Boolean = false,
 ) {
     val final = step == MEAL_QUESTIONNAIRE_STEPS - 1
+    var exclusionSearchExpanded by rememberSaveable(step) { mutableStateOf(false) }
+    var exclusionSearch by rememberSaveable(step) { mutableStateOf("") }
     val slotsValid = step != 6 || draft.meal_slots.size >= MIN_PLANNED_MEAL_SLOTS
     AppScreen(scrollable = false, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
         MealSheetHeader(
@@ -67,10 +101,19 @@ internal fun MealQuestionnaireScreen(
             backEnabled = !saving,
             trailing = { Text("${step + 1} / $MEAL_QUESTIONNAIRE_STEPS", style = MaterialTheme.typography.labelLarge) },
         )
-        LinearProgressIndicator(
-            progress = { (step + 1f) / MEAL_QUESTIONNAIRE_STEPS },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo((step + 1).toFloat(), 0f..MEAL_QUESTIONNAIRE_STEPS.toFloat(), MEAL_QUESTIONNAIRE_STEPS - 1)
+            },
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            repeat(MEAL_QUESTIONNAIRE_STEPS) { index ->
+                Box(Modifier.weight(1f).height(5.dp).background(
+                    if (index <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    CircleShape,
+                ))
+            }
+        }
         key(step) { Column(
             modifier = Modifier.weight(1f).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).padding(vertical = 4.dp),
@@ -80,12 +123,12 @@ internal fun MealQuestionnaireScreen(
             when (step) {
                 0 -> {
                     SmallText("Выберите один вариант.")
-                    ChoiceTiles(mealDietOptions, draft.diet_style, !saving) { code ->
+                    ChoiceTiles(mealDietOptions, draft.diet_style, !saving, help = mealDietHelp) { code ->
                         onChange { it.copy(diet_style = code) }
                     }
                 }
                 1 -> {
-                    Selector(mealRestrictionOptions, draft.restrictions, !saving) { code ->
+                    ToggleRows(mealRestrictionOptions, draft.restrictions, !saving, descriptions = mealRestrictionDescriptions) { code ->
                         onChange { it.copy(restrictions = toggleMealChoice(it.restrictions, code)) }
                     }
                     Text("Аллергены", style = MaterialTheme.typography.titleMedium)
@@ -96,28 +139,34 @@ internal fun MealQuestionnaireScreen(
                 }
                 2 -> {
                     SmallText("Найдите продукт в подсказках или добавьте своё название.")
-                    LiteralChoices("Поиск продукта", exclusionSuggestions, draft.excluded_foods, !saving,
-                        onAdd = { term -> onChange { it.copy(excluded_foods = addMealLiteral(it.excluded_foods, term)) } },
-                        onRemove = { term -> onChange { it.copy(excluded_foods = it.excluded_foods - term) } })
+                    LiteralChoiceResults(
+                        suggestions = if (exclusionSearchExpanded) exclusionSuggestions else exclusionSuggestions.take(12),
+                        search = exclusionSearch, selected = draft.excluded_foods, enabled = !saving,
+                        onAdd = { term ->
+                            onChange { it.copy(excluded_foods = addMealLiteral(it.excluded_foods, term)) }
+                            exclusionSearch = ""
+                        },
+                        onRemove = { term -> onChange { it.copy(excluded_foods = it.excluded_foods - term) } },
+                    )
                 }
                 3 -> {
-                    Text("Нравятся", style = MaterialTheme.typography.titleMedium)
-                    Selector(mealCuisineOptions, draft.liked_cuisines, !saving) { code ->
-                        onChange { it.toggleCuisine(code, liked = true) }
-                    }
-                    Text("Не нравятся", style = MaterialTheme.typography.titleMedium)
-                    Selector(mealCuisineOptions, draft.disliked_cuisines, !saving) { code ->
-                        onChange { it.toggleCuisine(code, liked = false) }
+                    SmallText("Отметьте любимые и нелюбимые кухни. Повторное нажатие снимает оценку.")
+                    mealCuisineOptions.forEach { (code, label) ->
+                        CuisineRow(label, code in draft.liked_cuisines, code in draft.disliked_cuisines, !saving) { liked ->
+                            onChange { it.toggleCuisine(code, liked) }
+                        }
                     }
                 }
-                4 -> ChoiceTiles(mealSkillOptions, draft.skill, !saving) { code -> onChange { it.copy(skill = code) } }
+                4 -> ChoiceTiles(mealSkillOptions, draft.skill, !saving, descriptions = mealSkillDescriptions) { code ->
+                    onChange { it.copy(skill = code) }
+                }
                 5 -> {
                     SmallText("Отметьте то, чем вы можете пользоваться.")
-                    Selector(mealEquipmentOptions, draft.equipment, !saving) { code -> onChange { it.toggleMealEquipment(code) } }
+                    ToggleRows(mealEquipmentOptions, draft.equipment, !saving) { code -> onChange { it.toggleMealEquipment(code) } }
                 }
                 6 -> {
                     SmallText("Выберите минимум два приёма пищи.")
-                    Selector(mealSlotOptions, draft.meal_slots, !saving) { code ->
+                    ToggleRows(mealSlotOptions, draft.meal_slots, !saving, useSwitch = true) { code ->
                         onChange { it.copy(meal_slots = toggleMealChoice(it.meal_slots, code)) }
                     }
                     if (!slotsValid) Text("Нужно выбрать ещё", color = MaterialTheme.colorScheme.error)
@@ -131,23 +180,61 @@ internal fun MealQuestionnaireScreen(
                     }
                 }
                 8 -> {
-                    SmallText("1 — неважно, 5 — максимально важно.")
+                    SmallText("Оцените важность каждого критерия.")
                     mealPriorityOptions.forEach { (code, title) ->
-                        Text(title, style = MaterialTheme.typography.titleSmall)
-                        Selector((1..5).associate { it.toString() to it.toString() },
-                            listOfNotNull(draft.priorities[code]?.toString()), !saving) { score ->
-                            onChange { it.copy(priorities = it.priorities + (code to score.toInt())) }
+                        val score = draft.priorities.getValue(code)
+                        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(title, style = MaterialTheme.typography.titleSmall)
+                                    SmallText(priorityLabels[score - 1])
+                                }
+                                Slider(
+                                    value = score.toFloat(), enabled = !saving,
+                                    onValueChange = { value -> onChange { it.copy(priorities = it.priorities + (code to value.roundToInt())) } },
+                                    valueRange = 1f..5f, steps = 3,
+                                    modifier = Modifier.semantics { contentDescription = title },
+                                )
+                            }
                         }
                     }
                 }
-                9 -> MealPreferencesSummary(draft, profile)
+                9 -> MealPreferencesSummary(draft, profile, onEditStep)
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } }
+        if (step == 2) {
+            TextButton(
+                onClick = {
+                    exclusionSearchExpanded = !exclusionSearchExpanded
+                    if (!exclusionSearchExpanded) exclusionSearch = ""
+                },
+                enabled = !saving,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                if (!exclusionSearchExpanded) {
+                    Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Text(if (exclusionSearchExpanded) "Свернуть список" else "Все продукты",
+                    modifier = Modifier.padding(start = if (exclusionSearchExpanded) 0.dp else 8.dp))
+            }
+            if (exclusionSearchExpanded) {
+                LiteralChoiceField(
+                    label = "Поиск по локальным подсказкам", search = exclusionSearch,
+                    selected = draft.excluded_foods, enabled = !saving,
+                    onSearch = { exclusionSearch = it },
+                    onAdd = {
+                        onChange { it.copy(excluded_foods = addMealLiteral(it.excluded_foods, exclusionSearch)) }
+                        exclusionSearch = ""
+                    },
+                )
+            }
+        }
         AppButton(
             text = when {
                 saving -> "Сохраняем…"
                 final -> "Сохранить параметры"
+                returningToReview -> "К проверке"
                 else -> "Продолжить"
             },
             onClick = onContinue,
@@ -162,13 +249,101 @@ private fun SmallText(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+private val priorityLabels = listOf("Неважно", "Не очень важно", "Средне", "Важно", "Очень важно")
+
 @Composable
-private fun ChoiceTiles(options: Map<String, String>, selected: String, enabled: Boolean, onSelect: (String) -> Unit) {
+private fun ChoiceTiles(
+    options: Map<String, String>, selected: String, enabled: Boolean,
+    descriptions: Map<String, String> = emptyMap(), help: Map<String, String> = emptyMap(),
+    onSelect: (String) -> Unit,
+) {
+    var helpCode by rememberSaveable { mutableStateOf<String?>(null) }
+    Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (code, label) ->
+            QuestionSurface(code == selected) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 52.dp)
+                            .selectable(code == selected, enabled = enabled, role = Role.RadioButton) { onSelect(code) }
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(label, style = MaterialTheme.typography.titleSmall)
+                        descriptions[code]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                    if (code in help) IconButton(onClick = { helpCode = code }, enabled = enabled) {
+                        Icon(Icons.Default.HelpOutline, contentDescription = "Подробнее: $label")
+                    }
+                }
+            }
+        }
+    }
+    helpCode?.let { code ->
+        AlertDialog(onDismissRequest = { helpCode = null },
+            title = { Text(options.getValue(code)) },
+            text = { Text(help.getValue(code)) },
+            confirmButton = { TextButton(onClick = { helpCode = null }) { Text("Понятно") } })
+    }
+}
+
+@Composable
+private fun QuestionSurface(selected: Boolean, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        content = content,
+    )
+}
+
+@Composable
+private fun ToggleRows(
+    options: Map<String, String>, selected: List<String>, enabled: Boolean,
+    descriptions: Map<String, String> = emptyMap(), useSwitch: Boolean = false,
+    onSelect: (String) -> Unit,
+) {
     options.forEach { (code, label) ->
-        AppCard(animateEnter = false, quiet = true, highlight = code == selected,
-            modifier = Modifier.semantics { this.selected = code == selected },
-            onClick = if (enabled) ({ onSelect(code) }) else null, contentPadding = PaddingValues(12.dp)) {
-            Text(if (code == selected) "✓  $label" else label, style = MaterialTheme.typography.bodyMedium)
+        val checked = code in selected
+        QuestionSurface(checked) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                    .toggleable(checked, enabled = enabled, role = if (useSwitch) Role.Switch else Role.Checkbox,
+                        onValueChange = { onSelect(code) }).padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, style = MaterialTheme.typography.titleSmall)
+                    descriptions[code]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+                if (useSwitch) Switch(checked, onCheckedChange = null, enabled = enabled)
+                else Checkbox(checked, onCheckedChange = null, enabled = enabled)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CuisineRow(label: String, liked: Boolean, disliked: Boolean, enabled: Boolean, onSelect: (Boolean) -> Unit) {
+    QuestionSurface(liked || disliked) {
+        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+            listOf(true, false).forEach { like ->
+                val selected = if (like) liked else disliked
+                IconToggleButton(
+                    checked = selected, enabled = enabled, onCheckedChange = { onSelect(like) },
+                    modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier,
+                ) {
+                    Icon(
+                        if (like) Icons.Default.ThumbUp else Icons.Default.ThumbDown,
+                        contentDescription = "$label: " + if (like) "нравится" else "не нравится",
+                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(19.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -183,7 +358,6 @@ private fun Selector(options: Map<String, String>, selected: List<String>, enabl
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiteralChoices(
     label: String,
@@ -194,16 +368,36 @@ private fun LiteralChoices(
     onRemove: (String) -> Unit,
 ) {
     var search by rememberSaveable(label) { mutableStateOf("") }
-    val filtered = suggestions.filter { term ->
-        (search.isBlank() || term.contains(search.trim(), ignoreCase = true)) &&
-            selected.none { it.equals(term, ignoreCase = true) }
+    LiteralChoiceField(label, search, selected, enabled, { search = it }) {
+        onAdd(search)
+        search = ""
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppTextField(search, { search = it }, label = label, enabled = enabled, modifier = Modifier.weight(1f),
+    LiteralChoiceResults(suggestions, search, selected, enabled, onAdd = { onAdd(it); search = "" }, onRemove = onRemove)
+}
+
+@Composable
+private fun LiteralChoiceField(
+    label: String, search: String, selected: List<String>, enabled: Boolean,
+    onSearch: (String) -> Unit, onAdd: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        AppTextField(search, onSearch, label = label, enabled = enabled, modifier = Modifier.weight(1f),
             isError = search.length > MEAL_FREE_CHOICE_LENGTH)
-        TextButton(onClick = { onAdd(search); search = "" }, enabled = enabled && canAddMealLiteral(selected, search)) {
+        TextButton(onClick = onAdd, enabled = enabled && canAddMealLiteral(selected, search)) {
             Text("Добавить")
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LiteralChoiceResults(
+    suggestions: List<String>, search: String, selected: List<String>, enabled: Boolean,
+    onAdd: (String) -> Unit, onRemove: (String) -> Unit,
+) {
+    val filtered = suggestions.filter { term ->
+        (search.isBlank() || mealSuggestionMatches(term, search)) &&
+            selected.none { it.equals(term, ignoreCase = true) }
     }
     if (selected.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         selected.forEach { term ->
@@ -211,54 +405,9 @@ private fun LiteralChoices(
         }
     }
     if (filtered.isNotEmpty()) Selector(filtered.associateWith { it }, emptyList(),
-        enabled && selected.size < MEAL_FREE_CHOICES_LIMIT) { onAdd(it); search = "" }
+        enabled && selected.size < MEAL_FREE_CHOICES_LIMIT, onSelect = onAdd)
+    if (filtered.isEmpty() && search.isNotBlank()) {
+        SmallText("В локальных подсказках совпадений нет. Можно добавить своё название.")
+    }
     if (selected.size >= MEAL_FREE_CHOICES_LIMIT) SmallText("Достигнут лимит: $MEAL_FREE_CHOICES_LIMIT.")
-}
-
-@Composable
-internal fun MealPreferencesSummary(preferences: MealPreferencesDto, profile: ProfileDto?) {
-    fun names(values: List<String>, options: Map<String, String>): String =
-        values.joinToString(", ") { options[it] ?: it }.ifBlank { "Не указаны" }
-    fun positive(value: Number?): String = value?.toDouble()?.takeIf { it.isFinite() && it > 0 }
-        ?.let { if (it % 1.0 == 0.0) it.toLong().toString() else "%.1f".format(it) } ?: "—"
-
-    AppCard(animateEnter = false, quiet = true) {
-        Text("Текущая цель профиля", style = MaterialTheme.typography.titleMedium)
-        profile?.goal?.takeIf(String::isNotBlank)?.let { goal ->
-            Text(when (goal) {
-                "lose_weight" -> "Снижение веса"
-                "gain_muscle" -> "Набор мышечной массы"
-                "improve_energy" -> "Больше энергии"
-                "maintain_weight" -> "Поддержание веса"
-                else -> goal
-            }, style = MaterialTheme.typography.bodyMedium)
-        } ?: SmallText(if (profile == null) "Цель профиля пока недоступна" else "Цель не указана")
-        SmallText(
-            "${positive(profile?.target_daily_calories)} ккал · Б ${positive(profile?.target_protein_g)} г · " +
-                "Ж ${positive(profile?.target_fat_g)} г · У ${positive(profile?.target_carbs_g)} г",
-        )
-        if (profile != null && (profile.is_vegetarian == true || profile.has_allergies == true)) {
-            val existing = buildList {
-                if (profile.is_vegetarian == true) add("вегетарианское питание")
-                if (profile.has_allergies == true) add(
-                    profile.allergies_text?.takeIf(String::isNotBlank)?.let { "аллергены: $it" } ?: "указаны аллергии",
-                )
-            }
-            SmallText("Из профиля: ${existing.joinToString(" · ")}. Эти ограничения сохранены отдельно от анкеты.")
-        }
-    }
-    AppCard(animateEnter = false, quiet = true) {
-        Text("Параметры питания", style = MaterialTheme.typography.titleMedium)
-        SmallText("Стиль: ${mealDietOptions[preferences.diet_style] ?: preferences.diet_style}")
-        SmallText("Ограничения: ${names(preferences.restrictions, mealRestrictionOptions)}")
-        SmallText("Аллергены: ${names(preferences.allergies, emptyMap())}")
-        SmallText("Исключения: ${names(preferences.excluded_foods, emptyMap())}")
-        SmallText("Любимые кухни: ${names(preferences.liked_cuisines, mealCuisineOptions)}")
-        SmallText("Нелюбимые кухни: ${names(preferences.disliked_cuisines, mealCuisineOptions)}")
-        SmallText("Навык: ${mealSkillOptions[preferences.skill] ?: preferences.skill}")
-        SmallText("Техника: ${names(preferences.equipment, mealEquipmentOptions)}")
-        SmallText("Приёмы пищи: ${names(preferences.meal_slots, mealSlotOptions)}")
-        SmallText("Время: ${preferences.max_cooking_minutes?.let { "до $it мин." } ?: "без ограничения"}")
-        SmallText(mealPriorityOptions.entries.joinToString(" · ") { (id, label) -> "$label ${preferences.priorities[id] ?: "—"}/5" })
-    }
 }

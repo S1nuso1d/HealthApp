@@ -61,6 +61,9 @@ fun WeeklyReviewScreen(
                         text = uiState.briefUnavailable ?: "Итоги появятся, когда накопятся записи за неделю.",
                         icon = Icons.Filled.AutoStories,
                     )
+                    if (uiState.briefUnavailable != null) {
+                        AppButton(text = "Повторить ИИ-разбор", onClick = viewModel::refresh, isSecondary = true)
+                    }
                 } else {
                     AppCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

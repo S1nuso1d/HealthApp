@@ -23,8 +23,8 @@ internal val mealCuisineOptions = linkedMapOf(
     "mediterranean" to "Средиземноморская",
 )
 internal val mealSkillOptions = linkedMapOf(
-    "beginner" to "Только начинаю", "basic" to "Готовлю простое", "intermediate" to "Готовлю уверенно",
-    "advanced" to "Справляюсь со сложными рецептами",
+    "beginner" to "Новичок", "basic" to "Базовый", "intermediate" to "Средний",
+    "advanced" to "Продвинутый",
 )
 internal val mealEquipmentOptions = linkedMapOf(
     "stove" to "Плита", "oven" to "Духовка", "microwave" to "Микроволновка",
@@ -88,3 +88,30 @@ internal fun MealPreferencesDto.canUseLegacyMealPlan(): Boolean =
 
 internal fun MealPreferencesDto.normalizedMealSlots(): MealPreferencesDto =
     copy(meal_slots = mealSlotOptions.keys.filter { it in meal_slots })
+
+internal val mealSkillDescriptions = mapOf(
+    "beginner" to "Соберу бутерброд", "basic" to "Готовлю простое",
+    "intermediate" to "Пробую новое", "advanced" to "Приготовлю что угодно",
+)
+
+internal val mealDietHelp = mapOf(
+    "balanced" to "Без дополнительных правил по стилю. Ваши ограничения и исключения задаются отдельно.",
+    "low_carb" to "Меньше продуктов с высоким содержанием углеводов. Это не то же самое, что кето.",
+    "keto" to "Стиль питания с очень низкой долей углеводов и большей долей жиров.",
+    "mediterranean" to "Акцент на овощах, бобовых, цельных злаках, оливковом масле и рыбе.",
+    "paleo" to "Акцент на мясе, рыбе, яйцах, овощах, фруктах и орехах. Обычно без зерновых, бобовых и молочных продуктов.",
+    "vegetarian" to "Без мяса и рыбы. Яйца и молочные продукты могут входить в рацион.",
+    "vegan" to "Без продуктов животного происхождения, включая яйца и молочные продукты.",
+)
+
+internal val mealRestrictionDescriptions = mapOf(
+    "halal" to "Учитывать требования халяль.",
+    "kosher" to "Учитывать правила кашрута.",
+    "no_alcohol" to "Исключать алкоголь из состава блюд.",
+    "lactose_free" to "Учитывать ограничение на продукты с лактозой.",
+)
+
+internal fun mealSuggestionMatches(term: String, search: String): Boolean {
+    fun normalize(text: String) = text.trim().lowercase(Locale.ROOT).replace('ё', 'е')
+    return normalize(term).contains(normalize(search))
+}
