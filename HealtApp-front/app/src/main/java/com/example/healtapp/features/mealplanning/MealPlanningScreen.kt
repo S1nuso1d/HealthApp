@@ -2,13 +2,39 @@ package com.example.healtapp.features.mealplanning
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.healtapp.R
+import com.example.healtapp.core.ui.animation.appMotionEnabled
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,20 +71,35 @@ private val slots = linkedMapOf(
     "dinner" to "Ужин",
 )
 
+private enum class PlannerTab(val label: String) {
+    WEEK("Неделя"), COOKING("Готовка"), SHOPPING("Покупки"),
+}
+
 @Composable
 fun MealPlanningScreen(
     onBack: () -> Unit,
     onOpenReceptoria: (() -> Unit)? = null,
+    onOpenPreferences: (() -> Unit)? = null,
     viewModel: MealPlanningViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf("Неделя") }
+    LaunchedEffect(viewModel) { viewModel.reload() }
+    var tab by rememberSaveable { mutableStateOf(PlannerTab.WEEK) }
     var external by rememberSaveable { mutableStateOf(false) }
     var matchingOnly by rememberSaveable { mutableStateOf(false) }
+    var showUnclassified by rememberSaveable { mutableStateOf(false) }
+    val today = LocalDate.now()
+    var dayIndex by rememberSaveable(state.start.toString()) {
+        mutableStateOf((defaultPlanningDay(state.start, today).toEpochDay() - state.start.toEpochDay()).toInt())
+    }
+    var slot by rememberSaveable { mutableStateOf<String?>(null) }
     var selected by remember { mutableStateOf<PlanningRecipe?>(null) }
     var scheduling by remember { mutableStateOf<PlanningRecipe?>(null) }
     var removing by remember { mutableStateOf<PlannedMeal?>(null) }
     val context = LocalContext.current
+    val date = state.start.plusDays(dayIndex.toLong())
+    val editableDate = canScheduleMeal(date, today)
+    val selectedEntry = state.week?.entries?.firstOrNull { it.date == date.toString() && it.slot == slot }
     val exit = { if (selected != null) selected = null else onBack() }
     BackHandler(enabled = selected != null, onBack = exit)
     LaunchedEffect(state.linkedSelection) {
@@ -70,7 +111,7 @@ fun MealPlanningScreen(
 
     AppScreen(
         title = selected?.title ?: "План питания",
-        subtitle = if (selected == null) "Меню отдельно от дневника питания" else null,
+        centerTitle = true,
         onNavigateBack = exit,
     ) {
         state.error?.let { error ->
@@ -80,44 +121,55 @@ fun MealPlanningScreen(
         if (state.busy) CircularProgressIndicator()
         val recipe = selected
         if (recipe != null) {
-            RecipeDetail(recipe) { scheduling = recipe }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("Неделя", "Рецепты", "Покупки").forEach { label ->
-                    FilterChip(selected = tab == label, onClick = { tab = label }, label = { Text(label) })
+            key(recipe.source, recipe.id, recipe.version) {
+                RecipeDetail(recipe, showSchedule = tab == PlannerTab.WEEK && editableDate && slot != null) {
+                    if (editableDate && slot != null) scheduling = recipe else selected = null
                 }
             }
+        } else {
+            PlannerSegments(tab) { tab = it }
             when (tab) {
-                "Неделя" -> {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { viewModel.changeWeek(-7) }, enabled = !state.busy) { Text("‹ Неделя") }
-                        TextButton(onClick = { viewModel.changeWeek(7) }, enabled = !state.busy) { Text("Неделя ›") }
-                    }
-                    Text(
-                        "${state.start.format(dayFormat)} – ${state.start.plusDays(6).format(dayFormat)}",
-                        style = MaterialTheme.typography.titleMedium,
+                PlannerTab.WEEK -> {
+                    PlanningWeekStrip(
+                        start = state.start,
+                        selectedIndex = dayIndex,
+                        today = today,
+                        entries = state.week?.entries,
+                        busy = state.busy,
+                        onChangeWeek = viewModel::changeWeek,
+                        onSelectDay = { dayIndex = it },
                     )
-                    state.week?.let { week ->
-                        if (week.entries.isEmpty()) Text("На эту неделю ничего не запланировано.")
-                        repeat(7) { index ->
-                            val date = state.start.plusDays(index.toLong())
-                            val meals = week.entries.filter { it.date == date.toString() }
-                            AppCard {
-                                Text(date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
-                                if (meals.isEmpty()) Text("Нет блюд")
-                                meals.forEach { entry ->
-                                    Text("${slots[entry.slot] ?: entry.slot} · ${entry.recipe.title}")
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TextButton(onClick = { selected = entry.recipe }) { Text("Открыть рецепт") }
-                                        TextButton(onClick = { removing = entry }, enabled = !state.busy) { Text("Убрать") }
-                                    }
-                                }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(date.format(dayFormat), style = MaterialTheme.typography.titleMedium)
+                        onOpenPreferences?.let { TextButton(onClick = it) { Text("Параметры") } }
+                    }
+                    if (!editableDate) Text("Запланировать блюда можно с сегодняшнего дня на 14 дней вперёд.")
+                    slots.entries.chunked(3).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            group.forEach { (key, label) ->
+                                FilterChip(selected = slot == key, onClick = { slot = if (slot == key) null else key },
+                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                             }
                         }
                     }
-                    AppButton("Выбрать рецепт", { tab = "Рецепты" }, isSecondary = true)
-                }
-                "Рецепты" -> {
+                    if (selectedEntry != null) {
+                        AppCard {
+                            Text("Запланировано · ${selectedEntry.recipe.title}", style = MaterialTheme.typography.titleMedium)
+                            selectedEntry.recipe.servings?.let { Text("Порций: ${quantity(it)}") }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { selected = selectedEntry.recipe }) { Text("Рецепт") }
+                                TextButton(onClick = { removing = selectedEntry }, enabled = !state.busy) { Text("Убрать") }
+                            }
+                        }
+                    } else if (slot == null) {
+                        val count = state.week?.entries?.count { it.date == date.toString() }
+                        if (count != null) Text(if (count == 0) "На день пока ничего не запланировано." else "На день запланировано: $count.")
+                    }
+                    Text("Рецепты", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        if (slot == null) "Выберите приём пищи, чтобы подобрать рецепты для этого дня."
+                        else "Подбор для раздела «${slots[slot]}». Состав не гарантирует отсутствие аллергенов."
+                    )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(selected = !external, onClick = { external = false }, label = { Text("HealthApp") })
                         FilterChip(
@@ -129,57 +181,74 @@ fun MealPlanningScreen(
                             label = { Text("Receptoria") },
                         )
                     }
-                    Text("Рецепты не проверены на соответствие вашим ограничениям. Сверяйте ингредиенты.")
                     if (external) {
-                        if (state.linked == false) Text("Нет связи с Receptoria. Подключите аккаунт и обновите список.")
-                        if (state.linked == true && state.linkedItems.isEmpty()) Text("В Receptoria нет сохранённых рецептов.")
-                        state.linkedItems.forEach { item ->
-                            AppCard(onClick = { viewModel.openLinked(item) }) {
-                                Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                item.servings?.let { Text("Порций: ${quantity(it)}") }
+                        if (state.linked == false) Text("Нет связи с Receptoria.")
+                        if (slot != null) {
+                            Text("Категории рецептов Receptoria не передаются. Можно выбрать рецепт вручную.")
+                            TextButton(onClick = { showUnclassified = !showUnclassified }) {
+                                Text(if (showUnclassified) "Скрыть рецепты без категории" else "Показать рецепты без категории")
                             }
                         }
-                        if (state.linkedOffset < state.linkedTotal) {
-                            AppButton("Показать ещё", { viewModel.loadLinked(more = true) }, enabled = !state.busy, isSecondary = true)
+                        if (slot == null || showUnclassified) {
+                            if (state.linked == true && state.linkedItems.isEmpty()) Text("В Receptoria нет сохранённых рецептов.")
+                            state.linkedItems.forEach { item ->
+                                AppCard(onClick = { viewModel.openLinked(item) }) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        RecipeImage(null)
+                                        Column(Modifier.weight(1f)) {
+                                            Text(item.title, style = MaterialTheme.typography.titleMedium)
+                                            Text("Категория не указана", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
+                            }
+                            if (state.linkedOffset < state.linkedTotal) {
+                                AppButton("Показать ещё", { viewModel.loadLinked(more = true) }, enabled = !state.busy, isSecondary = true)
+                            }
                         }
                         AppButton("Обновить Receptoria", { viewModel.loadLinked() }, enabled = !state.busy, isSecondary = true)
-                        if (onOpenReceptoria != null) {
-                            AppButton("Управление связью с Receptoria", onOpenReceptoria, isSecondary = true)
-                        }
+                        onOpenReceptoria?.let { AppButton("Управление связью с Receptoria", it, isSecondary = true) }
                     } else {
-                        FilterChip(
-                            selected = matchingOnly,
-                            onClick = { matchingOnly = !matchingOnly },
-                            label = { Text("По моим предпочтениям") },
-                        )
-                        if (state.recipes?.isEmpty() == true) Text("Каталог пока пуст.")
+                        FilterChip(selected = matchingOnly, onClick = { matchingOnly = !matchingOnly },
+                            label = { Text("По моим предпочтениям") })
                         val visibleRecipes = state.recipes.orEmpty().filter {
-                            !matchingOnly || it.matchesPreferences == true
+                            recipeMatchesSlot(it.mealCategories.orEmpty(), slot) && (!matchingOnly || it.matchesPreferences == true)
                         }
-                        if (matchingOnly && !state.recipes.isNullOrEmpty() && visibleRecipes.isEmpty()) {
-                            Text("Нет рецептов, подходящих по проверяемым параметрам.")
-                        }
+                        if (state.recipes != null && visibleRecipes.isEmpty()) Text("По этому выбору рецептов пока нет.")
                         visibleRecipes.forEach { item ->
-                            AppCard(onClick = { selected = item }) {
-                                Text(item.title, style = MaterialTheme.typography.titleMedium)
-                                if (item.matchesPreferences == true) Text("Подходит по проверяемым параметрам")
-                                item.servings?.let { Text("Порций: ${quantity(it)}") }
-                            }
+                            PlanningRecipeCard(
+                                recipe = item,
+                                canAdd = editableDate && slot != null && state.week != null && !state.busy && item.servings != null,
+                                onOpen = { selected = item },
+                                onAdd = { scheduling = item },
+                            )
                         }
                     }
                 }
-                else -> {
+                PlannerTab.COOKING -> {
+                    Text("Запланированные блюда", style = MaterialTheme.typography.titleLarge)
+                    Text("${state.start.format(dayFormat)} – ${state.start.plusDays(6).format(dayFormat)}")
+                    val entries = state.week?.entries
+                    if (entries?.isEmpty() == true) Text("Запланируйте блюдо на вкладке «Неделя», чтобы открыть его здесь.")
+                    entries.orEmpty().sortedWith(compareBy<PlannedMeal> { it.date }.thenBy { slots.keys.indexOf(it.slot) }).forEach { entry ->
+                        AppCard(onClick = { selected = entry.recipe }) {
+                            Text("${LocalDate.parse(entry.date).format(dayFormat)} · ${slots[entry.slot] ?: entry.slot}",
+                                style = MaterialTheme.typography.bodySmall)
+                            Text(entry.recipe.title, style = MaterialTheme.typography.titleMedium)
+                            Text("Открыть рецепт и шаги")
+                        }
+                    }
+                }
+                PlannerTab.SHOPPING -> {
                     val items = state.week?.groceryList
                     if (items?.isEmpty() == true) Text("Список покупок пуст. Добавьте блюда на неделю.")
                     if (!items.isNullOrEmpty()) {
                         items.forEach { line -> AppCard { Text(groceryLabel(line)) } }
                         AppButton("Поделиться списком", {
-                            val intent = Intent(Intent.ACTION_SEND)
-                                .setType("text/plain")
-                                .putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    items.joinToString("\n", prefix = "Список покупок HealthApp\n", transform = ::groceryLabel),
-                                )
+                            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(
+                                Intent.EXTRA_TEXT,
+                                items.joinToString("\n", prefix = "Список покупок HealthApp\n", transform = ::groceryLabel),
+                            )
                             context.startActivity(Intent.createChooser(intent, "Поделиться списком"))
                         })
                     }
@@ -188,19 +257,20 @@ fun MealPlanningScreen(
         }
     }
 
-    scheduling?.let { recipe ->
+    val targetSlot = slot
+    if (targetSlot != null) scheduling?.let { recipe ->
         ScheduleDialog(
-            start = state.start,
+            date = date,
+            slotLabel = slots[targetSlot].orEmpty(),
             recipe = recipe,
             onDismiss = { scheduling = null },
-            onSave = { date, slot, servings ->
+            onSave = { servings ->
                 scheduling = null
                 selected = null
-                tab = "Неделя"
-                viewModel.save(date, slot, recipe, servings)
+                viewModel.save(date, targetSlot, recipe, servings)
             },
-            busy = state.busy,
-            week = state.week,
+            enabled = editableDate && state.week != null && !state.busy,
+            replaced = selectedEntry,
         )
     }
     removing?.let { entry ->
@@ -217,39 +287,186 @@ fun MealPlanningScreen(
 }
 
 @Composable
-private fun ScheduleDialog(
+private fun PlannerSegments(tab: PlannerTab, onSelect: (PlannerTab) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val motion = appMotionEnabled()
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large)
+            .background(colors.surfaceVariant).padding(4.dp),
+    ) {
+        val width = maxWidth / PlannerTab.entries.size
+        val activeOffset by animateDpAsState(
+            targetValue = width * tab.ordinal,
+            animationSpec = if (motion) tween(180) else snap(),
+            label = "plannerTab",
+        )
+        Box(Modifier.offset(x = activeOffset).width(width).height(48.dp)
+            .clip(MaterialTheme.shapes.medium).background(colors.primaryContainer))
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            PlannerTab.entries.forEach { item ->
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(MaterialTheme.shapes.medium)
+                        .selectable(selected = tab == item, role = Role.Tab, onClick = { onSelect(item) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(item.label, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanningWeekStrip(
     start: LocalDate,
+    selectedIndex: Int,
+    today: LocalDate,
+    entries: List<PlannedMeal>?,
+    busy: Boolean,
+    onChangeWeek: (Long) -> Unit,
+    onSelectDay: (Int) -> Unit,
+) {
+    val canNext = start.plusDays(7) <= today.plusDays(14)
+    AppCard {
+        Column(
+            Modifier.fillMaxWidth().pointerInput(start, busy, canNext) {
+                var total = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { total = 0f },
+                    onDragEnd = {
+                        if (!busy && total < -48.dp.toPx() && canNext) onChangeWeek(7)
+                        if (!busy && total > 48.dp.toPx()) onChangeWeek(-7)
+                    },
+                    onHorizontalDrag = { _, amount -> total += amount },
+                )
+            },
+        ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onChangeWeek(-7) }, enabled = !busy) { Text("‹") }
+                Text("${start.format(dayFormat)} – ${start.plusDays(6).format(dayFormat)}", style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { onChangeWeek(7) }, enabled = !busy && canNext) { Text("›") }
+            }
+            if (entries != null) Text("Запланировано: ${entries.size} из ${7 * slots.size} приёмов", style = MaterialTheme.typography.bodySmall)
+            val labels = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+            Row(Modifier.fillMaxWidth().selectableGroup()) {
+                repeat(7) { index ->
+                    val date = start.plusDays(index.toLong())
+                    val planned = entries?.count { it.date == date.toString() } ?: 0
+                    val active = index == selectedIndex
+                    Column(
+                        Modifier.weight(1f).heightIn(min = 60.dp).clip(MaterialTheme.shapes.small)
+                            .background(if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface)
+                            .selectable(selected = active, role = Role.RadioButton, onClick = { onSelectDay(index) }),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Text(labels[index], style = MaterialTheme.typography.labelSmall)
+                        Text(date.dayOfMonth.toString(), style = MaterialTheme.typography.titleSmall)
+                        if (entries != null) {
+                            CircularProgressIndicator(
+                                progress = { planned.toFloat() / slots.size },
+                                modifier = Modifier.size(11.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanningRecipeCard(recipe: PlanningRecipe, canAdd: Boolean, onOpen: () -> Unit, onAdd: () -> Unit) {
+    AppCard {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RecipeImage(recipe.imageKey)
+            Column(Modifier.weight(1f)) {
+                Text(recipe.title, style = MaterialTheme.typography.titleMedium)
+                val categories = recipe.mealCategories.orEmpty().mapNotNull {
+                    when (it) {
+                        "breakfast" -> "Завтрак"
+                        "lunch" -> "Обед"
+                        "dinner" -> "Ужин"
+                        "snack" -> "Перекус"
+                        else -> null
+                    }
+                }
+                Text(categories.joinToString(" · ").ifBlank { "Категория не указана" }, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        val summary = recipe.description?.takeIf(String::isNotBlank)
+            ?: recipe.ingredients.take(4).joinToString(", ") { it.name }
+        if (summary.isNotBlank()) Text(summary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (recipe.matchesPreferences == true) Text("Подходит по проверяемым параметрам", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick = onOpen) { Text("Рецепт") }
+            if (canAdd) TextButton(onClick = onAdd) { Text("В план") }
+        }
+    }
+}
+
+@Composable
+private fun RecipeImage(imageKey: String?) {
+    val photo = planningRecipePhoto(imageKey)
+    Box(
+        Modifier.size(74.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (photo != null) {
+            Image(painterResource(photo.resource), contentDescription = "Фото сервировки",
+                modifier = Modifier.size(74.dp), contentScale = ContentScale.Crop)
+        } else {
+            Text("Без фото", style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+private data class PlanningRecipePhoto(
+    val resource: Int,
+    val author: String,
+    val license: String,
+    val source: String?,
+    val licenseUrl: String,
+)
+
+private fun planningRecipePhoto(imageKey: String?): PlanningRecipePhoto? = when (imageKey) {
+    "oatmeal-apple" -> PlanningRecipePhoto(
+        R.drawable.recipe_oatmeal_apple, "Vegan Feast Catering", "CC BY 2.0",
+        "https://commons.wikimedia.org/wiki/File:Steel_Cut_Oats_with_Cinnamon_Apple_(4604032489).jpg",
+        "https://creativecommons.org/licenses/by/2.0/",
+    )
+    "spinach-omelette" -> PlanningRecipePhoto(
+        R.drawable.recipe_spinach_omelette, "David Pursehouse", "CC BY 2.0",
+        "https://commons.wikimedia.org/wiki/File:Spinach_omelette_(3278835124).jpg",
+        "https://creativecommons.org/licenses/by/2.0/",
+    )
+    "rice-vegetables" -> PlanningRecipePhoto(
+        R.drawable.recipe_rice_vegetables, "Gkm563", "CC0 1.0", null,
+        "https://creativecommons.org/publicdomain/zero/1.0/",
+    )
+    else -> null
+}
+
+@Composable
+private fun ScheduleDialog(
+    date: LocalDate,
+    slotLabel: String,
     recipe: PlanningRecipe,
     onDismiss: () -> Unit,
-    onSave: (LocalDate, String, Double) -> Unit,
-    busy: Boolean,
-    week: PlanningWeek?,
+    onSave: (Double) -> Unit,
+    enabled: Boolean,
+    replaced: PlannedMeal?,
 ) {
-    val todayIndex = (0..6).firstOrNull { start.plusDays(it.toLong()) == LocalDate.now() } ?: 0
-    var day by rememberSaveable(start, recipe.id) { mutableStateOf(todayIndex) }
-    var slot by rememberSaveable(recipe.id) { mutableStateOf("dinner") }
     var servings by rememberSaveable(recipe.id) { mutableStateOf(recipe.servings?.let(::quantity).orEmpty()) }
     val amount = servings.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in 0.1..20.0 }
-    val date = start.plusDays(day.toLong())
-    val replaced = week?.entries?.firstOrNull { it.date == date.toString() && it.slot == slot }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Добавить в план") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(recipe.title)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { day-- }, enabled = day > 0) { Text("‹") }
-                    Text(date.format(dayFormat))
-                    TextButton(onClick = { day++ }, enabled = day < 6) { Text("›") }
-                }
-                slots.entries.chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        pair.forEach { entry ->
-                            FilterChip(selected = slot == entry.key, onClick = { slot = entry.key }, label = { Text(entry.value) })
-                        }
-                    }
-                }
+                Text("${date.format(dayFormat)} · $slotLabel")
                 OutlinedTextField(
                     value = servings,
                     onValueChange = { servings = it.take(8) },
@@ -258,23 +475,41 @@ private fun ScheduleDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = servings.isNotBlank() && amount == null,
                 )
-                if (recipe.servings == null) Text("У рецепта не указано исходное число порций. Добавить его в план пока нельзя.")
                 if (replaced != null) Text("Это заменит запланированное блюдо «${replaced.recipe.title}».")
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { amount?.let { onSave(date, slot, it) } },
-                enabled = amount != null && recipe.servings != null && !busy && week != null,
-            ) { Text(if (replaced == null) "Добавить" else "Заменить") }
+            TextButton(onClick = { amount?.let(onSave) }, enabled = amount != null && recipe.servings != null && enabled) {
+                Text(if (replaced == null) "Добавить" else "Заменить")
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Отмена") } },
     )
 }
 
 @Composable
-private fun RecipeDetail(recipe: PlanningRecipe, schedule: () -> Unit) {
+private fun RecipeDetail(recipe: PlanningRecipe, showSchedule: Boolean, schedule: () -> Unit) {
     val context = LocalContext.current
+    planningRecipePhoto(recipe.imageKey)?.let { photo ->
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RecipeImage(recipe.imageKey)
+            Column(Modifier.weight(1f)) {
+                Text("Фото сервировки", style = MaterialTheme.typography.titleSmall)
+                Text("Иллюстрация, не точное изображение состава.", style = MaterialTheme.typography.bodySmall)
+                Text("${photo.author} · ${photo.license} · размер изменён", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            photo.source?.let { source ->
+                TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(source))) } }) {
+                    Text("Источник фото")
+                }
+            }
+            TextButton(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(photo.licenseUrl))) } }) {
+                Text("Лицензия")
+            }
+        }
+    }
     recipe.servings?.let { Text("Порций: ${quantity(it)}") }
     Text("Ингредиенты", style = MaterialTheme.typography.titleMedium)
     if (recipe.ingredients.isEmpty()) Text("Ингредиенты не указаны.")
@@ -299,8 +534,10 @@ private fun RecipeDetail(recipe: PlanningRecipe, schedule: () -> Unit) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
         }, isSecondary = true)
     }
-    if (recipe.servings == null) Text("Исходное число порций не указано. Рецепт нельзя добавить в план.")
-    AppButton("В план на неделю", schedule, enabled = recipe.servings != null)
+    if (showSchedule) {
+        if (recipe.servings == null) Text("Исходное число порций не указано. Рецепт нельзя добавить в план.")
+        AppButton("В план на неделю", schedule, enabled = recipe.servings != null)
+    }
 }
 
 @Composable

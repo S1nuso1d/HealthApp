@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,15 +35,21 @@ import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.features.meal.presentation.MEAL_QUESTIONNAIRE_STEPS
 import com.example.healtapp.features.meal.presentation.MealCatalogCheck
 import com.example.healtapp.features.meal.presentation.MealPlannerViewModel
+import com.example.healtapp.features.mealplanning.MealPlanningScreen
 
 @Composable
 fun MealPlannerScreen(
     onBack: () -> Unit,
-    onRecipePlanning: () -> Unit = {},
+    onOpenReceptoria: (() -> Unit)? = null,
 ) {
     val viewModel: MealPlannerViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val goBack = { if (!viewModel.back()) onBack() }
+    var showPreferences by rememberSaveable { mutableStateOf(false) }
+    val goBack = {
+        if (!viewModel.back()) {
+            if (showPreferences) showPreferences = false else onBack()
+        }
+    }
     val step = state.step
     val draft = state.draft
     if (step != null && draft != null) {
@@ -63,9 +70,17 @@ fun MealPlannerScreen(
     }
 
     val catalog = state.catalogCheck
-    if (catalog != null) BackHandler(onBack = goBack)
+    if (!state.loading && state.loadError == null && catalog == null && state.saved != null && !showPreferences) {
+        MealPlanningScreen(
+            onBack = onBack,
+            onOpenReceptoria = onOpenReceptoria,
+            onOpenPreferences = { showPreferences = true },
+        )
+        return
+    }
+    if (catalog != null || showPreferences) BackHandler(onBack = goBack)
     FeatureScreenShell(
-        title = "План питания",
+        title = if (showPreferences && catalog == null) "Пищевые предпочтения" else "План питания",
         subtitle = "",
         icon = Icons.Filled.Restaurant,
         onBack = goBack,
@@ -82,14 +97,14 @@ fun MealPlannerScreen(
             catalog != null -> MealPreferencesCompletion(
                 check = catalog,
                 onRetry = viewModel::retryCatalog,
-                onSummary = viewModel::finishCompletion,
+                onSummary = { showPreferences = true; viewModel.finishCompletion() },
                 onRecipes = {
                     viewModel.finishCompletion()
-                    onRecipePlanning()
+                    showPreferences = false
                 },
             )
             state.saved != null -> {
-                AppButton("Рецепты и меню на неделю", onRecipePlanning)
+                AppButton("К плану питания", { showPreferences = false })
                 MealRecipeSafetyText()
                 MealPreferencesSummary(state.saved!!, state.profile, onEditStep = viewModel::editStep)
                 AppButton("Изменить параметры", viewModel::beginEdit, isSecondary = true)

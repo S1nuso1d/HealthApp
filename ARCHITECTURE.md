@@ -38,3 +38,6 @@ The current account's social projection opens a private route using existing Pro
 ## Meal planning ownership (Iteration 27)
 
 Owner-scoped `meal_preferences` and `meal_plan_entries` are HealthApp snapshots separate from MealRecord and legacy profile options. `/meal-planning` offers a local curated catalog and manual week assignments with versioned local/voluntarily linked recipes, immutable ingredient snapshots and derived grocery list. Receptoria remains authoritative for link status and recipe catalog; the health API transmits only pseudonymous link reference. No direct database access or implied external nutrition calculation. Migrations 0012 → 0013 additive.
+
+
+- Iteration 29: additive `Recipe` metadata (`description`, `meal_categories`, `image_key`); `/meal-planning/recipes?category=` filters only explicit enum tags. Same weekly plan owner and persistent snapshots, 14-day upper bound for new slots, no migrations; image keys map to three local Android resources, external cookbook category unknown. Planner direct entry and preference re-entry use existing navigation and isolated state; re-fetch catalog, never write diary.

@@ -36,6 +36,9 @@ data class PlanningRecipe(
     @SerializedName("video_url") val videoUrl: String?,
     val source: String,
     @SerializedName("matches_preferences") val matchesPreferences: Boolean? = null,
+    val description: String? = null,
+    @SerializedName("meal_categories") val mealCategories: List<String>? = null,
+    @SerializedName("image_key") val imageKey: String? = null,
 )
 data class PlannedMeal(val date: String, val slot: String, val recipe: PlanningRecipe)
 data class GroceryLine(val name: String, val amount: Double?, val unit: String?, val complete: Boolean)
@@ -108,8 +111,6 @@ class MealPlanningViewModel @Inject constructor(retrofit: Retrofit) : ViewModel(
     private val mutable = MutableStateFlow(PlanningState())
     val state = mutable.asStateFlow()
 
-    init { reload() }
-
     fun reload() = operation {
         val start = mutable.value.start
         val week = api.week(start.toString())
@@ -167,6 +168,7 @@ class MealPlanningViewModel @Inject constructor(retrofit: Retrofit) : ViewModel(
 
     fun save(date: LocalDate, slot: String, recipe: PlanningRecipe, servings: Double) = operation {
         val start = mutable.value.start
+        if (!canScheduleMeal(date, LocalDate.now()) || date < start || date > start.plusDays(6)) return@operation
         val week = api.put(PlanningEntryRequest(start.toString(), date.toString(), slot, recipe.id, servings, recipe.source, recipe.version))
         mutable.update { it.copy(week = week) }
     }

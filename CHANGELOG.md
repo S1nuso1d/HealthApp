@@ -165,3 +165,6 @@
 - Review and saved summary: nine labeled editable rows with pencil. Targeted edits return to review and are not written until final confirmation. After real server save, animate confirmation and fetch actual catalog; show true/unknown/zero matches, retry without resaving, no fake percentage or invented nutrition. Existing goal values/real zero preserved. Reduced motion respected.
 - Enabled local AI on QA only: Ollama loopback `qwen2.5:14b` for text and `qwen3-vl:latest` for vision, no external/cloud provider or key. Exact tag readiness fixed, weekly failure gains retry. Model smoke on synthetic records returned actual `source=llm` through weekly-brief and chat; no personal records read. Fallback on QA stays explicitly labeled. Original backend/DB, production and Receptoria unchanged.
 - Full report: docs/audit/product-quality/ITERATION_28_QUESTIONNAIRE_LOCAL_AI_QA.md.
+
+
+- Iteration 29: direct calendar-first meal planning, 14-day write window, explicit recipe categories and filters, three verified locally bundled photos, animated full-width Week/Cooking/Shopping tabs, minimal questionnaire selection and expandable allergen/exclusion search. Existing plan/diary separation and saved preferences retained.

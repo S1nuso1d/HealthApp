@@ -10,7 +10,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconToggleButton
@@ -91,8 +94,11 @@ internal fun MealQuestionnaireScreen(
     returningToReview: Boolean = false,
 ) {
     val final = step == MEAL_QUESTIONNAIRE_STEPS - 1
-    var exclusionSearchExpanded by rememberSaveable(step) { mutableStateOf(false) }
-    var exclusionSearch by rememberSaveable(step) { mutableStateOf("") }
+    var searchExpanded by rememberSaveable(step) { mutableStateOf(false) }
+    var literalSearch by rememberSaveable(step) { mutableStateOf("") }
+    val allergensStep = step == 1
+    val exclusionsStep = step == 2
+    val literalSelection = if (allergensStep) draft.allergies else draft.excluded_foods
     val slotsValid = step != 6 || draft.meal_slots.size >= MIN_PLANNED_MEAL_SLOTS
     AppScreen(scrollable = false, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
         MealSheetHeader(
@@ -132,25 +138,21 @@ internal fun MealQuestionnaireScreen(
                         onChange { it.copy(restrictions = toggleMealChoice(it.restrictions, code)) }
                     }
                     Text("Аллергены", style = MaterialTheme.typography.titleMedium)
-                    LiteralChoices("Добавить аллерген", allergySuggestions, draft.allergies, !saving,
-                        onAdd = { term -> onChange { it.copy(allergies = addMealLiteral(it.allergies, term)) } },
-                        onRemove = { term -> onChange { it.copy(allergies = it.allergies - term) } })
-                    SmallText("Список помогает при выборе блюд, но не гарантирует безопасность. Проверяйте состав и следы аллергенов.")
+                    LiteralChoiceResults(
+                        suggestions = allergySuggestions, search = literalSearch,
+                        selected = draft.allergies, enabled = !saving,
+                        onToggle = { term -> onChange { it.copy(allergies = toggleLiteral(it.allergies, term)) } },
+                    )
                 }
                 2 -> {
                     SmallText("Найдите продукт в подсказках или добавьте своё название.")
                     LiteralChoiceResults(
-                        suggestions = if (exclusionSearchExpanded) exclusionSuggestions else exclusionSuggestions.take(12),
-                        search = exclusionSearch, selected = draft.excluded_foods, enabled = !saving,
-                        onAdd = { term ->
-                            onChange { it.copy(excluded_foods = addMealLiteral(it.excluded_foods, term)) }
-                            exclusionSearch = ""
-                        },
-                        onRemove = { term -> onChange { it.copy(excluded_foods = it.excluded_foods - term) } },
+                        suggestions = if (searchExpanded) exclusionSuggestions else exclusionSuggestions.take(32),
+                        search = literalSearch, selected = draft.excluded_foods, enabled = !saving,
+                        onToggle = { term -> onChange { it.copy(excluded_foods = toggleLiteral(it.excluded_foods, term)) } },
                     )
                 }
                 3 -> {
-                    SmallText("Отметьте любимые и нелюбимые кухни. Повторное нажатие снимает оценку.")
                     mealCuisineOptions.forEach { (code, label) ->
                         CuisineRow(label, code in draft.liked_cuisines, code in draft.disliked_cuisines, !saving) { liked ->
                             onChange { it.toggleCuisine(code, liked) }
@@ -203,29 +205,32 @@ internal fun MealQuestionnaireScreen(
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         } }
-        if (step == 2) {
+        if (allergensStep || exclusionsStep) {
             TextButton(
                 onClick = {
-                    exclusionSearchExpanded = !exclusionSearchExpanded
-                    if (!exclusionSearchExpanded) exclusionSearch = ""
+                    searchExpanded = !searchExpanded
+                    if (!searchExpanded) literalSearch = ""
                 },
                 enabled = !saving,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                if (!exclusionSearchExpanded) {
+                if (!searchExpanded) {
                     Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
-                Text(if (exclusionSearchExpanded) "Свернуть список" else "Все продукты",
-                    modifier = Modifier.padding(start = if (exclusionSearchExpanded) 0.dp else 8.dp))
+                Text(if (searchExpanded) "Свернуть поиск" else if (allergensStep) "Поиск аллергенов" else "Все продукты",
+                    modifier = Modifier.padding(start = if (searchExpanded) 0.dp else 8.dp))
             }
-            if (exclusionSearchExpanded) {
+            if (searchExpanded) {
                 LiteralChoiceField(
-                    label = "Поиск по локальным подсказкам", search = exclusionSearch,
-                    selected = draft.excluded_foods, enabled = !saving,
-                    onSearch = { exclusionSearch = it },
+                    label = if (allergensStep) "Найти или ввести аллерген" else "Поиск по локальным подсказкам", search = literalSearch,
+                    selected = literalSelection, enabled = !saving,
+                    onSearch = { literalSearch = it },
                     onAdd = {
-                        onChange { it.copy(excluded_foods = addMealLiteral(it.excluded_foods, exclusionSearch)) }
-                        exclusionSearch = ""
+                        onChange {
+                            if (allergensStep) it.copy(allergies = addMealLiteral(it.allergies, literalSearch))
+                            else it.copy(excluded_foods = addMealLiteral(it.excluded_foods, literalSearch))
+                        }
+                        literalSearch = ""
                     },
                 )
             }
@@ -292,8 +297,10 @@ private fun QuestionSurface(selected: Boolean, content: @Composable () -> Unit) 
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
-        contentColor = if (selected) colors.onPrimaryContainer else colors.onSurface,
+        color = if (selected) colors.onSurface.copy(alpha = 0.075f) else colors.background,
+        contentColor = colors.onSurface,
+        border = BorderStroke(1.dp, if (selected) colors.onSurface.copy(alpha = 0.55f)
+            else colors.outline.copy(alpha = 0.28f)),
         content = content,
     )
 }
@@ -319,7 +326,13 @@ private fun ToggleRows(
                     descriptions[code]?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 }
                 if (useSwitch) Switch(checked, onCheckedChange = null, enabled = enabled)
-                else Checkbox(checked, onCheckedChange = null, enabled = enabled)
+                else Checkbox(
+                    checked, onCheckedChange = null, enabled = enabled,
+                    colors = CheckboxDefaults.colors(
+                        checkedColor = MaterialTheme.colorScheme.onSurface,
+                        checkmarkColor = MaterialTheme.colorScheme.surface,
+                    ),
+                )
             }
         }
     }
@@ -334,45 +347,18 @@ private fun CuisineRow(label: String, liked: Boolean, disliked: Boolean, enabled
                 val selected = if (like) liked else disliked
                 IconToggleButton(
                     checked = selected, enabled = enabled, onCheckedChange = { onSelect(like) },
-                    modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.primary, CircleShape) else Modifier,
+                    modifier = if (selected) Modifier.background(MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier,
                 ) {
                     Icon(
                         if (like) Icons.Default.ThumbUp else Icons.Default.ThumbDown,
                         contentDescription = "$label: " + if (like) "нравится" else "не нравится",
-                        tint = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(19.dp),
                     )
                 }
             }
         }
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun Selector(options: Map<String, String>, selected: List<String>, enabled: Boolean, onSelect: (String) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        options.forEach { (code, label) ->
-            FilterChip(selected = code in selected, onClick = { onSelect(code) }, enabled = enabled, label = { Text(label) })
-        }
-    }
-}
-
-@Composable
-private fun LiteralChoices(
-    label: String,
-    suggestions: List<String>,
-    selected: List<String>,
-    enabled: Boolean,
-    onAdd: (String) -> Unit,
-    onRemove: (String) -> Unit,
-) {
-    var search by rememberSaveable(label) { mutableStateOf("") }
-    LiteralChoiceField(label, search, selected, enabled, { search = it }) {
-        onAdd(search)
-        search = ""
-    }
-    LiteralChoiceResults(suggestions, search, selected, enabled, onAdd = { onAdd(it); search = "" }, onRemove = onRemove)
 }
 
 @Composable
@@ -389,23 +375,31 @@ private fun LiteralChoiceField(
     }
 }
 
+private fun toggleLiteral(selected: List<String>, term: String): List<String> =
+    if (term in selected) selected - term else addMealLiteral(selected, term)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LiteralChoiceResults(
     suggestions: List<String>, search: String, selected: List<String>, enabled: Boolean,
-    onAdd: (String) -> Unit, onRemove: (String) -> Unit,
+    onToggle: (String) -> Unit,
 ) {
-    val filtered = suggestions.filter { term ->
-        (search.isBlank() || mealSuggestionMatches(term, search)) &&
-            selected.none { it.equals(term, ignoreCase = true) }
-    }
-    if (selected.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        selected.forEach { term ->
-            FilterChip(selected = true, onClick = { onRemove(term) }, enabled = enabled, label = { Text("$term ×") })
+    val filtered = mealLiteralOptions(suggestions, selected, search)
+    val colors = MaterialTheme.colorScheme
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        filtered.forEach { term ->
+            val checked = term in selected
+            FilterChip(
+                selected = checked, onClick = { onToggle(term) },
+                enabled = enabled && (checked || selected.size < MEAL_FREE_CHOICES_LIMIT),
+                label = { Text(term) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = colors.onSurface,
+                    selectedLabelColor = colors.surface,
+                ),
+            )
         }
     }
-    if (filtered.isNotEmpty()) Selector(filtered.associateWith { it }, emptyList(),
-        enabled && selected.size < MEAL_FREE_CHOICES_LIMIT, onSelect = onAdd)
     if (filtered.isEmpty() && search.isNotBlank()) {
         SmallText("В локальных подсказках совпадений нет. Можно добавить своё название.")
     }

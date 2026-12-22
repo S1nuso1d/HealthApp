@@ -70,6 +70,7 @@ def test_linked_peer_uses_owner_only_and_unknown_totals_stay_unknown(client, tes
     assert response.status_code == 200
     snapshot = response.json()["entries"][0]["recipe"]
     assert snapshot["ingredients"][0]["amount"] == 200 and snapshot["ingredients"][1]["amount"] is None
+    assert snapshot["meal_categories"] == [] and snapshot["description"] is None and snapshot["image_key"] is None
     grocery = {row["unit"]: row for row in response.json()["grocery_list"]}
     assert grocery["g"]["amount"] is None and not grocery["g"]["complete"]
     assert grocery["kg"]["amount"] == 2 and grocery["kg"]["complete"]
@@ -101,3 +102,38 @@ def test_catalog_is_manual_for_unknown_or_legacy_allergy_and_never_deleted(clien
     restricted = client.get(path, headers=h).json()["items"]
     assert len(before) == len(restricted)
     assert all(r["matches_preferences"] is False for r in restricted)
+
+def test_recipe_categories_are_explicit_and_server_filter_is_real(client, test_user):
+    h = headers(test_user)
+    path = "/meal-planning/recipes"
+    all_cards = client.get(path, headers=h).json()["items"]
+    assert all(card["description"] and card["meal_categories"] for card in all_cards)
+    expected_photos = {"oatmeal-apple", "spinach-omelette", "rice-vegetables"}
+    assert {card["recipe_id"] for card in all_cards if card["image_key"] is not None} == expected_photos
+    assert all(card["image_key"] == card["recipe_id"] for card in all_cards if card["image_key"] is not None)
+    assert all(card["video_url"] is None for card in all_cards)
+    for category in ("breakfast", "lunch", "dinner", "snack"):
+        rows = client.get(path, headers=h, params={"category": category}).json()["items"]
+        assert rows and len(rows) < len(all_cards)
+        assert all(category in recipe["meal_categories"] for recipe in rows)
+    assert client.get(path, headers=h, params={"category": "guess"}).status_code == 422
+
+
+def test_new_slots_stop_at_day_fourteen_but_existing_future_slot_can_be_managed(client, test_user, monkeypatch):
+    from app.api import meal_planning
+
+    clock = datetime(2026, 3, 9, tzinfo=timezone.utc)
+    monkeypatch.setattr(meal_planning, "_planning_today", lambda: clock.date(), raising=False)
+    h = headers(test_user)
+    item = client.get("/meal-planning/recipes", headers=h).json()["items"][0]
+    pick = dict(week_start="2026-03-23", date="2026-03-23", slot="breakfast", source="local",
+                recipe_id=item["recipe_id"], servings=1, version=item["version"])
+    assert client.put(ENTRIES, headers=h, json=pick).status_code == 200
+    assert client.put(ENTRIES, headers=h, json=pick | {"date": "2026-03-24"}).status_code == 422
+    clock = datetime(2026, 3, 8, tzinfo=timezone.utc)
+    assert client.put(ENTRIES, headers=h, json=pick | {"servings": 2}).status_code == 200
+    result = client.get(WEEK, headers=h, params={"week_start": pick["week_start"]}).json()
+    assert result["entries"][0]["recipe"]["servings"] == 2
+    assert result["entries"][0]["recipe"]["description"] == item["description"]
+    assert result["entries"][0]["recipe"]["meal_categories"] == item["meal_categories"]
+    assert client.delete(ENTRIES, headers=h, params={key: pick[key] for key in ("week_start", "date", "slot")}).json()["entries"] == []

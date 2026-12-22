@@ -552,7 +552,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
             composable(NavRoutes.MealPlanner.route) {
                 com.example.healtapp.features.meal.ui.MealPlannerScreen(
                     onBack = { navController.popBackStack() },
-                    onRecipePlanning = { navController.navigate(NavRoutes.MealPlanning.route) { launchSingleTop = true } },
+                    onOpenReceptoria = { navController.navigate(NavRoutes.ReceptoriaLink.route) { launchSingleTop = true } },
                 )
             }
             composable(NavRoutes.MealPlanning.route) {

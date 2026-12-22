@@ -116,3 +116,7 @@ UI-00 и UI-01 используют текущие `HealthAppTheme`, `AppTypogra
 - Review and saved summary: nine labeled editable rows with pencil. Targeted edits return to review and are not written until final confirmation. After real server save, animate confirmation and fetch actual catalog; show true/unknown/zero matches, retry without resaving, no fake percentage or invented nutrition. Existing goal values/real zero preserved. Reduced motion respected.
 - Enabled local AI on QA only: Ollama loopback `qwen2.5:14b` for text and `qwen3-vl:latest` for vision, no external/cloud provider or key. Exact tag readiness fixed, weekly failure gains retry. Model smoke on synthetic records returned actual `source=llm` through weekly-brief and chat; no personal records read. Fallback on QA stays explicitly labeled. Original backend/DB, production and Receptoria unchanged.
 - Full report: docs/audit/product-quality/ITERATION_28_QUESTIONNAIRE_LOCAL_AI_QA.md.
+
+
+## Iteration 29 — план питания
+Прямой недельный календарь с выбором даты и приёма пищи, листанием и фактическим прогрессом запланированных слотов, без перехода в дневник. Шапка по центру; равные анимированные сегменты «Неделя / Готовка / Покупки», отключение анимации по системной настройке. Карточка рецепта показывает явную категорию, краткий состав/описание и проверенное фото подачи или честное отсутствие. Анкета: нейтральная поверхность, тонкая рамка, контрастное выделение выбора без цветного шума, выбранные продукты остаются на месте; поиск аллергенов/исключений над продолжением.

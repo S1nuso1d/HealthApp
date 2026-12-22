@@ -41,6 +41,15 @@ class MealQuestionnaireOptionsTest {
         assertFalse(mealSuggestionMatches("Курица", "рыба"))
     }
 
+    @Test fun selectedSuggestionsStayInPlaceAndCustomChoicesAreRemovable() {
+        val suggestions = listOf("Лук", "Молоко", "Свёкла")
+        val selected = listOf("молоко", "Мой продукт")
+        assertEquals(listOf("Лук", "молоко", "Свёкла", "Мой продукт"),
+            mealLiteralOptions(suggestions, selected, ""))
+        assertEquals(listOf("молоко"), mealLiteralOptions(suggestions, selected, "мол"))
+        assertEquals(listOf("Мой продукт"), mealLiteralOptions(suggestions, selected, "мой"))
+    }
+
     @Test fun literalChoicesTrimRejectDuplicatesAndRespectLength() {
         val added = addMealLiteral(emptyList(), "  Peanuts  ")
         assertEquals(listOf("Peanuts"), added)

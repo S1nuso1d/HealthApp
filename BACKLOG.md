@@ -144,3 +144,7 @@
 
 - [x] Iteration 28: refined questionnaire, direct review edits, true post-save catalog check, local Ollama QA and weekly retry.
 - [ ] Physical acceptance on synthetic account, keyboard/insets and large-font contrast of all 10 steps; real photo food recognition nutrition accuracy, long sessions/streaming, model contention and genuine allergy-safe recommendations remain separate verification.
+
+
+- [x] Iteration 29: weekly-first meal plan, explicit category filter and 14-day future horizon; neutral questionnaire, inline chips, expandable searches; three verified photos.
+- [ ] Physical acceptance of direct planner, swipe, slot filter, preferences re-entry, date boundary, shopping/cooking and revised questionnaire on synthetic identity; remaining eight verified recipe images and larger diverse corpus.

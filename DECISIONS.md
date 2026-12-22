@@ -61,3 +61,6 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 - Iteration 27: preferences and planned weekly meals are HealthApp-owned, distinct from consumed diary. Dedicated owner-scoped snapshots and additive migrations, no direct Receptoria DB or new external health-data transmission; linked cookbook read is consent-bound. Legacy allergy/vegetarian constraints remain; no false safety or invented videos.
 
 - Iteration 28: use actual catalog verification after saved preferences; no artificial delay/AI-generated meal plan. Local Ollama is enabled only on QA with exact installed model and loopback/cloud disabled. No external provider, no real health records inspected; preserve config for QA restarts, fallback remains labeled.
+
+
+- Iteration 29: weekly planned-slot indicators are not actual food consumption. New future assignments capped at +14 days by client/server; prior records remain readable. Explicit curated recipe categories, no guesses for linked recipes; photo allowlist and visible serving-illustration credits, no automatic network fetch. Existing meal preference schema and owner boundaries unchanged.

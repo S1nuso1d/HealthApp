@@ -3,16 +3,18 @@
 from app.schemas.meal_planning import Ingredient, Recipe, Step
 
 
-def _recipe(id, title, servings, minutes, equipment, ingredients, steps, *, cuisine, styles, flags=()):
+def _recipe(id, title, servings, minutes, equipment, ingredients, steps, *, cuisine, styles, description, categories, flags=()):
     return Recipe(
         recipe_id=id, version="1", title=title, servings=servings, source="local",
         cuisine=cuisine, skill="beginner", equipment=equipment, cooking_minutes=minutes,
-        diet_styles=styles, ingredient_flags=flags,
+        diet_styles=styles, ingredient_flags=flags, description=description, meal_categories=categories,
+        image_key=id if id in PHOTO_RECIPE_IDS else None,
         ingredients=[Ingredient(name=n, amount=a, unit=u) for n, a, u in ingredients],
         steps=[Step(text=text, timer_seconds=timer) for text, timer in steps],
     )
 
 
+PHOTO_RECIPE_IDS = frozenset({"oatmeal-apple", "spinach-omelette", "rice-vegetables"})
 VEGAN = ("balanced", "vegetarian", "vegan")
 VEGETARIAN = ("balanced", "vegetarian")
 CATALOG = (
@@ -21,12 +23,14 @@ CATALOG = (
             (("Доведите воду до кипения, всыпьте хлопья и перемешайте.", None),
              ("Варите на слабом огне, помешивая.", 360),
              ("Нарежьте яблоко и добавьте к каше вместе с корицей.", None)),
+            description="Овсяные хлопья на воде с нарезанным яблоком и щепоткой корицы.", categories=("breakfast",),
             cuisine="home", styles=VEGAN, flags=("oats",)),
     _recipe("cucumber-chickpea", "Салат из нута и огурца", 2, 15, ("no_equipment",),
             (("Нут консервированный", 250, "г"), ("Огурец", 180, "г"), ("Томат", 160, "г"),
              ("Оливковое масло", 16, "мл"), ("Лимонный сок", 14, "мл")),
             (("Слейте жидкость из нута и промойте его.", None),
              ("Нарежьте огурец и томат, перемешайте с нутом, маслом и лимонным соком.", None)),
+            description="Салат из нута, огурцов и томатов с лимонно-оливковой заправкой.", categories=("lunch", "dinner"),
             cuisine="mediterranean", styles=VEGAN + ("mediterranean",), flags=("legumes",)),
     _recipe("buckwheat-mushrooms", "Гречка с шампиньонами", 2, 30, ("stove",),
             (("Гречка", 120, "г"), ("Шампиньоны", 220, "г"), ("Репчатый лук", 70, "г"),
@@ -34,6 +38,7 @@ CATALOG = (
             (("Промойте гречку, залейте водой и доведите до кипения.", None),
              ("Накройте крышкой и готовьте на слабом огне до мягкости.", 900),
              ("Обжарьте нарезанные грибы и лук, затем смешайте с гречкой.", None)),
+            description="Рассыпчатая гречка с обжаренными шампиньонами и репчатым луком.", categories=("lunch", "dinner"),
             cuisine="russian", styles=VEGAN),
     _recipe("rice-vegetables", "Рис с морковью и горошком", 2, 30, ("stove",),
             (("Рис", 120, "г"), ("Вода", 240, "мл"), ("Морковь", 100, "г"),
@@ -41,40 +46,47 @@ CATALOG = (
             (("Промойте рис и варите под крышкой до мягкости.", None),
              ("Мелко нарежьте морковь, припустите её на масле и добавьте горошек.", 300),
              ("Смешайте овощи с готовым рисом.", None)),
+            description="Рис с мягкой морковью и зелёным горошком.", categories=("lunch", "dinner"),
             cuisine="home", styles=VEGAN, flags=("legumes",)),
     _recipe("tomato-lentils", "Томатный суп с чечевицей", 3, 30, ("stove",),
             (("Красная чечевица", 150, "г"), ("Томаты протёртые", 300, "г"), ("Вода", 550, "мл"),
              ("Репчатый лук", 70, "г"), ("Оливковое масло", 10, "мл")),
             (("Обжарьте лук в кастрюле до мягкости.", None),
              ("Добавьте промытую чечевицу, томаты и воду. Варите до мягкости чечевицы.", 1080)),
+            description="Густой суп из красной чечевицы, протёртых томатов и лука.", categories=("lunch", "dinner"),
             cuisine="mediterranean", styles=VEGAN + ("mediterranean",), flags=("legumes",)),
     _recipe("potato-carrot", "Запечённый картофель с морковью", 2, 45, ("oven",),
             (("Картофель", 430, "г"), ("Морковь", 160, "г"), ("Растительное масло", 20, "мл"),
              ("Розмарин", 1, "г")),
             (("Разогрейте духовку до 200 °C и нарежьте овощи одинаковыми кусочками.", None),
              ("Перемешайте с маслом и розмарином. Запекайте в один слой до мягкости, один раз перемешайте.", 1800)),
+            description="Картофель и морковь запекаются вместе с розмарином.", categories=("lunch", "dinner"),
             cuisine="home", styles=VEGAN),
     _recipe("yogurt-pear", "Йогурт с грушей", 2, 10, ("no_equipment",),
             (("Йогурт натуральный", 250, "г"), ("Груша", 180, "г"), ("Овсяные хлопья", 24, "г")),
             (("Нарежьте грушу и разложите по мискам.", None),
              ("Добавьте йогурт и посыпьте хлопьями непосредственно перед подачей.", None)),
+            description="Натуральный йогурт с грушей и овсяными хлопьями.", categories=("breakfast", "snack"),
             cuisine="home", styles=VEGETARIAN, flags=("milk", "oats")),
     _recipe("spinach-omelette", "Омлет со шпинатом", 2, 15, ("stove",),
             (("Куриное яйцо", 4, "шт"), ("Шпинат", 90, "г"), ("Растительное масло", 10, "мл")),
             (("Взбейте яйца, промойте и обсушите шпинат.", None),
              ("Коротко припустите шпинат, залейте яйцами и готовьте, пока жидкая часть не схватится.", None)),
+            description="Омлет на сковороде со свежим шпинатом.", categories=("breakfast", "dinner"),
             cuisine="home", styles=VEGETARIAN, flags=("eggs",)),
     _recipe("avocado-cucumber", "Огурец с авокадо и зеленью", 2, 10, ("no_equipment",),
             (("Авокадо", 160, "г"), ("Огурец", 180, "г"), ("Лимонный сок", 14, "мл"),
              ("Оливковое масло", 12, "мл"), ("Петрушка", 8, "г")),
             (("Нарежьте авокадо и огурец, мелко порубите петрушку.", None),
              ("Смешайте с соком лимона и маслом непосредственно перед подачей.", None)),
+            description="Авокадо и хрустящий огурец с петрушкой, лимоном и оливковым маслом.", categories=("snack", "lunch"),
             cuisine="home", styles=VEGAN + ("low_carb", "keto", "paleo")),
     _recipe("salmon-lettuce", "Листовой салат с лососем", 2, 10, ("no_equipment",),
             (("Лосось консервированный в собственном соку", 200, "г"), ("Листовой салат", 100, "г"),
              ("Огурец", 140, "г"), ("Оливковое масло", 14, "мл"), ("Лимонный сок", 12, "мл")),
             (("Слейте жидкость из готового лосося и разделите рыбу на кусочки.", None),
              ("Промойте салат и огурец, обсушите и нарежьте. Добавьте рыбу, масло и лимонный сок.", None)),
+            description="Салат из готового лосося, огурца и листовой зелени с лимоном.", categories=("lunch", "dinner"),
             cuisine="mediterranean", styles=("balanced", "mediterranean", "low_carb", "keto", "paleo"), flags=("fish",)),
     _recipe("zucchini-eggs", "Кабачок с яйцами на сковороде", 2, 20, ("stove",),
             (("Кабачок", 260, "г"), ("Куриное яйцо", 4, "шт"), ("Оливковое масло", 14, "мл"),
@@ -82,6 +94,7 @@ CATALOG = (
             (("Нарежьте кабачок небольшими кубиками и обжарьте до мягкости.", None),
              ("Добавьте взбитые яйца. Перемешивайте на умеренном огне, пока яйца полностью не схватятся.", None),
              ("Добавьте рубленый укроп перед подачей.", None)),
+            description="Обжаренный кабачок с яйцами и свежим укропом.", categories=("breakfast", "dinner"),
             cuisine="home", styles=VEGETARIAN + ("low_carb", "keto", "paleo"), flags=("eggs",)),
 )
 BY_ID = {recipe.recipe_id: recipe for recipe in CATALOG}

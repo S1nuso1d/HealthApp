@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.schemas.meal_preferences import MealSlot
 
 Source = Literal["local", "receptoria"]
+RecipeMealCategory = Literal["breakfast", "lunch", "dinner", "snack"]
 
 
 class Ingredient(BaseModel):
@@ -35,6 +36,9 @@ class Recipe(BaseModel):
     diet_styles: tuple[str, ...] = ()
     ingredient_flags: tuple[str, ...] = ()
     matches_preferences: bool | None = None
+    description: str | None = Field(default=None, min_length=1, max_length=400)
+    meal_categories: tuple[RecipeMealCategory, ...] = ()
+    image_key: str | None = Field(default=None, pattern=r"^[a-z0-9_-]{1,64}$")
 
 
 class RecipeCatalog(BaseModel):

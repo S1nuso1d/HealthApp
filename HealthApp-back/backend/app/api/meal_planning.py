@@ -1,6 +1,7 @@
 """Manual recipe planning is separate from the food diary and from Receptoria writes."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from math import fsum, isfinite
 from unicodedata import normalize
 
@@ -11,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api import receptoria
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.db.database import get_db
 from app.db.diary_lock import lock_diary_owner
 from app.models.meal_plan_entry import MealPlanEntry
@@ -18,7 +20,7 @@ from app.models.meal_preferences import MealPreferences
 from app.models.profile import UserProfile
 from app.models.user import User
 from app.schemas.meal_planning import (
-    GroceryItem, Ingredient, Recipe, RecipeCatalog, SlotEntry, SlotPut, Step, WeekPlan,
+    GroceryItem, Ingredient, Recipe, RecipeCatalog, RecipeMealCategory, SlotEntry, SlotPut, Step, WeekPlan,
 )
 from app.schemas.meal_preferences import MealPreferencesSnapshot, MealSlot
 from app.services.local_recipe_catalog import BY_ID, CATALOG
@@ -32,6 +34,14 @@ CUISINE_ALIASES = {"home": {"home", "домашняя"}, "russian": {"russian", 
 
 def _key(text: str) -> str:
     return " ".join(normalize("NFKC", text).casefold().split())
+
+
+def _planning_today() -> date:
+    try:
+        zone = ZoneInfo(settings.APP_TIMEZONE)
+    except ZoneInfoNotFoundError:
+        zone = timezone.utc
+    return datetime.now(zone).date()
 
 
 def _week_end(start: date, day: date | None = None) -> date:
@@ -70,7 +80,11 @@ def _matches(recipe: Recipe, preferences: MealPreferencesSnapshot | None) -> boo
 
 
 @router.get("/recipes", response_model=RecipeCatalog)
-def recipes(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> RecipeCatalog:
+def recipes(
+    category: RecipeMealCategory | None = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> RecipeCatalog:
     row = db.get(MealPreferences, user.id)
     preferences = None
     if row is not None:
@@ -86,7 +100,7 @@ def recipes(user: User = Depends(get_current_user), db: Session = Depends(get_db
             False if legacy_allergy or (legacy_vegetarian and "vegetarian" not in recipe.diet_styles)
             else _matches(recipe, preferences)
         )})
-        for recipe in CATALOG
+        for recipe in CATALOG if category is None or category in recipe.meal_categories
     ])
 
 
@@ -163,10 +177,18 @@ def get_week(week_start: date, user: User = Depends(get_current_user), db: Sessi
 def save_entry(body: SlotPut, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> WeekPlan:
     end = _week_end(body.week_start, body.date)
     owner = user.id
+    key = (owner, body.date, body.slot)
+    beyond_window = body.date > _planning_today() + timedelta(days=14)
+    # Reject an out-of-range new slot before making an external recipe lookup.
+    if beyond_window and db.get(MealPlanEntry, key) is None:
+        raise HTTPException(422, "Добавлять новые записи можно не позднее чем через 14 дней.")
     snapshot = _recipe_snapshot(db, owner, body)
     _lock_owner(db, owner)
-    entry = db.get(MealPlanEntry, (owner, body.date, body.slot))
+    entry = db.get(MealPlanEntry, key, populate_existing=beyond_window)
     if entry is None:
+        if beyond_window:
+            # The existing slot may have been removed while resolving the recipe.
+            raise HTTPException(422, "Добавлять новые записи можно не позднее чем через 14 дней.")
         entry = MealPlanEntry(user_id=owner, date=body.date, slot=body.slot)
         db.add(entry)
     entry.recipe_snapshot = snapshot.model_dump(mode="json")

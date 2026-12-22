@@ -115,3 +115,8 @@ internal fun mealSuggestionMatches(term: String, search: String): Boolean {
     fun normalize(text: String) = text.trim().lowercase(Locale.ROOT).replace('ё', 'е')
     return normalize(term).contains(normalize(search))
 }
+
+internal fun mealLiteralOptions(suggestions: List<String>, selected: List<String>, search: String): List<String> =
+    (suggestions.map { suggestion -> selected.firstOrNull { it.equals(suggestion, ignoreCase = true) } ?: suggestion } + selected)
+        .distinctBy { it.lowercase(Locale.ROOT) }
+        .filter { mealSuggestionMatches(it, search) }
