@@ -55,14 +55,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.appPressScale
 import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.FeatureHeroBar
-import com.example.healtapp.core.ui.components.FeatureHeroChip
+import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.chipSelectedColor
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.iconBadgeGradient
 import com.example.healtapp.core.ui.theme.metricIconGradient
@@ -93,25 +93,26 @@ fun PillsHeroBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FeatureHeroBar(
-        title = "Витамины и таблетки",
-        subtitle = "Напоминания и учёт приёма",
-        icon = Icons.Filled.Medication,
-        onBack = onBack,
-        modifier = modifier,
-        footer = {
-            Spacer(Modifier.height(10.dp))
-            FeatureHeroChip(
-                label = buildString {
-                    append(
-                        if (activeCount > 0) "Активных: $activeCount" else "Нет активных напоминаний",
-                    )
-                    adherencePercent?.let { append(" · Приём $it%") }
-                },
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
-    )
+    Column(
+        modifier = modifier.padding(horizontal = Dimens.ScreenPadding).padding(top = Dimens.ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+    ) {
+        ScreenHeader(
+            title = "Витамины и таблетки",
+            subtitle = "Напоминания и учёт приёма",
+            icon = Icons.Filled.Medication,
+            onBackClick = onBack,
+        )
+        Text(
+            text = buildString {
+                append(if (activeCount > 0) "Активных: $activeCount" else "Нет активных напоминаний")
+                adherencePercent?.let { append(" · Приём $it%") }
+            },
+            modifier = Modifier.padding(horizontal = Dimens.SpaceM),
+            style = MaterialTheme.typography.labelMedium,
+            color = contentSecondaryColor(),
+        )
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -605,10 +606,11 @@ fun PillReminderSheet(
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
+                        modifier = Modifier.weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -639,7 +641,7 @@ fun PillReminderSheet(
                             )
                         }
                     }
-                    TextButton(
+                    IconButton(
                         onClick = {
                             TimePickerDialog(
                                 context,
@@ -653,7 +655,7 @@ fun PillReminderSheet(
                             ).show()
                         },
                     ) {
-                        Text("Изменить")
+                        Icon(Icons.Filled.Edit, contentDescription = "Изменить время")
                     }
                 }
                 FlowRow(

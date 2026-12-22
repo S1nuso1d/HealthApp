@@ -68,8 +68,7 @@ import com.example.healtapp.core.ui.animation.AppMotion
 import com.example.healtapp.core.ui.animation.appPressScale
 import com.example.healtapp.core.common.DateRules
 import com.example.healtapp.core.ui.components.AppButton
-import com.example.healtapp.core.ui.components.FeatureHeroBar
-import com.example.healtapp.core.ui.components.FeatureHeroChip
+import com.example.healtapp.core.ui.components.ScreenHeader
 import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.components.ProgressRing
@@ -78,6 +77,7 @@ import com.example.healtapp.core.ui.theme.SkyPrimary
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.chipSelectedColor
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.subtleFillGradient
 import com.example.healtapp.core.ui.theme.themedCardMint
@@ -114,26 +114,29 @@ fun CycleHeroBar(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    FeatureHeroBar(
-        title = "Женское здоровье",
-        subtitle = "Календарь цикла, симптомы и прогноз",
-        icon = Icons.Filled.CalendarMonth,
-        onBack = onBack,
-        modifier = modifier,
-        footer = {
-            Spacer(Modifier.height(10.dp))
-            FeatureHeroChip(
-                label = when {
-                    isLate && daysLate != null -> "Задержка · $daysLate дн."
-                    isDueToday -> "Сегодня ожидались месячные"
-                    cycleDay != null -> "$phaseLabel · день $cycleDay"
-                    entriesCount > 0 -> "Записей: $entriesCount"
-                    else -> "Добавьте первую запись цикла"
-                },
-                modifier = Modifier.padding(start = 12.dp),
-            )
-        },
-    )
+    Column(
+        modifier = modifier.padding(horizontal = Dimens.ScreenPadding).padding(top = Dimens.ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
+    ) {
+        ScreenHeader(
+            title = "Женское здоровье",
+            subtitle = "Календарь цикла, симптомы и прогноз",
+            icon = Icons.Filled.CalendarMonth,
+            onBackClick = onBack,
+        )
+        Text(
+            text = when {
+                isLate && daysLate != null -> "Задержка · $daysLate дн."
+                isDueToday -> "Сегодня ожидались месячные"
+                cycleDay != null -> "$phaseLabel · день $cycleDay"
+                entriesCount > 0 -> "Записей: $entriesCount"
+                else -> "Добавьте первую запись цикла"
+            },
+            modifier = Modifier.padding(horizontal = Dimens.SpaceM),
+            style = MaterialTheme.typography.labelMedium,
+            color = contentSecondaryColor(),
+        )
+    }
 }
 
 @Composable

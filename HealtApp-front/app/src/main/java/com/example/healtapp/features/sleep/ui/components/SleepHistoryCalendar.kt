@@ -33,7 +33,7 @@ import java.time.format.DateTimeFormatter
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SleepHistoryCalendar(records: List<SleepRecordUi>, goal: Float, initialDate: LocalDate,
+internal fun SleepHistoryCalendar(records: List<SleepRecordUi>, goal: Float, initialDate: LocalDate, earliestDate: LocalDate,
     onDismiss: () -> Unit, onSelect: (LocalDate) -> Unit, onEdit: (SleepRecordUi) -> Unit, onDelete: (SleepRecordUi) -> Unit) {
     val today = LocalDate.now()
     var selected by remember { mutableStateOf(initialDate) }
@@ -41,7 +41,7 @@ internal fun SleepHistoryCalendar(records: List<SleepRecordUi>, goal: Float, ini
     var pendingDelete by remember(selected) { mutableStateOf<SleepRecordUi?>(null) }
     val accent = areaSleepColor()
     val grouped = remember(records) { records.groupBy { SleepHelper.wakeDateKey(it.sleepEndIso) } }
-    val earliest = grouped.keys.mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull() ?: today
+    val earliest = minOf(earliestDate, initialDate)
     val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", LocaleRu)
     val dayFormat = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
     val maxContentHeight = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.78f).dp

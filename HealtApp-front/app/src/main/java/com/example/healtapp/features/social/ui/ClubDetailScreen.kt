@@ -46,7 +46,6 @@ import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.EmptyStateCard
 import com.example.healtapp.core.ui.components.ErrorStateView
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.GradientFormPanel
@@ -54,7 +53,6 @@ import com.example.healtapp.core.ui.components.GradientOutlinedField
 import com.example.healtapp.core.ui.components.RoundedSectionTabs
 import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.components.SectionHeader
-import com.example.healtapp.core.ui.theme.heroContentColor
 import com.example.healtapp.data.network.dto.social.ClubMemberResponseDto
 import com.example.healtapp.data.network.dto.social.ClubPostResponseDto
 import com.example.healtapp.data.network.dto.social.ClubResponseDto
@@ -92,6 +90,7 @@ fun ClubDetailScreen(
                     subtitle = "Загрузка…",
                     icon = Icons.Filled.Groups,
                     onBack = onBack,
+                    compactHeader = true,
                 ) {
                     Box(
                         modifier = Modifier
@@ -112,34 +111,34 @@ fun ClubDetailScreen(
                     onBack = onBack,
                     scrollStateKey = "club_detail_${club.id}_$tab",
                     extraBottomPadding = if (showFab) 72.dp else 16.dp,
-                    heroActions = {
-                        if (club.is_member) {
-                            IconButton(onClick = { viewModel.leaveClub(clubId) { onBack() } }) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.ExitToApp,
-                                    contentDescription = "Выйти из канала",
-                                    tint = heroContentColor(),
-                                )
-                            }
-                        }
-                    },
-                    heroFooter = {
+                    compactHeader = true,
+                ) {
+                    AppCard {
                         Row(
-                            modifier = Modifier.padding(start = 12.dp, top = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             ClubAvatar(club = club, size = 44.dp)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FeatureHeroChip(label = "${club.members_count} участников")
-                                FeatureHeroChip(label = "${uiState.posts.size} публикаций")
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    "Участников: ${club.members_count} · Публикаций: ${uiState.posts.size}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
                                 if (uiState.myRole == "admin") {
-                                    FeatureHeroChip(label = "Админ")
+                                    Text("Администратор", style = MaterialTheme.typography.labelMedium)
+                                }
+                            }
+                            if (club.is_member) {
+                                IconButton(onClick = { viewModel.leaveClub(clubId) { onBack() } }) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.ExitToApp,
+                                        contentDescription = "Выйти из канала",
+                                    )
                                 }
                             }
                         }
-                    },
-                ) {
+                    }
                     uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
                     uiState.message?.let { FeatureInlineNotice(text = it) }
 
@@ -228,6 +227,7 @@ fun ClubDetailScreen(
                     subtitle = "",
                     icon = Icons.Filled.Groups,
                     onBack = onBack,
+                    compactHeader = true,
                 ) {
                     ErrorStateView(
                         message = "Канал недоступен.",

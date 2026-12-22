@@ -79,6 +79,7 @@ fun FriendProfileScreen(onBack: () -> Unit = {}) {
         icon = Icons.Filled.Person,
         onBack = onBack,
         scrollStateKey = "friend_profile_${uiState.user?.user_id ?: 0}_$tab",
+        compactHeader = true,
     ) {
         when {
             uiState.isLoading -> {

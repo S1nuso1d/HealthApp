@@ -47,7 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +56,8 @@ import coil.compose.AsyncImage
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.AppTextField
-import com.example.healtapp.core.ui.theme.brandingGradient
+import com.example.healtapp.core.ui.theme.Dimens
+import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.features.activity.live.WorkoutNotesCodec
 import com.example.healtapp.features.activity.live.WorkoutSessionMeta
@@ -99,6 +100,7 @@ fun WorkoutSummaryScreen(
     val context = LocalContext.current
     var note by remember(data.note) { mutableStateOf(data.note) }
     var photoUri by remember(data.photoUri) { mutableStateOf(data.photoUri) }
+    var coverFailed by remember(photoUri) { mutableStateOf(false) }
     var weather by remember(data.weather) { mutableStateOf(data.weather) }
     var weatherLoading by remember { mutableStateOf(false) }
     var menuExpanded by remember { mutableStateOf(false) }
@@ -107,7 +109,10 @@ fun WorkoutSummaryScreen(
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        if (uri != null) photoUri = uri.toString()
+        if (uri != null) {
+            coverFailed = false
+            photoUri = uri.toString()
+        }
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
@@ -115,7 +120,10 @@ fun WorkoutSummaryScreen(
     ) { ok ->
         val uri = pendingCameraUri
         pendingCameraUri = null
-        if (ok && uri != null) photoUri = uri.toString()
+        if (ok && uri != null) {
+            coverFailed = false
+            photoUri = uri.toString()
+        }
     }
 
     LaunchedEffect(data.lat, data.lon, data.weather) {
@@ -130,105 +138,121 @@ fun WorkoutSummaryScreen(
     val dateText = started.format(DateTimeFormatter.ofPattern("d MMMM yyyy"))
     val timeText = started.format(DateTimeFormatter.ofPattern("HH:mm"))
 
+    val photoMenu: @Composable (Color) -> Unit = { tint ->
+        Box {
+            IconButton(onClick = { menuExpanded = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = "Меню обложки", tint = tint)
+            }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("Выбрать из галереи") },
+                    onClick = {
+                        menuExpanded = false
+                        galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    leadingIcon = { Icon(Icons.Filled.PhotoLibrary, contentDescription = null) },
+                )
+                DropdownMenuItem(
+                    text = { Text("Сделать снимок") },
+                    onClick = {
+                        menuExpanded = false
+                        val uri = createSocialCameraUri(context, "workout_cover")
+                        pendingCameraUri = uri
+                        cameraLauncher.launch(uri)
+                    },
+                    leadingIcon = { Icon(Icons.Filled.PhotoCamera, contentDescription = null) },
+                )
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .verticalScroll(rememberScrollState()),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(413.dp)
-                .background(Brush.linearGradient(brandingGradient())),
-        ) {
-            if (photoUri != null) {
+        val cover = photoUri.takeUnless { coverFailed || it.isNullOrBlank() }
+        if (cover == null) {
+            AppCard(
+                modifier = Modifier.statusBarsPadding()
+                    .padding(horizontal = Dimens.ScreenPadding)
+                    .padding(top = Dimens.ScreenPadding),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(Dimens.MinTouchTarget)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            data.activityTitleRu,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = contentPrimaryColor(),
+                        )
+                        Text(
+                            "$dateText · $timeText",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = contentSecondaryColor(),
+                        )
+                    }
+                    photoMenu(MaterialTheme.colorScheme.onSurface)
+                }
+                if (coverFailed) {
+                    Text(
+                        "Не удалось открыть обложку. Можно выбрать другое фото.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = contentSecondaryColor(),
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(413.dp)
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+            ) {
                 AsyncImage(
-                    model = photoUri,
+                    model = cover,
                     contentDescription = "Обложка тренировки",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
                     alignment = Alignment.TopCenter,
+                    onError = { coverFailed = true },
                 )
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.28f)),
+                    modifier = Modifier.fillMaxSize()
+                        .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.45f)),
                 )
-            }
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(8.dp),
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = "Назад",
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(8.dp),
-            ) {
-                IconButton(onClick = { menuExpanded = true }) {
-                    Icon(
-                        Icons.Filled.MoreVert,
-                        contentDescription = "Меню",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
+                IconButton(
+                    onClick = onBack,
+                    modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(8.dp),
                 ) {
-                    DropdownMenuItem(
-                        text = { Text("Выбрать из галереи") },
-                        onClick = {
-                            menuExpanded = false
-                            galleryLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Filled.PhotoLibrary, contentDescription = null)
-                        },
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White)
+                }
+                Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(8.dp)) {
+                    photoMenu(Color.White)
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.BottomStart).padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        data.activityTitleRu,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
                     )
-                    DropdownMenuItem(
-                        text = { Text("Сделать снимок") },
-                        onClick = {
-                            menuExpanded = false
-                            val uri = createSocialCameraUri(context, "workout_cover")
-                            pendingCameraUri = uri
-                            cameraLauncher.launch(uri)
-                        },
-                        leadingIcon = {
-                            Icon(Icons.Filled.PhotoCamera, contentDescription = null)
-                        },
+                    Text(
+                        "$dateText · $timeText",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.9f),
                     )
                 }
-            }
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Text(
-                    text = data.activityTitleRu,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-                Text(
-                    text = "$dateText · $timeText",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
-                )
             }
         }
 

@@ -369,7 +369,7 @@ fun DashboardWeeklySummaryBlock(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeader(
             title = "Итоги недели",
-            subtitle = "Пн–вс · ${summary.periodLabel} · только дни с записями",
+            subtitle = "${summary.periodLabel} · только дни с записями",
         )
         AppCard {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -435,7 +435,7 @@ private fun WeeklyMetricTile(
             color = contentPrimaryColor(),
         )
         Text(
-            text = metric.hint,
+            text = if (metric.daysLogged > 0) metric.hint else "Нет записей",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

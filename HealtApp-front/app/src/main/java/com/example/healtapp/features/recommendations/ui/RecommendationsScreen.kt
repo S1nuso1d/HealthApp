@@ -2,9 +2,7 @@ package com.example.healtapp.features.recommendations.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.MaterialTheme
@@ -19,7 +17,6 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureHighlightPanel
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.LoadingView
@@ -43,27 +40,10 @@ fun RecommendationsScreen(
         icon = Icons.Filled.Lightbulb,
         onBack = onBack,
         scrollStateKey = "recommendations",
-        heroFooter = if (!uiState.isLoading) {
-            {
-                Row(
-                    modifier = Modifier.padding(start = 12.dp, top = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    if (uiState.healthScore > 0) {
-                        FeatureHeroChip(label = "Индекс ${uiState.healthScore}")
-                    }
-                    FeatureHeroChip(
-                        label = if (uiState.recommendations.isEmpty()) {
-                            "Период ${uiState.periodDays} дн."
-                        } else {
-                            "${uiState.recommendations.size} советов · ${uiState.periodDays} дн."
-                        },
-                    )
-                }
-            }
-        } else {
-            null
-        },
+        compactHeader = true,
+        compactHeaderStatus = if (!uiState.isLoading && uiState.error == null) {
+            "Период: ${uiState.periodDays} дн."
+        } else null,
     ) {
         if (uiState.isLoading) {
             LoadingView()

@@ -30,7 +30,9 @@ import java.time.LocalDate
 import com.example.healtapp.features.sleep.presentation.SleepHelper
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.rememberPagerState
-import java.time.temporal.ChronoUnit
+import com.example.healtapp.features.sleep.presentation.sleepHistoryStart
+import com.example.healtapp.features.sleep.presentation.sleepWeekPage
+import com.example.healtapp.features.sleep.presentation.sleepWeekPageCount
 import com.example.healtapp.features.sleep.ui.components.SleepHistoryCalendar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -138,9 +140,9 @@ fun SleepScreen(
     var requestedPage by remember { mutableStateOf<Int?>(null) }
     val earliest = uiState.records.mapNotNull {
         runCatching { LocalDate.parse(SleepHelper.wakeDateKey(it.sleepEndIso)) }.getOrNull()
-    }.minOrNull() ?: today
-    val oldest = minOf(earliest, calendarDateKey?.let(LocalDate::parse) ?: today)
-    val pageCount = (ChronoUnit.DAYS.between(oldest, today).coerceAtLeast(0L) / 7 + 1).toInt()
+    }.minOrNull()
+    val oldest = sleepHistoryStart(today, earliest, calendarDateKey?.let(LocalDate::parse))
+    val pageCount = sleepWeekPageCount(today, oldest)
     val sleepPager = rememberPagerState(pageCount = { pageCount })
     val weekEnd = today.minusWeeks(sleepPager.settledPage.toLong())
     LaunchedEffect(requestedPage, pageCount) {
@@ -281,10 +283,11 @@ fun SleepScreen(
                     records = uiState.records,
                     goal = uiState.targetSleepHours,
                     initialDate = weekEnd,
+                    earliestDate = oldest,
                     onDismiss = { showCalendar = false },
                     onSelect = { day ->
                         calendarDateKey = minOf(day, calendarDateKey?.let(LocalDate::parse) ?: today).toString()
-                        requestedPage = (ChronoUnit.DAYS.between(day, today).coerceAtLeast(0L) / 7).toInt()
+                        requestedPage = sleepWeekPage(today, day)
                     },
                     onDelete = { record -> viewModel.deleteSleepRecord(record.id) },
                     onEdit = { record ->
