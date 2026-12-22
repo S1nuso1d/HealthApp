@@ -1,6 +1,7 @@
 package com.example.healtapp.core.ui.theme
 
 import com.example.healtapp.data.preferences.AccentAppearance
+import com.example.healtapp.data.preferences.AccentMode
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -52,5 +53,45 @@ class AccentPaletteTest {
             }
         }
         assertNotEquals(deriveAccentPalette(0xFF167D76, false).foreground, deriveAccentPalette(0xFF167D76, true).foreground)
+    }
+    @Test fun legacyAccentStorageAndInvalidFlagsPreserveMeaning() {
+        assertEquals(AccentMode.CLASSIC, AccentAppearance.fromStorage(null, null).mode)
+        assertEquals(AccentMode.CLASSIC, AccentAppearance.fromStorage(false, "#ABCDEF", true).mode)
+        assertEquals(AccentMode.UNIFIED, AccentAppearance.fromStorage(true, "#ABCDEF").mode)
+        assertEquals(AccentMode.UNIFIED, AccentAppearance.fromStorage(true, "BAD", false).mode)
+        val mono = AccentAppearance.fromStorage(true, "#ABCDEF", true)
+        assertEquals(AccentMode.MONOCHROME, mono.mode)
+        assertEquals("#ABCDEF", mono.seedHex)
+        assertEquals(AccentAppearance.DEFAULT_SEED_ARGB, AccentAppearance.fromStorage(true, "BAD", true).seedArgb)
+    }
+
+    @Test fun monoIgnoresSeedAndUsesOpaqueDistinctGraysWithContrast() {
+        for (dark in listOf(false, true)) {
+            val p = deriveAccentPalette(0xFFFF1200L, dark, monochrome = true)
+            assertEquals(p, deriveAccentPalette(0xFF18CCEFL, dark, monochrome = true))
+            val area = listOf(p.areaSleep, p.areaWater, p.areaMove, p.areaFood)
+            assertEquals(4, area.toSet().size)
+            val colors = area + listOf(p.foreground, p.onAccent, p.container, p.onContainer, p.background, p.surface,
+                p.surfaceVariant, p.onSurface, p.onSurfaceVariant, p.heroStart, p.heroEnd, p.onHero, p.heroMark)
+            colors.forEach { color ->
+                assertEquals(255L, color ushr 24)
+                assertEquals((color ushr 16) and 255L, (color ushr 8) and 255L)
+                assertEquals((color ushr 8) and 255L, color and 255L)
+            }
+            for (shade in area) {
+                for (background in listOf(p.background, p.surface, p.surfaceVariant, p.container)) {
+                    assertTrue("area contrast $shade $background", accentContrast(shade, background) >= 4.5)
+                }
+                assertTrue(accentContrast(p.onAccent, shade) >= 4.5)
+            }
+            assertTrue(accentContrast(p.onContainer, p.container) >= 4.5)
+            assertTrue(accentContrast(p.onHero, p.heroStart) >= 4.5)
+            assertTrue(accentContrast(p.onHero, p.heroEnd) >= 4.5)
+            assertTrue(accentContrast(p.heroMark, p.heroStart) >= 3)
+            assertTrue(accentContrast(p.heroMark, p.heroEnd) >= 3)
+            val unified = deriveAccentPalette(0xFF174EB0L, dark)
+            assertEquals(unified.foreground, unified.areaSleep)
+            assertEquals(unified.foreground, unified.areaFood)
+        }
     }
 }

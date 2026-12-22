@@ -3,7 +3,7 @@ package com.example.healtapp.core.ui.theme
 import kotlin.math.pow
 import kotlin.math.roundToLong
 
-/** Opaque sRGB colors encoded as Android ARGB longs, with one seed for both modes. */
+/** Opaque sRGB colors encoded as Android ARGB longs. */
 data class AccentPalette(
     val foreground: Long,
     val container: Long,
@@ -18,16 +18,22 @@ data class AccentPalette(
     val surfaceVariant: Long,
     val onSurface: Long,
     val onSurfaceVariant: Long,
+    val areaSleep: Long = foreground,
+    val areaWater: Long = foreground,
+    val areaMove: Long = foreground,
+    val areaFood: Long = foreground,
 )
 
 private const val BLACK = 0xFF000000L
 private const val WHITE = 0xFFFFFFFFL
 
-fun deriveAccentPalette(seedArgb: Long, dark: Boolean): AccentPalette {
-    val seed = BLACK or (seedArgb and 0xFFFFFFL)
-    val background = if (dark) 0xFF141414L else 0xFFF6F4EFL
+fun deriveAccentPalette(seedArgb: Long, dark: Boolean, monochrome: Boolean = false): AccentPalette {
+    val seed = if (monochrome) {
+        if (dark) 0xFFCCCCCCL else 0xFF494949L
+    } else BLACK or (seedArgb and 0xFFFFFFL)
+    val background = if (dark) 0xFF141414L else if (monochrome) 0xFFF4F4F4L else 0xFFF6F4EFL
     val surface = if (dark) 0xFF1F1F1FL else WHITE
-    val surfaceVariant = if (dark) 0xFF292929L else 0xFFFBFAF7L
+    val surfaceVariant = if (dark) 0xFF292929L else if (monochrome) 0xFFFAFAFAL else 0xFFFBFAF7L
     val onSurface = if (dark) 0xFFF1F1F1L else 0xFF202020L
     val onSurfaceVariant = if (dark) 0xFFB7B7B7L else 0xFF525252L
     val container = mixAccent(surface, seed, if (dark) 0.18 else 0.13)
@@ -41,8 +47,15 @@ fun deriveAccentPalette(seedArgb: Long, dark: Boolean): AccentPalette {
     var heroEnd = fitContrast(mixAccent(0xFF1C1C1CL, seed, 0.48), BLACK, 6.4, WHITE)
     if (heroEnd == heroStart) heroEnd = mixAccent(heroStart, BLACK, 0.18)
     val heroMark = fitContrast(mixAccent(seed, WHITE, 0.68), WHITE, 3.2, heroStart, heroEnd)
-    return AccentPalette(foreground, container, onContainer, onAccent, heroStart, heroEnd, WHITE, heroMark,
+    val palette = AccentPalette(foreground, container, onContainer, onAccent, heroStart, heroEnd, WHITE, heroMark,
         background, surface, surfaceVariant, onSurface, onSurfaceVariant)
+    if (!monochrome) return palette
+    // Keep distinct luminance for the four areas; icons and labels remain their primary identifier.
+    return if (dark) {
+        palette.copy(areaSleep = 0xFFE2E2E2L, areaWater = 0xFFCFCFCFL, areaMove = 0xFFBBBBBBL, areaFood = 0xFFADADADL)
+    } else {
+        palette.copy(areaSleep = 0xFF333333L, areaWater = 0xFF444444L, areaMove = 0xFF555555L, areaFood = 0xFF666666L)
+    }
 }
 
 private fun fitContrast(color: Long, anchor: Long, threshold: Double, vararg backgrounds: Long): Long {

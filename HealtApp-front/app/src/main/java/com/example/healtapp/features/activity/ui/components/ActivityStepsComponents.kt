@@ -1,5 +1,7 @@
 package com.example.healtapp.features.activity.ui.components
 
+import com.example.healtapp.data.preferences.AccentMode
+import com.example.healtapp.core.ui.theme.LocalAccentAppearance
 import com.example.healtapp.core.ui.theme.accentOr
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -132,6 +134,15 @@ fun ActivityStepsHeroCard(
                         energyProgress = if (!gentle && caloriesBurnGoal > 0) caloriesBurnedToday / caloriesBurnGoal.toFloat() else null,
                         accent = accent,
                         energyAccent = energyAccent,
+                    )
+                }
+                if (LocalAccentAppearance.current.mode == AccentMode.MONOCHROME &&
+                    stepsGoal > 0 && !gentle && caloriesBurnGoal > 0
+                ) {
+                    Text(
+                        text = "Кольца: снаружи — шаги, внутри — калории активности.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(

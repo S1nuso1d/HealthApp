@@ -13,13 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +38,7 @@ import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.core.ui.theme.deriveAccentPalette
 import com.example.healtapp.core.ui.theme.isAppDarkTheme
 import com.example.healtapp.data.preferences.AccentAppearance
+import com.example.healtapp.data.preferences.AccentMode
 
 private val accentPresets = listOf(
     0xFF167D76L to "Бирюзовый",
@@ -50,19 +50,27 @@ private val accentPresets = listOf(
     0xFFB7567BL to "Розовый",
 )
 
-internal fun profileAccentLabel(appearance: AccentAppearance): String = when {
-    !appearance.enabled -> "Классический"
-    else -> accentPresets.firstOrNull { it.first == appearance.seedArgb }?.second ?: appearance.seedHex
-}
+private val AccentMode.label: String
+    get() = when (this) {
+        AccentMode.CLASSIC -> "Классический"
+        AccentMode.UNIFIED -> "Единый акцент"
+        AccentMode.MONOCHROME -> "Монохром"
+    }
+
+internal fun profileAccentLabel(appearance: AccentAppearance): String =
+    if (appearance.mode == AccentMode.UNIFIED) {
+        val color = accentPresets.firstOrNull { it.first == appearance.seedArgb }?.second ?: appearance.seedHex
+        "Единый акцент · $color"
+    } else appearance.mode.label
 
 @Composable
 internal fun ProfileAccentSelector(
     appearance: AccentAppearance,
-    onEnabled: (Boolean) -> Unit,
+    onMode: (AccentMode) -> Unit,
     onColor: (Long) -> Unit,
 ) {
     var custom by rememberSaveable { mutableStateOf("") }
-    val parsed = AccentAppearance.parseHex(custom)
+    val parsed = if (appearance.mode == AccentMode.UNIFIED) AccentAppearance.parseHex(custom) else null
     val invalid = custom.isNotBlank() && parsed == null
     val focusManager = LocalFocusManager.current
     fun applyCustom() {
@@ -73,28 +81,43 @@ internal fun ProfileAccentSelector(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .toggleable(value = appearance.enabled, role = Role.Switch, onValueChange = {
-                    custom = ""
-                    onEnabled(it)
-                }),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text("Использовать единый акцент", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Выключите, чтобы вернуть классические цвета. Ваш оттенок сохранится.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
+        Column(Modifier.fillMaxWidth().selectableGroup()) {
+            AccentMode.entries.forEach { mode ->
+                val selected = appearance.mode == mode
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .selectable(selected = selected, role = Role.RadioButton, onClick = {
+                            if (!selected) {
+                                custom = ""
+                                focusManager.clearFocus()
+                                onMode(mode)
+                            }
+                        })
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = selected, onClick = null)
+                    Column(Modifier.weight(1f)) {
+                        Text(mode.label, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            when (mode) {
+                                AccentMode.CLASSIC -> "Исходные цвета приложения"
+                                AccentMode.UNIFIED -> "Общий акцент выбранного цвета"
+                                AccentMode.MONOCHROME ->
+                                    "Оттенки серого; предупреждения и категории здоровья остаются различимыми"
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
             }
-            Switch(checked = appearance.enabled, onCheckedChange = null)
         }
 
         AccentPreview(appearance = appearance, draft = parsed)
-        if (appearance.enabled) {
+        if (appearance.mode == AccentMode.UNIFIED) {
             Text("Цвета", style = MaterialTheme.typography.titleMedium)
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 accentPresets.chunked(2).forEach { pair ->
@@ -163,9 +186,16 @@ internal fun ProfileAccentSelector(
 @Composable
 private fun AccentPreview(appearance: AccentAppearance, draft: Long?) {
     val scheme = MaterialTheme.colorScheme
-    val seed = if (appearance.enabled) draft ?: appearance.seedArgb else null
+    val mode = appearance.mode
+    val seed = when (mode) {
+        AccentMode.CLASSIC -> null
+        AccentMode.UNIFIED -> draft ?: appearance.seedArgb
+        AccentMode.MONOCHROME -> AccentAppearance().seedArgb
+    }
     val dark = isAppDarkTheme()
-    val palette = remember(seed, dark) { seed?.let { deriveAccentPalette(it, dark) } }
+    val palette = remember(seed, dark, mode) {
+        seed?.let { deriveAccentPalette(it, dark, monochrome = mode == AccentMode.MONOCHROME) }
+    }
     val start = palette?.let { Color(it.heroStart) } ?: scheme.primary
     val end = palette?.let { Color(it.heroEnd) } ?: start
     val onHero = palette?.let { Color(it.onHero) } ?: scheme.onPrimary
@@ -179,7 +209,7 @@ private fun AccentPreview(appearance: AccentAppearance, draft: Long?) {
             ) {
                 Text("Предпросмотр", color = onHero, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (draft != null && appearance.enabled) "Свой цвет · не применён"
+                    if (draft != null && mode == AccentMode.UNIFIED) "Свой цвет · не применён"
                     else profileAccentLabel(appearance),
                     color = onHero,
                     style = MaterialTheme.typography.bodyMedium,

@@ -2,10 +2,19 @@ package com.example.healtapp.data.preferences
 
 import java.util.Locale
 
+enum class AccentMode { CLASSIC, UNIFIED, MONOCHROME }
+
 data class AccentAppearance(
     val enabled: Boolean = false,
     val seedArgb: Long = DEFAULT_SEED_ARGB,
+    val monochrome: Boolean = false,
 ) {
+    val mode: AccentMode get() = when {
+        !enabled -> AccentMode.CLASSIC
+        monochrome -> AccentMode.MONOCHROME
+        else -> AccentMode.UNIFIED
+    }
+
     val seedHex: String get() = "#%06X".format(Locale.ROOT, seedArgb and 0xFFFFFFL)
 
     companion object {
@@ -17,7 +26,11 @@ data class AccentAppearance(
             return if (hexColor.matches(value)) 0xFF000000L or value.toLong(16) else null
         }
 
-        fun fromStorage(enabled: Boolean?, hex: String?): AccentAppearance =
-            AccentAppearance(enabled ?: false, parseHex(hex) ?: DEFAULT_SEED_ARGB)
+        fun fromStorage(enabled: Boolean?, hex: String?, monochrome: Boolean? = null): AccentAppearance =
+            AccentAppearance(
+                enabled = enabled == true,
+                seedArgb = parseHex(hex) ?: DEFAULT_SEED_ARGB,
+                monochrome = enabled == true && monochrome == true,
+            )
     }
 }

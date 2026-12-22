@@ -419,7 +419,7 @@ fun ProfileScreen(
                     AppCard {
                         ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
                         ProfileNavLink(
-                            Icons.Filled.Palette, "Единый акцент", profileAccentLabel(accent),
+                            Icons.Filled.Palette, "Цветовой режим", profileAccentLabel(accent),
                             onClick = { showAccentSheet = true },
                             showDivider = false,
                             grouped = true,
@@ -544,13 +544,13 @@ fun ProfileScreen(
 
         ProfileFormSheet(
             visible = showAccentSheet,
-            title = "Единый акцент",
+            title = "Цветовой режим",
             onDismiss = { showAccentSheet = false },
             limitHeight = true,
         ) {
             ProfileAccentSelector(
                 appearance = accent,
-                onEnabled = viewModel::setAccentEnabled,
+                onMode = viewModel::setAccentMode,
                 onColor = viewModel::setAccentColor,
             )
         }

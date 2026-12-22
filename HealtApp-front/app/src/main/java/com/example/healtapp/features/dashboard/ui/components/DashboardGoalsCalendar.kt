@@ -3,6 +3,8 @@ package com.example.healtapp.features.dashboard.ui.components
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import kotlin.math.roundToInt
+import com.example.healtapp.data.preferences.AccentMode
+import com.example.healtapp.core.ui.theme.LocalAccentAppearance
 import com.example.healtapp.core.ui.theme.areaFoodColor
 import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.core.ui.theme.areaSleepColor
@@ -179,6 +181,14 @@ internal fun DashboardGoalsCalendarBlock(
         }
         AppCard(quiet = true, contentPadding = if (showMonth) PaddingValues(Dimens.SpaceL) else PaddingValues(horizontal = 6.dp, vertical = Dimens.SpaceL)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (LocalAccentAppearance.current.mode == AccentMode.MONOCHROME) {
+                    Text(
+                        text = "Кольца снаружи внутрь: шаги, питание, вода, сон.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
                 if (!showMonth) {
                     val pagerState = rememberPagerState(
                         initialPage = ChronoUnit.WEEKS.between(firstMonday, weekStart)

@@ -32,13 +32,17 @@ fun themedCardLavender(): Color = accentContainerOr(if (isAppDarkTheme()) CardLa
 
 /** Один цвет — одна область здоровья во всём приложении (светлая и тёмная версии). */
 @Composable
-fun areaSleepColor(): Color = accentOr(if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep)
+fun areaSleepColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.areaSleep) } ?: if (isAppDarkTheme()) AccentSleepOnDark else AccentSleep
 
 @Composable
-fun areaWaterColor(): Color = accentOr(if (isAppDarkTheme()) AccentWaterOnDark else AccentWater)
+fun areaWaterColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.areaWater) } ?: if (isAppDarkTheme()) AccentWaterOnDark else AccentWater
 
 @Composable
-fun areaMoveColor(): Color = accentOr(if (isAppDarkTheme()) AccentMoveOnDark else AccentMove)
+fun areaMoveColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.areaMove) } ?: if (isAppDarkTheme()) AccentMoveOnDark else AccentMove
 
 @Composable
-fun areaFoodColor(): Color = accentOr(if (isAppDarkTheme()) AccentFoodOnDark else AccentFood)
+fun areaFoodColor(): Color =
+    LocalAccentPalette.current?.let { Color(it.areaFood) } ?: if (isAppDarkTheme()) AccentFoodOnDark else AccentFood

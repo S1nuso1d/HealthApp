@@ -87,7 +87,7 @@ fun HealthAppTheme(
 ) {
     val context = LocalContext.current
     val palette = remember(accentAppearance, darkTheme) {
-        if (accentAppearance.enabled) deriveAccentPalette(accentAppearance.seedArgb, darkTheme) else null
+        if (accentAppearance.enabled) deriveAccentPalette(accentAppearance.seedArgb, darkTheme, accentAppearance.monochrome) else null
     }
     val colorScheme = when {
         palette != null -> remember(palette, darkTheme, accentAppearance.seedArgb) {
@@ -110,7 +110,7 @@ fun HealthAppTheme(
                 outlineVariant = if (darkTheme) Color(0xFF424242) else Color(0xFFD8D8D8),
                 inverseSurface = if (darkTheme) Color.White else Color(0xFF202020),
                 inverseOnSurface = if (darkTheme) Color(0xFF202020) else Color.White,
-                inversePrimary = Color(deriveAccentPalette(accentAppearance.seedArgb, !darkTheme).foreground),
+                inversePrimary = Color(deriveAccentPalette(accentAppearance.seedArgb, !darkTheme, accentAppearance.monochrome).foreground),
                 surfaceContainerLowest = Color(palette.background),
                 surfaceContainerLow = neutral,
                 surfaceContainer = Color(palette.surfaceVariant),

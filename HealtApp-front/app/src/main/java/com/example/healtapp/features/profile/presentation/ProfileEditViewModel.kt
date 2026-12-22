@@ -13,6 +13,7 @@ import com.example.healtapp.core.common.Constants
 import com.example.healtapp.core.common.NutritionTargetsCalculator
 import com.example.healtapp.data.network.dto.profile.ProfileDto
 import com.example.healtapp.core.ui.theme.ThemeMode
+import com.example.healtapp.data.preferences.AccentMode
 import com.example.healtapp.data.preferences.ThemePreferences
 import com.example.healtapp.data.preferences.SeasonalMode
 import com.example.healtapp.data.preferences.SeasonalPalette
@@ -77,8 +78,8 @@ class ProfileEditViewModel @Inject constructor(
 
     val accentAppearance = themePreferences.accentAppearance
 
-    fun setAccentEnabled(enabled: Boolean) {
-        viewModelScope.launch { themePreferences.setAccentEnabled(enabled) }
+    fun setAccentMode(mode: AccentMode) {
+        viewModelScope.launch { themePreferences.setAccentMode(mode) }
     }
 
     fun setAccentColor(seedArgb: Long) {
