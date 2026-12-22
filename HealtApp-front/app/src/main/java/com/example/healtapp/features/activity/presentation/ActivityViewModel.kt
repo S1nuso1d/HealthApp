@@ -12,6 +12,7 @@ import com.example.healtapp.data.network.dto.activity.ActivityCreateRequestDto
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.domain.repository.ActivityRepository
 import com.example.healtapp.domain.repository.ImportRepository
+import com.example.healtapp.domain.repository.ServerConfirmationRequired
 import com.example.healtapp.domain.repository.ProfileRepository
 import com.example.healtapp.domain.repository.WellnessRepository
 import com.example.healtapp.features.activity.live.LiveWorkoutSession
@@ -304,11 +305,14 @@ class ActivityViewModel @Inject constructor(
                     }
                     if ((response?.applied ?: 0) > 0) AppRefreshBus.notifyDataChanged()
                 },
-                onFailure = {
-                    val message = when (measurementFailure) {
-                        is SecurityException -> "Разреши HealthApp читать шаги в настройках Health Connect"
-                        null -> "Не удалось отправить шаги на сервер. Проверь подключение и повтори синхронизацию"
-                        else -> "Не удалось прочитать шаги из Health Connect"
+                onFailure = { error ->
+                    val message = when {
+                        error is ServerConfirmationRequired ->
+                            "Выйди из HealthApp и войди снова, чтобы подтвердить сервер. Локальные шаги сохранены в Health Connect."
+                        measurementFailure is SecurityException ->
+                            "Разреши HealthApp читать шаги в настройках Health Connect"
+                        measurementFailure != null -> "Не удалось прочитать шаги из Health Connect"
+                        else -> "Не удалось отправить шаги на сервер. Проверь подключение и повтори синхронизацию"
                     }
                     _uiState.update { it.copy(isSaving = false, error = message) }
                 },

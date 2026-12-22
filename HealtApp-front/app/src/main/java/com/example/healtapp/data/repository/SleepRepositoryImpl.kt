@@ -4,6 +4,7 @@ import com.example.healtapp.data.network.api.SleepApi
 import com.example.healtapp.data.network.dto.sleep.CreateSleepRequestDto
 import com.example.healtapp.data.network.dto.sleep.SleepDto
 import com.example.healtapp.data.network.offline.OfflineActionQueue
+import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.domain.repository.SleepRepository
 import com.google.gson.Gson
 import java.net.ConnectException
@@ -16,6 +17,7 @@ import javax.inject.Inject
 class SleepRepositoryImpl @Inject constructor(
     private val sleepApi: SleepApi,
     private val offlineActionQueue: OfflineActionQueue,
+    private val replayGate: OfflineReplayGate,
     private val gson: Gson
 ) : SleepRepository {
 
@@ -24,11 +26,13 @@ class SleepRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addSleep(request: CreateSleepRequestDto): Result<SleepDto> {
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             sleepApi.addSleep(request)
         }.recoverCatching { e ->
             if (e is UnknownHostException || e is ConnectException) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "sleep/",
                     method = "POST",
                     body = gson.toJson(request)
@@ -53,11 +57,13 @@ class SleepRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateSleep(id: Int, request: CreateSleepRequestDto): Result<SleepDto> {
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             sleepApi.updateSleep(id, request)
         }.recoverCatching { e ->
              if (e is UnknownHostException || e is ConnectException) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "sleep/$id",
                     method = "PUT",
                     body = gson.toJson(request)
@@ -80,12 +86,14 @@ class SleepRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteSleep(id: Int): Result<Unit> {
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             sleepApi.deleteSleep(id)
             Unit
         }.recoverCatching { e ->
             if (e is UnknownHostException || e is ConnectException) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "sleep/$id",
                     method = "DELETE",
                     body = "{}"

@@ -1,36 +1,49 @@
 package com.example.healtapp.data.sync
 
+import com.example.healtapp.data.network.api.HydrationApi
+import com.example.healtapp.data.network.api.MealApi
+import com.example.healtapp.data.network.dto.hydration.CreateHydrationRequestDto
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
+import com.example.healtapp.data.network.offline.OfflineReplayGate
+import com.example.healtapp.data.network.offline.OfflineScope
+import com.example.healtapp.data.network.offline.canReplayOffline
 import com.example.healtapp.data.preferences.PendingSyncStore
-import com.example.healtapp.domain.repository.HydrationRepository
-import com.example.healtapp.domain.repository.MealRepository
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class PendingSyncFlusher @Inject constructor(
     private val store: PendingSyncStore,
-    private val hydrationRepository: HydrationRepository,
-    private val mealRepository: MealRepository,
+    private val hydrationApi: HydrationApi,
+    private val mealApi: MealApi,
+    private val replayGate: OfflineReplayGate,
 ) {
-    suspend fun flush(): Boolean {
-        val queue = store.load()
-        if (queue.hydration.isEmpty() && queue.meals.isEmpty()) return false
+    suspend fun flush(): Boolean = replayGate.withScope(::flushForScope) ?: false
 
-        var remainingHydration = queue.hydration
-        var remainingMeals = queue.meals
+    private suspend fun flushForScope(active: OfflineScope): Boolean {
+        val queue = store.load()
+        var changed = false
 
         for (op in queue.hydration) {
-            val ok = hydrationRepository.addHydration(op.amountMl).isSuccess
-            if (ok) {
-                remainingHydration = remainingHydration.drop(1)
-            } else {
+            val id = op.id ?: continue
+            if (!canReplayOffline(op.scope, active)) continue
+            val recordTime = op.recordTime ?: continue
+            try {
+                hydrationApi.addHydration(CreateHydrationRequestDto(amount_ml = op.amountMl, record_time = recordTime), id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 break
             }
+            store.removeHydration(id)
+            changed = true
         }
 
         for (op in queue.meals) {
-            val req = MealCreateRequestDto(
+            val id = op.id ?: continue
+            if (!canReplayOffline(op.scope, active)) continue
+            val request = MealCreateRequestDto(
                 meal_type = op.mealType,
                 name = op.name,
                 calories = op.calories,
@@ -38,22 +51,18 @@ class PendingSyncFlusher @Inject constructor(
                 fat_g = op.fatG,
                 carbs_g = op.carbsG,
                 caffeine_mg = op.caffeineMg,
-                meal_time = op.mealTime.ifBlank { java.time.LocalDateTime.now().toString() },
+                meal_time = op.mealTime,
             )
-            val ok = mealRepository.createMeal(req).isSuccess
-            if (ok) {
-                remainingMeals = remainingMeals.drop(1)
-            } else {
+            try {
+                mealApi.createMeal(request, id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
                 break
             }
+            store.removeMeal(id)
+            changed = true
         }
-
-        store.save(
-            com.example.healtapp.data.preferences.PendingSyncQueue(
-                hydration = remainingHydration,
-                meals = remainingMeals,
-            ),
-        )
-        return remainingHydration.size < queue.hydration.size || remainingMeals.size < queue.meals.size
+        return changed
     }
 }

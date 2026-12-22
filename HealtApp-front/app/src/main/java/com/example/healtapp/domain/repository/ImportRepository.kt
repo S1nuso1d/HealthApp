@@ -13,3 +13,5 @@ interface ImportRepository {
     suspend fun importBatch(request: ImportBatchRequestDto): Result<ImportBatchResponseDto>
     suspend fun importCsv(text: String): Result<ImportBatchResponseDto>
 }
+
+class ServerConfirmationRequired : Exception()

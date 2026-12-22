@@ -21,18 +21,21 @@ class OfflineSyncWorker @AssistedInject constructor(
     @Assisted workerParams: WorkerParameters,
     private val offlineActionQueue: OfflineActionQueue,
     private val okHttpClient: OkHttpClient,
-    private val serverConfig: com.example.healtapp.data.network.ApiServerConfig,
+    private val replayGate: OfflineReplayGate,
 ) : CoroutineWorker(context, workerParams) {
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        val actions = offlineActionQueue.getActions()
-        
-        if (actions.isEmpty()) {
-            return@withContext Result.success()
+        replayGate.withScope { active -> replay(active) } ?: Result.success()
+    }
+
+    private fun replay(active: OfflineScope): Result {
+        val actions = offlineActionQueue.getActions().filter {
+            it.rejectedHttpStatus == null && canReplayOffline(it.scope, active)
         }
+        if (actions.isEmpty()) return Result.success()
 
         val jsonMediaType = "application/json; charset=utf-8".toMediaTypeOrNull()
-        val base = serverConfig.baseUrl().trimEnd('/')
+        val base = active.origin.trimEnd('/')
 
         for (action in actions) {
             val url = "$base/${action.path.removePrefix("/")}"
@@ -56,19 +59,16 @@ class OfflineSyncWorker @AssistedInject constructor(
                 response.close()
                 when {
                     response.isSuccessful -> offlineActionQueue.removeAction(action.id)
-                    // Ошибки, которые повтор не исправит (неверные данные, запись уже удалена, дубликат):
-                    // убираем, чтобы очередь не застряла
-                    code in PERMANENT_CLIENT_ERRORS -> offlineActionQueue.removeAction(action.id)
-                    // 401 (нужно войти заново), 408, 425, 429 и все 5xx — временные: запись НЕ теряем,
-                    // останавливаемся и пробуем позже. Раньше любая ошибка 4xx молча удаляла запись.
-                    else -> return@withContext Result.retry()
+                    code in PERMANENT_CLIENT_ERRORS -> offlineActionQueue.markRejected(action.id, code)
+                    // Transient network/API responses keep the entry for retry.
+                    else -> return Result.retry()
                 }
             } catch (e: Exception) {
                 // Network error, stop processing and retry later
-                return@withContext Result.retry()
+                return Result.retry()
             }
         }
         
-        Result.success()
+        return Result.success()
     }
 }

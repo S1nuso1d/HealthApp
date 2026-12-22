@@ -40,6 +40,7 @@ class ConnectivitySyncCoordinator @Inject constructor(
     private val pendingSyncFlusher: PendingSyncFlusher,
     private val pendingAiChatStore: PendingAiChatStore,
     private val aiRepository: AiRepository,
+    private val replayGate: OfflineReplayGate,
 ) {
     private val historyStore = AiChatHistoryStore(context)
     private val _aiAnswers = MutableSharedFlow<AiQueuedAnswer>(
@@ -86,7 +87,11 @@ class ConnectivitySyncCoordinator @Inject constructor(
     }
 
     private suspend fun flushPendingAi() {
-        val pending = pendingAiChatStore.load()
+        replayGate.withScope { active -> flushAiForScope(active) }
+    }
+
+    private suspend fun flushAiForScope(active: OfflineScope) {
+        val pending = pendingAiChatStore.load().filter { canReplayOffline(it.scope, active) }
         for (item in pending) {
             val request = AIChatRequestDto(question = item.question, periodDays = 14)
             val result = aiRepository.streamChat(request)

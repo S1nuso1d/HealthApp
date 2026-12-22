@@ -19,3 +19,5 @@ If the phone cannot reach /healthz, check router client isolation and Windows Fi
 USB: stop the LAN server, start .\scripts\start-dev.ps1 without LanAddress, then adb reverse tcp:8001 tcp:8001 and set Android endpoint to http://127.0.0.1:8001/. Emulator default endpoint is http://10.0.2.2:8001/. HTTPS production remains independent.
 
 Verified: PowerShell regression test and real isolated loopback /healthz with disposable DB. Real phone Wi-Fi request, login, and synthetic 250 ml save/read via Android shell succeeded against separate temporary SQLite. App UI and USB acceptance remain pending.
+
+USB transport subsequently verified with the actual phone on temporary adb reverse port 18003; mapping removed afterward and existing tcp:8001 preserved. Full app UI sign-in and production remain separate.

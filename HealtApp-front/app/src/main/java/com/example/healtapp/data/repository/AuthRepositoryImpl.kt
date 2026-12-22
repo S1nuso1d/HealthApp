@@ -42,7 +42,7 @@ class AuthRepositoryImpl @Inject constructor(
                     username = email,
                     password = password,
                 )
-                tokenStorage.saveTokens(response.access_token, response.refresh_token)
+                tokenStorage.saveTokens(response.access_token, response.refresh_token, serverConfig.networkBaseUrl())
             }
             realtimeUpdatesClient.start()
         }
@@ -86,13 +86,13 @@ class AuthRepositoryImpl @Inject constructor(
                         profile = profile,
                     ),
                 )
-                tokenStorage.saveTokens(response.access_token, response.refresh_token)
+                tokenStorage.saveTokens(response.access_token, response.refresh_token, serverConfig.networkBaseUrl())
             }
             realtimeUpdatesClient.start()
         }
     }
 
-    override suspend fun logout() {
+    override suspend fun logout() = serverConfig.withSessionLock {
         realtimeUpdatesClient.stop()
         tokenStorage.clearToken()
         clearLocalUserData()
@@ -100,10 +100,12 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun deleteAccount(password: String): Result<Unit> {
         return runCatching {
-            authApi.deleteAccount(PasswordConfirmDto(password = password))
-            realtimeUpdatesClient.stop()
-            tokenStorage.clearToken()
-            clearLocalUserData()
+            serverConfig.withStableEndpoint {
+                authApi.deleteAccount(PasswordConfirmDto(password = password))
+                realtimeUpdatesClient.stop()
+                tokenStorage.clearToken()
+                clearLocalUserData()
+            }
         }
     }
 

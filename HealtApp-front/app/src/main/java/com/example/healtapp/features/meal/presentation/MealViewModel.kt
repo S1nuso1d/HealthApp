@@ -44,6 +44,7 @@ class MealViewModel @Inject constructor(
     private val aiRepository: AiRepository,
     private val profileRepository: ProfileRepository,
     private val pendingSyncStore: PendingSyncStore,
+    private val replayGate: com.example.healtapp.data.network.offline.OfflineReplayGate,
     private val pendingSyncFlusher: PendingSyncFlusher,
     private val favorites: com.example.healtapp.data.preferences.FoodFavorites,
 ) : ViewModel() {
@@ -697,6 +698,7 @@ class MealViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            val scope = replayGate.currentScope()
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
             val request = buildCreateRequest(LocalDateTime.now().format(formatter))
             _uiState.update { it.copy(isSaving = true, error = null) }
@@ -724,7 +726,7 @@ class MealViewModel @Inject constructor(
                     onSuccess()
                 }
                 .onFailure { e ->
-                    val pending = enqueueMealOffline(request)
+                    val pending = enqueueMealOffline(request, scope)
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -829,6 +831,7 @@ class MealViewModel @Inject constructor(
         val scaled = ingredients.map { it.withScaledMacros() }
         val totals = DishIngredientsPayload(scaled).totals()
         viewModelScope.launch {
+            val scope = replayGate.currentScope()
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
             val request = MealCreateRequestDto(
                 meal_type = apiMealTypeFromDisplay(mealSlotDisplay.ifBlank { "Завтрак" }),
@@ -852,7 +855,7 @@ class MealViewModel @Inject constructor(
                     onSuccess()
                 }
                 .onFailure { e ->
-                    val pending = enqueueMealOffline(request)
+                    val pending = enqueueMealOffline(request, scope)
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -873,6 +876,7 @@ class MealViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
+            val scope = replayGate.currentScope()
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
             val slot = dish.meal_type?.let { displayMealTypeFromApi(it) } ?: _uiState.value.mealType
             val request = MealCreateRequestDto(
@@ -896,7 +900,7 @@ class MealViewModel @Inject constructor(
                     onSuccess()
                 }
                 .onFailure { e ->
-                    val pending = enqueueMealOffline(request)
+                    val pending = enqueueMealOffline(request, scope)
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -1186,6 +1190,7 @@ class MealViewModel @Inject constructor(
 
     fun saveMeal() {
         viewModelScope.launch {
+            val scope = replayGate.currentScope()
             val state = _uiState.value
             if (state.mealName.isBlank()) {
                 _uiState.update { it.copy(error = "Укажите название блюда") }
@@ -1218,7 +1223,7 @@ class MealViewModel @Inject constructor(
                     AppRefreshBus.notifyDataChanged()
                 }
                 .onFailure { throwable ->
-                    val pending = enqueueMealOffline(request)
+                    val pending = enqueueMealOffline(request, scope)
                     _uiState.update {
                         it.copy(
                             isSaving = false,
@@ -1231,7 +1236,9 @@ class MealViewModel @Inject constructor(
         }
     }
 
-    private suspend fun enqueueMealOffline(request: MealCreateRequestDto): Int {
+    private suspend fun enqueueMealOffline(
+        request: MealCreateRequestDto, scope: com.example.healtapp.data.network.offline.OfflineScope?,
+    ): Int {
         pendingSyncStore.enqueueMeal(
             PendingMealOp(
                 mealType = request.meal_type,
@@ -1242,6 +1249,7 @@ class MealViewModel @Inject constructor(
                 carbsG = request.carbs_g,
                 caffeineMg = request.caffeine_mg,
                 mealTime = request.meal_time,
+                scope = scope,
             ),
         )
         val q = pendingSyncStore.load()

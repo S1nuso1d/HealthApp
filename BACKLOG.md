@@ -11,4 +11,5 @@
 - [ ] HA-V5-01 extended nutrients and unit model, USDA fallback after license mapping, server-shared cache/rate limit, Android full pagination, repeat live API acceptance.
 - [x] HA-V5-03 first slice: Health Connect setup guidance, app-source diagnostics and experimental BLE labeling.
 - [ ] HA-V5-03 physical Mi Band model/firmware and writer verification; additional devices based on measured support.
-- [ ] HA-V5-05 Alembic graph verification on scratch/backup DB, auth/record isolation, idempotency, SQL indices, production DB checks, end-to-end.
+- [x] HA-V5-05 first slice: restored verified migration graph, scoped offline replay and new JWT session origins, safe logs and WebSocket header, backend/Android regression.
+- [ ] HA-V5-05 remaining: authorized real database upgrade, legacy queue recovery UX/scope migration, initial-to-queued idempotency reuse, PostgreSQL runtime and index/performance audit, device E2E.

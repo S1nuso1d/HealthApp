@@ -15,6 +15,7 @@ data class PendingAiQuestion(
     val question: String,
     val userDisplayText: String,
     val timestamp: Long = System.currentTimeMillis(),
+    val scope: OfflineScope? = null,
 )
 
 @Singleton
@@ -25,8 +26,8 @@ class PendingAiChatStore @Inject constructor(
     private val prefs: SharedPreferences =
         context.getSharedPreferences("pending_ai_chat", Context.MODE_PRIVATE)
 
-    fun enqueue(question: String, userDisplayText: String): PendingAiQuestion {
-        val item = PendingAiQuestion(question = question, userDisplayText = userDisplayText)
+    fun enqueue(question: String, userDisplayText: String, scope: OfflineScope? = null): PendingAiQuestion {
+        val item = PendingAiQuestion(question = question, userDisplayText = userDisplayText, scope = scope)
         val next = load().toMutableList()
         next.add(item)
         save(next)

@@ -14,3 +14,5 @@
 - Product catalog: cache and rate limits for existing OFF, normalized explicit nutrients, RU local casefold search, bounded pagination, explicit search/selection, truthful unavailable state; obsolete test request fixtures corrected.
 
 - Wearable setup: Health Connect-first guidance, explicit contributor-app diagnostics and clear experimental BLE label; no claims of paired hardware.
+
+- Data integrity and security: hold unknown/mismatched/rejected offline operations, scope new ones to authenticated server+owner; retain original timestamp for new hydration; redact query/exception diagnostics; WebSocket bearer header preferred. Full regression 208 passed, 2 skipped; Android 65/65 and APK installed.

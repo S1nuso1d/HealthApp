@@ -5,6 +5,7 @@ import com.example.healtapp.data.network.dto.dataimport.CsvImportRequestDto
 import com.example.healtapp.data.network.dto.dataimport.ImportBatchRequestDto
 import com.example.healtapp.data.network.dto.dataimport.ImportBatchResponseDto
 import com.example.healtapp.domain.repository.ImportRepository
+import com.example.healtapp.domain.repository.ServerConfirmationRequired
 import com.example.healtapp.data.healthconnect.stepImportRequest
 import com.example.healtapp.data.network.ApiServerConfig
 import com.example.healtapp.data.network.api.ProfileApi
@@ -25,14 +26,16 @@ class ImportRepositoryImpl @Inject constructor(
         readObservations: suspend () -> Map<String, Int>,
     ): Result<HealthConnectStepsResponseDto?> = try {
         val response = serverConfig.withStableEndpoint {
-            val session = tokenStorage.readSessionTokens()
+            val origin = serverConfig.networkBaseUrl()
+            val session = tokenStorage.readSessionTokens(origin)
             val observations = readObservations()
             if (observations.isEmpty()) return@withStableEndpoint null
+            if (tokenStorage.offlineScope()?.origin != origin) throw ServerConfirmationRequired()
             check(!session.first.isNullOrBlank()) { "Войди в HealthApp, чтобы отправить шаги на сервер" }
-            check(tokenStorage.readSessionTokens() == session) { "Сессия изменилась. Повтори синхронизацию" }
+            check(tokenStorage.readSessionTokens(origin) == session) { "Сессия изменилась. Повтори синхронизацию" }
 
             val profile = profileApi.getMyProfile()
-            check(tokenStorage.readSessionTokens() == session) { "Сессия изменилась. Повтори синхронизацию" }
+            check(tokenStorage.readSessionTokens(origin) == session) { "Сессия изменилась. Повтори синхронизацию" }
             api.importHealthConnectSteps(stepImportRequest(profile.user_id, observations, Instant.now()))
         }
         Result.success(response)

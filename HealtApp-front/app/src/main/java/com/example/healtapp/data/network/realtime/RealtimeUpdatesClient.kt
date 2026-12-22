@@ -47,18 +47,17 @@ class RealtimeUpdatesClient @Inject constructor(
 
     private suspend fun connectInternal() {
         if (pauseReconnectForAuth) return
-        val wsUrl = try {
+        val request = try {
             serverConfig.withStableEndpoint {
-                val token = tokenStorage.getToken()
-                if (token.isNullOrBlank()) null else "${serverConfig.webSocketBase()}/ws?token=$token"
+                val token = tokenStorage.readSessionTokens(serverConfig.networkBaseUrl()).first
+                if (token.isNullOrBlank()) null else Request.Builder()
+                    .url("${serverConfig.webSocketBase()}/ws")
+                    .header("Authorization", "Bearer $token")
+                    .build()
             }
         } catch (_: java.io.IOException) {
             null
         } ?: return
-
-        val request = Request.Builder()
-            .url(wsUrl)
-            .build()
 
         websocket = client.newWebSocket(
             request,

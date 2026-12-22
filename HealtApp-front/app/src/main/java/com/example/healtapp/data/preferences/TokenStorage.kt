@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.healtapp.core.common.JwtUserId
+import com.example.healtapp.data.network.offline.OfflineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -19,11 +20,13 @@ class TokenStorage(
         private val TOKEN_KEY = stringPreferencesKey("token")
         private val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         private val USER_ID_KEY = stringPreferencesKey("user_id")
+        private val SESSION_ORIGIN_KEY = stringPreferencesKey("session_origin")
     }
 
-    suspend fun saveTokens(accessToken: String, refreshToken: String?) {
+    suspend fun saveTokens(accessToken: String, refreshToken: String?, origin: String) {
         context.dataStore.edit { prefs ->
             prefs[TOKEN_KEY] = SecureText.encrypt(accessToken)
+            prefs[SESSION_ORIGIN_KEY] = origin
             if (refreshToken != null) {
                 prefs[REFRESH_TOKEN_KEY] = SecureText.encrypt(refreshToken)
             } else {
@@ -48,8 +51,19 @@ class TokenStorage(
         return replaced
     }
 
-    suspend fun readSessionTokens(): Pair<String?, String?> {
+    suspend fun offlineScope(): OfflineScope? {
         val prefs = context.dataStore.data.first()
+        val origin = prefs[SESSION_ORIGIN_KEY] ?: return null
+        val token = prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) } ?: return null
+        val owner = JwtUserId.fromAccessToken(token) ?: return null
+        return OfflineScope(origin, owner)
+    }
+
+    suspend fun readSessionTokens(expectedOrigin: String): Pair<String?, String?> {
+        val prefs = context.dataStore.data.first()
+        // Preserve pre-upgrade online sessions on the existing configured endpoint.
+        // An explicitly recorded origin, however, can never follow a changed default.
+        if (prefs[SESSION_ORIGIN_KEY]?.let { it != expectedOrigin } == true) return null to null
         return prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) } to
             prefs[REFRESH_TOKEN_KEY]?.let { SecureText.decrypt(it) }
     }
@@ -62,6 +76,7 @@ class TokenStorage(
             prefs.remove(TOKEN_KEY)
             prefs.remove(REFRESH_TOKEN_KEY)
             prefs.remove(USER_ID_KEY)
+            prefs.remove(SESSION_ORIGIN_KEY)
             cleared = true
         }
         return cleared
@@ -107,6 +122,7 @@ class TokenStorage(
             prefs.remove(TOKEN_KEY)
             prefs.remove(REFRESH_TOKEN_KEY)
             prefs.remove(USER_ID_KEY)
+            prefs.remove(SESSION_ORIGIN_KEY)
         }
     }
 }

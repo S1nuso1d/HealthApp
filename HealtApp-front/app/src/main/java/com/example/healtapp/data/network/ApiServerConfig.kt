@@ -61,7 +61,9 @@ class ApiServerConfig @Inject constructor(
         return activeUrl.get()
     }
 
-    suspend fun <T> withStableEndpoint(action: suspend () -> T): T = endpointLock.withLock {
+    suspend fun <T> withSessionLock(action: suspend () -> T): T = endpointLock.withLock { action() }
+
+    suspend fun <T> withStableEndpoint(action: suspend () -> T): T = withSessionLock {
         networkBaseUrl()
         action()
     }

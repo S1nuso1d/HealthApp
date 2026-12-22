@@ -90,6 +90,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val navController = rememberNavController()
     val syncViewModel: GlobalPendingSyncViewModel = hiltViewModel()
     val pendingSyncCount by syncViewModel.pendingCount.collectAsStateWithLifecycle()
+    val heldSyncCount by syncViewModel.heldCount.collectAsStateWithLifecycle()
     val isSyncFlushing by syncViewModel.isFlushing.collectAsStateWithLifecycle()
     val needsTunnel by syncViewModel.needsTunnel.collectAsStateWithLifecycle()
 
@@ -174,6 +175,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     )
                     GlobalPendingSyncBanner(
                         count = pendingSyncCount,
+                        heldCount = heldSyncCount,
                         isFlushing = isSyncFlushing,
                         onTap = { syncViewModel.flushNow() },
                     )

@@ -5,6 +5,7 @@ import com.example.healtapp.data.network.dto.hydration.CreateHydrationRequestDto
 import com.example.healtapp.data.network.dto.hydration.HydrationDto
 import com.example.healtapp.data.network.dto.hydration.HydrationSummaryDto
 import com.example.healtapp.data.network.offline.OfflineActionQueue
+import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.domain.repository.HydrationRepository
 import com.google.gson.Gson
 import java.net.ConnectException
@@ -16,6 +17,7 @@ import javax.inject.Inject
 class HydrationRepositoryImpl @Inject constructor(
     private val hydrationApi: HydrationApi,
     private val offlineActionQueue: OfflineActionQueue,
+    private val replayGate: OfflineReplayGate,
     private val gson: Gson
 ) : HydrationRepository {
 
@@ -32,22 +34,25 @@ class HydrationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun addHydration(amountMl: Int): Result<HydrationDto> {
+        val recordedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
         val requestDto = CreateHydrationRequestDto(amount_ml = amountMl)
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             hydrationApi.addHydration(requestDto)
         }.recoverCatching { e ->
             if (e is UnknownHostException || e is ConnectException) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "hydration/",
                     method = "POST",
-                    body = gson.toJson(requestDto)
+                    body = gson.toJson(requestDto.copy(record_time = recordedAt))
                 )
                 // Return a dummy object for offline mode
                 HydrationDto(
                     id = -1,
                     user_id = 0,
                     amount_ml = amountMl,
-                    record_time = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME),
+                    record_time = recordedAt,
                     source = "offline"
                 )
             } else {
@@ -66,11 +71,13 @@ class HydrationRepositoryImpl @Inject constructor(
             record_time = recordTimeIso,
             source = "manual",
         )
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             hydrationApi.updateHydration(id, requestDto)
         }.recoverCatching { e ->
             if (e is UnknownHostException || e is ConnectException) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "hydration/$id",
                     method = "PUT",
                     body = gson.toJson(requestDto)
@@ -89,12 +96,14 @@ class HydrationRepositoryImpl @Inject constructor(
     }
 
     override suspend fun deleteHydration(id: Int): Result<Unit> {
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             hydrationApi.deleteHydration(id)
             Unit
         }.recoverCatching { e ->
             if (e is UnknownHostException || e is ConnectException) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "hydration/$id",
                     method = "DELETE",
                     body = "{}"

@@ -36,7 +36,7 @@ class TokenAuthenticator @Inject constructor(
         if (response.request.tag(RefreshOrigin::class.java) != null) return null
         
         synchronized(this) {
-            val (storedAccess, refreshToken) = runBlocking(Dispatchers.IO) { tokenStorage.readSessionTokens() }
+            val (storedAccess, refreshToken) = runBlocking(Dispatchers.IO) { tokenStorage.readSessionTokens(origin) }
             val newToken = storedAccess?.takeIf(String::isNotBlank) ?: return null
             if (origin != serverConfig.baseUrl()) return null
             if (requestToken != newToken) {

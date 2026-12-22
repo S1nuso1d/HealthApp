@@ -30,7 +30,13 @@ class AuthInterceptor(
         if (!sameServerOrigin(url, backend)) {
             return chain.proceed(chain.request())
         }
-        val token = runBlocking(Dispatchers.IO) { tokenStorage.getToken() }
+        val token = runBlocking(Dispatchers.IO) {
+            val origin = backend.toString()
+            if (tokenStorage.offlineScope()?.let { it.origin != origin } == true) {
+                throw IOException("Сессия относится к другому серверу. Войдите заново.")
+            }
+            tokenStorage.readSessionTokens(origin).first
+        }
             .takeIf { serverConfig.baseUrl() == backend.toString() }
 
         val request = chain.request().newBuilder().apply {

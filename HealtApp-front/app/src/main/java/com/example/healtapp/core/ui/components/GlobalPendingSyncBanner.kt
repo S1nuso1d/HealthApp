@@ -19,12 +19,15 @@ import com.example.healtapp.core.ui.animation.AppAnimatedVisibility
 @Composable
 fun GlobalPendingSyncBanner(
     count: Int,
+    heldCount: Int = 0,
     isFlushing: Boolean,
     onTap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val label = when {
         isFlushing -> "Отправляем записи на сервер…"
+        heldCount >= count -> "Офлайн-записи сохранены. Отправка приостановлена: не подтверждён аккаунт или сервер либо запись отклонена."
+        heldCount > 0 -> "Готово к отправке: ${count - heldCount}. Отложено до проверки аккаунта или сервера: $heldCount."
         count == 1 -> "1 запись ждёт Wi‑Fi · нажмите, чтобы отправить"
         count in 2..4 -> "$count записи ждут Wi‑Fi · нажмите, чтобы отправить"
         else -> "$count записей ждут Wi‑Fi · нажмите, чтобы отправить"
@@ -33,7 +36,7 @@ fun GlobalPendingSyncBanner(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(enabled = !isFlushing, onClick = onTap),
+                .clickable(enabled = !isFlushing && heldCount < count, onClick = onTap),
             shape = RoundedCornerShape(14.dp),
             color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.75f),
         ) {

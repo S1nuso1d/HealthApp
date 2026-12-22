@@ -45,3 +45,9 @@ Original checkout and working database are unchanged.
 
 ## HA-V5-03 first slice
 - Key-free Health Connect-first onboarding guidance and contributor metadata diagnostics are working at code/test level. No automatic Mi Band pairing, no unsupported hardware claims. Android unit/build: 62 passed, 0 failures; manual device writer verification pending.
+
+## HA-V5-05 first slice and final integration baseline
+- New session origin pinned and scoped queued replay; old unknown or rejected entries held without deletion; privacy redaction of URL queries/exceptions; WebSocket bearer header, active-account check, legacy query support.
+- Final backend full regression 208 passed, 2 skipped (Tesseract), 3 pre-existing deprecation warnings. Android 65 unit tests / 0 failures; assembleDebug and install -r latest APK successful. Real phone Wi-Fi and USB /healthz verified; synthetic LAN login and write/read; originals untouched.
+- Limitations: re-login for verified new scope; legacy unknown queues held pending manual recovery; queue replay key does not dedupe an initial successful-but-timed-out request with a different key; no complete legacy corruption recovery, live health permission, full physical device or PostgreSQL production acceptance. Original SQLite read-only revision recheck remains 0010_meal_preferences.
+- Detailed handoff: docs/integrations/V5_REPORT_RU.md. Graphify code update used AST-only; no external API keys or services installed.

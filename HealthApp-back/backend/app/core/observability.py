@@ -6,6 +6,8 @@
 
 import json
 import logging
+import traceback
+from pathlib import Path
 import time
 import uuid
 from contextvars import ContextVar
@@ -37,6 +39,20 @@ class RequestIdFilter(logging.Filter):
         return True
 
 
+def _safe_exception_summary(exc_info) -> str:
+    exc_type, _, tb = exc_info
+    frames = traceback.extract_tb(tb) if tb is not None else []
+    locations = " -> ".join(f"{Path(frame.filename).name}:{frame.lineno}:{frame.name}" for frame in frames)
+    name = exc_type.__name__ if exc_type is not None else "Exception"
+    return f"{name} at {locations}" if locations else name
+
+
+class SafeTextLogFormatter(logging.Formatter):
+    def formatException(self, exc_info) -> str:
+        # Exception messages often include SQL parameters or health payloads.
+        return _safe_exception_summary(exc_info)
+
+
 class JsonLogFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
         payload = {
@@ -51,7 +67,7 @@ class JsonLogFormatter(logging.Formatter):
             if value is not None:
                 payload[key] = value
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            payload["exception"] = _safe_exception_summary(record.exc_info)
         return json.dumps(payload, ensure_ascii=False)
 
 
@@ -59,7 +75,7 @@ def configure_logging() -> None:
     if settings.LOG_FORMAT == "json":
         formatter: logging.Formatter = JsonLogFormatter()
     else:
-        formatter = logging.Formatter(
+        formatter = SafeTextLogFormatter(
             "%(asctime)s %(levelname)-8s [%(request_id)s] %(name)s: %(message)s"
         )
 
@@ -74,6 +90,10 @@ def configure_logging() -> None:
         root.removeHandler(existing)
     root.addHandler(handler)
     root.setLevel(getattr(logging, settings.LOG_LEVEL, logging.INFO))
+
+    # HTTP client request logs include full URLs and search terms.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
 
     # uvicorn пишет свой access-лог без request_id — наш middleware информативнее
     logging.getLogger("uvicorn.access").disabled = True

@@ -62,6 +62,7 @@ private const val FALLBACK_MARKER = "не удалось связаться с �
 class AiAssistantViewModel @Inject constructor(
     private val aiRepository: AiRepository,
     private val pendingAiChatStore: com.example.healtapp.data.network.offline.PendingAiChatStore,
+    private val replayGate: com.example.healtapp.data.network.offline.OfflineReplayGate,
     private val connectivitySyncCoordinator: com.example.healtapp.data.network.offline.ConnectivitySyncCoordinator,
     @ApplicationContext private val appContext: Context,
 ) : ViewModel() {
@@ -148,6 +149,7 @@ class AiAssistantViewModel @Inject constructor(
             }
 
         viewModelScope.launch {
+            val scope = replayGate.currentScope()
             val request = com.example.healtapp.data.network.dto.wellness.AIChatRequestDto(
                 question = question,
                 periodDays = 14,
@@ -195,7 +197,7 @@ class AiAssistantViewModel @Inject constructor(
                         persistMessages()
                     } catch (e: Exception) {
                         if (e.isOfflineLike()) {
-                            pendingAiChatStore.enqueue(question, shown)
+                            pendingAiChatStore.enqueue(question, shown, scope)
                             _uiState.update { state ->
                                 state.copy(
                                     messages = state.messages.map { msg ->
@@ -219,7 +221,7 @@ class AiAssistantViewModel @Inject constructor(
                 }
                 .onFailure { e ->
                     if (e.isOfflineLike()) {
-                        pendingAiChatStore.enqueue(question, shown)
+                        pendingAiChatStore.enqueue(question, shown, scope)
                         _uiState.update { state ->
                             state.copy(
                                 messages = state.messages.map { msg ->

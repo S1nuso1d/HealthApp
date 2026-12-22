@@ -5,6 +5,7 @@ import com.example.healtapp.data.network.dto.activity.ActivityCreateRequestDto
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.data.network.isOfflineLike
 import com.example.healtapp.data.network.offline.OfflineActionQueue
+import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.domain.repository.ActivityRepository
 import com.google.gson.Gson
 import javax.inject.Inject
@@ -12,6 +13,7 @@ import javax.inject.Inject
 class ActivityRepositoryImpl @Inject constructor(
     private val api: ActivityApi,
     private val offlineActionQueue: OfflineActionQueue,
+    private val replayGate: OfflineReplayGate,
     private val gson: Gson,
 ) : ActivityRepository {
 
@@ -28,11 +30,13 @@ class ActivityRepositoryImpl @Inject constructor(
     override suspend fun createActivity(
         request: ActivityCreateRequestDto
     ): Result<ActivityDto> {
+        val offlineScope = replayGate.currentScope()
         return runCatching {
             api.createActivity(request)
         }.recoverCatching { e ->
             if (e.isOfflineLike()) {
                 offlineActionQueue.enqueue(
+                    scope = offlineScope,
                     path = "activity/",
                     method = "POST",
                     body = gson.toJson(request),

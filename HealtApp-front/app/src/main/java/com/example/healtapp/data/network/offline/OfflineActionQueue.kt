@@ -15,7 +15,9 @@ data class OfflineAction(
     val path: String,
     val method: String,
     val body: String,
-    val timestamp: Long = System.currentTimeMillis()
+    val timestamp: Long = System.currentTimeMillis(),
+    val scope: OfflineScope? = null,
+    val rejectedHttpStatus: Int? = null,
 )
 
 @Singleton
@@ -26,9 +28,9 @@ class OfflineActionQueue @Inject constructor(
     private val prefs: SharedPreferences = context.getSharedPreferences("offline_actions", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun enqueue(path: String, method: String, body: String) {
+    fun enqueue(path: String, method: String, body: String, scope: OfflineScope? = null) {
         val actions = getActions().toMutableList()
-        actions.add(OfflineAction(path = path, method = method, body = body))
+        actions.add(OfflineAction(path = path, method = method, body = body, scope = scope))
         saveActions(actions)
         com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
     }
@@ -41,6 +43,12 @@ class OfflineActionQueue @Inject constructor(
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    @Synchronized
+    fun markRejected(id: String, status: Int) {
+        saveActions(getActions().map { if (it.id == id) it.copy(rejectedHttpStatus = status) else it })
+        com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
     }
 
     @Synchronized
