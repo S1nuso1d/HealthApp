@@ -16,6 +16,10 @@ import com.example.healtapp.data.preferences.TokenStorage
 import com.example.healtapp.data.preferences.TrainingPrefs
 import com.example.healtapp.domain.repository.AuthRepository
 import com.example.healtapp.domain.repository.NicknameAvailability
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import com.example.healtapp.data.preferences.WidgetSnapshotStore
+import com.example.healtapp.widget.refreshAllWidgets
 import javax.inject.Inject
 
 class AuthRepositoryImpl @Inject constructor(
@@ -26,12 +30,16 @@ class AuthRepositoryImpl @Inject constructor(
     private val dashboardCache: DashboardCache,
     private val trainingPrefs: TrainingPrefs,
     private val realtimeUpdatesClient: RealtimeUpdatesClient,
+    private val widgetSnapshotStore: WidgetSnapshotStore,
+    @ApplicationContext private val appContext: Context,
 ) : AuthRepository {
 
     private suspend fun clearLocalUserData() {
         profileCache.clear()
         dashboardCache.clear()
         trainingPrefs.clear()
+        widgetSnapshotStore.clear()
+        refreshAllWidgets(appContext)
     }
 
     override suspend fun login(email: String, password: String): Result<Unit> {

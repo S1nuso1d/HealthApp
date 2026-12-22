@@ -7,6 +7,8 @@ import com.example.healtapp.core.common.CalorieBurnCalculator
 import com.example.healtapp.data.network.api.DashboardApi
 import com.example.healtapp.data.healthconnect.HealthConnectForegroundSync
 import com.example.healtapp.data.healthconnect.HealthConnectReader
+import com.example.healtapp.data.healthconnect.HealthConnectConsent
+import com.example.healtapp.data.healthconnect.HealthConnectConsentRequired
 import com.example.healtapp.data.preferences.TrainingPrefs
 import com.example.healtapp.data.network.dto.activity.ActivityCreateRequestDto
 import com.example.healtapp.data.network.dto.activity.ActivityDto
@@ -38,6 +40,7 @@ class ActivityViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val wellnessRepository: WellnessRepository,
     private val healthConnectReader: HealthConnectReader,
+    private val healthConnectConsent: HealthConnectConsent,
     private val healthConnectForegroundSync: HealthConnectForegroundSync,
     private val trainingPrefs: TrainingPrefs,
     val liveSession: LiveWorkoutSession,
@@ -49,6 +52,22 @@ class ActivityViewModel @Inject constructor(
 
     init {
         loadAll()
+        viewModelScope.launch {
+            var previous: com.example.healtapp.data.healthconnect.HealthConnectGrant? = null
+            healthConnectConsent.states.collect { state ->
+                val next = state.account?.let { state.grantFor(it.scope.origin) }
+                if (previous != null && previous != next) {
+                    _uiState.update {
+                        it.copy(
+                            stepsToday = 0, healthConnectStepsToday = null, weeklySteps = emptyList(),
+                            caloriesBurnedToday = 0, snackMessage = null,
+                        )
+                    }
+                    loadAll()
+                }
+                previous = next
+            }
+        }
         viewModelScope.launch {
             trainingPrefs.favoritesFlow.collect { refreshQuickPicks() }
         }
@@ -113,9 +132,6 @@ class ActivityViewModel @Inject constructor(
 
             val all = historyResult.getOrNull().orEmpty()
 
-            val hcStepsByDay = runCatching { healthConnectReader.readStepsAggregatedForLastDays(7) }
-                .getOrDefault(emptyMap())
-            ensureActive()
             val today = LocalDate.now()
             val todayKey = today.toString()
             val calendarSteps = listOf(YearMonth.from(today.minusDays(6)), YearMonth.from(today)).distinct()
@@ -123,6 +139,18 @@ class ActivityViewModel @Inject constructor(
                     runCatching { dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue).days }
                         .getOrDefault(emptyList())
                 }.associateBy { it.date }
+            ensureActive()
+            val grant = healthConnectConsent.grant()
+            val deviceSteps = if (grant != null) {
+                try {
+                    healthConnectReader.readStepsAggregatedForLastDays(7)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    emptyMap()
+                }
+            } else emptyMap()
+            val hcStepsByDay = deviceSteps.takeIf { grant != null && healthConnectConsent.grant() == grant }.orEmpty()
             ensureActive()
             val hcSteps = hcStepsByDay[todayKey]
             val stepsToday = displaySteps(hcSteps, calendarSteps[todayKey], ActivityStepsHelper.stepsToday(all), false).count
@@ -281,11 +309,12 @@ class ActivityViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null, snackMessage = null) }
             var measurementFailure: Exception? = null
+            val grant = healthConnectConsent.grant()
             importRepository.importHealthConnectSteps {
                 try {
                     val observations = healthConnectReader.readStepsAggregatedForLastDays(30)
                     val today = observations[LocalDate.now().toString()]
-                    if (today != null) {
+                    if (today != null && grant != null && healthConnectConsent.grant() == grant) {
                         _uiState.update { it.copy(stepsToday = today, healthConnectStepsToday = today) }
                     }
                     observations
@@ -299,6 +328,10 @@ class ActivityViewModel @Inject constructor(
                 onSuccess = { response ->
                     val errors = response?.errors.orEmpty()
                     val warnings = response?.warnings.orEmpty()
+                    if (grant == null || healthConnectConsent.grant() != grant) {
+                        _uiState.update { it.copy(isSaving = false) }
+                        return@fold
+                    }
                     _uiState.update {
                         when {
                             response == null -> it.copy(isSaving = false, snackMessage = "Нет записей о шагах для синхронизации")
@@ -320,6 +353,7 @@ class ActivityViewModel @Inject constructor(
                     val message = when {
                         error is ServerConfirmationRequired ->
                             "Выйди из HealthApp и войди снова, чтобы подтвердить сервер. Локальные шаги сохранены в Health Connect."
+                        error is HealthConnectConsentRequired -> error.message.orEmpty()
                         measurementFailure is SecurityException ->
                             "Разреши HealthApp читать шаги в настройках Health Connect"
                         measurementFailure != null -> "Не удалось прочитать шаги из Health Connect"

@@ -25,6 +25,7 @@ data class WidgetSnapshot(
 
 class WidgetSnapshotStore(private val context: Context) {
 
+    private val ownerSessionKey = stringPreferencesKey("owner_session_v1")
     private val stepsKey = intPreferencesKey("steps")
     private val stepsGoalKey = intPreferencesKey("steps_goal")
     private val waterKey = intPreferencesKey("water")
@@ -36,8 +37,14 @@ class WidgetSnapshotStore(private val context: Context) {
     private val caloriesGoalKey = intPreferencesKey("calories_goal")
     private val briefKey = stringPreferencesKey("brief_title")
 
+    suspend fun clear() {
+        context.widgetSnapshotStore.edit { it.clear() }
+    }
+
     suspend fun save(snapshot: WidgetSnapshot) {
+        val session = TokenStorage(context).healthConnectConsent().account?.sessionId ?: return
         context.widgetSnapshotStore.edit { prefs ->
+            prefs[ownerSessionKey] = session
             prefs[stepsKey] = snapshot.stepsToday
             prefs[stepsGoalKey] = snapshot.stepsGoal
             prefs[waterKey] = snapshot.waterMl
@@ -52,7 +59,9 @@ class WidgetSnapshotStore(private val context: Context) {
     }
 
     suspend fun load(): WidgetSnapshot? {
+        val session = TokenStorage(context).healthConnectConsent().account?.sessionId ?: return null
         val prefs = context.widgetSnapshotStore.data.first()
+        if (prefs[ownerSessionKey] != session) return null
         if (!prefs.contains(stepsKey) && !prefs.contains(waterKey)) return null
         return WidgetSnapshot(
             stepsToday = prefs[stepsKey] ?: 0,

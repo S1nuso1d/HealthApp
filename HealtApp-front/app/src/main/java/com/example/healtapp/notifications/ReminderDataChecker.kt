@@ -1,6 +1,5 @@
 package com.example.healtapp.notifications
 
-import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.domain.repository.ActivityRepository
 import com.example.healtapp.domain.repository.HydrationRepository
 import com.example.healtapp.domain.repository.MealRepository
@@ -28,14 +27,9 @@ object ReminderDataChecker {
 
     suspend fun todaySteps(
         activityRepository: ActivityRepository,
-        healthConnectReader: HealthConnectReader? = null,
     ): Int {
         val today = LocalDate.now().toString()
         val history = activityRepository.getActivityHistory().getOrNull().orEmpty()
-        val fromDb = ActivityStepsHelper.sumStepsForDate(history, today)
-        val fromHc = healthConnectReader?.let { reader ->
-            runCatching { reader.readTodaySteps() }.getOrNull()
-        }
-        return fromHc?.takeIf { it > 0 } ?: fromDb
+        return ActivityStepsHelper.sumStepsForDate(history, today)
     }
 }

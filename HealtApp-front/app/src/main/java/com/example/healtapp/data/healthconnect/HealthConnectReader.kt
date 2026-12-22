@@ -43,6 +43,7 @@ import kotlin.reflect.KClass
 @Singleton
 class HealthConnectReader @Inject constructor(
     @ApplicationContext private val context: Context,
+    private val consent: HealthConnectConsent,
 ) {
 
     companion object {
@@ -80,15 +81,29 @@ class HealthConnectReader @Inject constructor(
         internal fun stepsReadPermission(): String = HealthPermission.getReadPermission(StepsRecord::class)
     }
 
-    suspend fun areReadPermissionsGranted(): Boolean {
+    suspend fun hasImportableReadPermissions(): Boolean {
+        val grant = consent.grant() ?: return false
         val client = getClient() ?: return false
         val granted = client.permissionController.getGrantedPermissions()
-        return importReadPermissions().any { it in granted }
+        return consent.grant() == grant && HealthConnectMapping.types.keys.any { HealthPermission.getReadPermission(it) in granted }
+    }
+
+    internal suspend fun requireUploadPermissions(grant: HealthConnectGrant, recordTypes: Set<String>) {
+        consent.recheck(grant)
+        val client = getClient() ?: throw SecurityException("Health Connect недоступен.")
+        val granted = client.permissionController.getGrantedPermissions()
+        val byType = HealthConnectMapping.types.entries.associate { (type, name) ->
+            name to HealthPermission.getReadPermission(type)
+        }
+        checkReadPermissions(recordTypes, byType + ("StepsDaily" to stepsReadPermission()), granted)
+        consent.recheck(grant)
     }
 
     suspend fun canReadSteps(): Boolean {
+        val grant = consent.grant() ?: return false
         val client = getClient() ?: return false
-        return stepsReadPermission() in client.permissionController.getGrantedPermissions()
+        val allowed = stepsReadPermission() in client.permissionController.getGrantedPermissions()
+        return consent.grant() == grant && allowed
     }
 
     fun sdkStatus(): Int = try {
@@ -114,7 +129,7 @@ class HealthConnectReader @Inject constructor(
 
     fun isSupported(): Boolean = isHealthConnectUsable()
 
-    fun getClient(): HealthConnectClient? {
+    private fun getClient(): HealthConnectClient? {
         if (!canRequestPermissions()) return null
         return try {
             HealthConnectClient.getOrCreate(context)
@@ -125,6 +140,7 @@ class HealthConnectReader @Inject constructor(
 
     internal suspend fun readRecordSnapshot(days: Int, recordType: String? = null): HealthConnectRecordsSnapshot {
         require(days in 1..30)
+        val grant = consent.requireGrant()
         val client = getClient() ?: error("Health Connect недоступен")
         val end = Instant.now()
         val start = end.minus(days.toLong(), ChronoUnit.DAYS)
@@ -134,26 +150,30 @@ class HealthConnectReader @Inject constructor(
         val readable = HealthConnectMapping.types.filter { (type, name) ->
             (recordType == null || name == recordType) && HealthPermission.getReadPermission(type) in granted
         }
-        if (recordType != null && readable.isEmpty()) {
+        if (readable.isEmpty()) {
             throw SecurityException("Нет разрешения на чтение этого показателя в Health Connect")
         }
         for ((type, name) in readable) {
 
             try {
-                for (record in readRecordPages(client, type, start, end)) {
+                for (record in readRecordPages(client, grant, type, start, end)) {
                     HealthConnectMapping.upsert(record, context.packageName)?.let(changes::add)
                 }
             } catch (e: CancellationException) {
+                throw e
+            } catch (e: HealthConnectConsentRequired) {
                 throw e
             } catch (_: Exception) {
                 warnings += "Не удалось прочитать $name из Health Connect"
             }
         }
+        consent.recheck(grant)
         return HealthConnectRecordsSnapshot(changes, warnings)
     }
 
     private suspend fun <T : Record> readRecordPages(
         client: HealthConnectClient,
+        grant: HealthConnectGrant,
         clazz: KClass<T>,
         start: Instant,
         end: Instant,
@@ -161,6 +181,7 @@ class HealthConnectReader @Inject constructor(
         val seen = mutableSetOf<String>()
         var pageToken: String? = null
         do {
+            consent.recheck(grant)
             val response = client.readRecords(
                 ReadRecordsRequest(
                     recordType = clazz,
@@ -168,6 +189,7 @@ class HealthConnectReader @Inject constructor(
                     pageToken = pageToken,
                 ),
             )
+            consent.recheck(grant)
             addAll(response.records)
             pageToken = response.pageToken?.takeIf(String::isNotBlank)
             check(pageToken == null || seen.add(pageToken)) { "Повтор страницы Health Connect" }
@@ -192,6 +214,7 @@ class HealthConnectReader @Inject constructor(
     }
 
     internal suspend fun observedStepWriters(): StepSourceDiagnostics {
+        val grant = consent.requireGrant()
         val client = getClient() ?: return StepSourceDiagnostics.Unsupported
         if (stepsReadPermission() !in client.permissionController.getGrantedPermissions()) {
             return StepSourceDiagnostics.PermissionRequired
@@ -199,23 +222,27 @@ class HealthConnectReader @Inject constructor(
         val now = LocalDateTime.now()
         val (start, end) = stepHistoryRange(now.toLocalDate().minusDays(6), now.toLocalDate(), now)
         if (!start.isBefore(end)) return StepSourceDiagnostics.Empty
+        consent.recheck(grant)
         val aggregate = client.aggregate(
             AggregateRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
                 timeRangeFilter = TimeRangeFilter.between(start, end),
             ),
         )
+        consent.recheck(grant)
         return classifyStepSourceWriters(aggregate.dataOrigins.map { it.packageName })
     }
 
     internal suspend fun readStepsForDates(firstDay: LocalDate, lastDay: LocalDate): Map<String, Int> {
         require(!lastDay.isBefore(firstDay))
+        val grant = consent.requireGrant()
         val client = getClient() ?: error("Health Connect недоступен")
         if (stepsReadPermission() !in client.permissionController.getGrantedPermissions()) {
             throw SecurityException("Health Connect: нет разрешения на чтение шагов")
         }
         val (start, end) = stepHistoryRange(firstDay, lastDay, LocalDateTime.now())
         if (!start.isBefore(end)) return emptyMap()
+        consent.recheck(grant)
         val grouped = client.aggregateGroupByPeriod(
             AggregateGroupByPeriodRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
@@ -223,6 +250,7 @@ class HealthConnectReader @Inject constructor(
                 timeRangeSlicer = Period.ofDays(1),
             ),
         )
+        consent.recheck(grant)
         return buildMap {
             for (bucket in grouped) {
                 val total = normalizeDailySteps(bucket.result[StepsRecord.COUNT_TOTAL]) ?: continue

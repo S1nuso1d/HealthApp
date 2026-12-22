@@ -78,6 +78,7 @@ fun IntegrationsScreen(
     val healthConnectStatus = when {
         uiState.healthConnectNeedsProviderUpdate -> "Нужны установка или обновление"
         !uiState.healthConnectSupported -> "Недоступен"
+        !uiState.healthConnectConsentEnabled -> "Выключен для аккаунта"
         !uiState.healthConnectPermissionsGranted -> "Нет доступа к показателям"
         else -> "Доступ к показателям выдан"
     }
@@ -105,6 +106,15 @@ fun IntegrationsScreen(
             subtitle = healthConnectStatus,
             initiallyExpanded = true,
         ) {
+            val consentAccount = uiState.healthConnectAccount
+            if (uiState.healthConnectConsentEnabled) {
+                SettingsInfoText(text = "Выключение остановит чтение и новые отправки в этой сессии. После нового входа доступ выключен. Уже сохранённые записи и разрешения Android останутся без изменений.")
+                AppButton(
+                    text = "Выключить для этого аккаунта",
+                    isSecondary = true,
+                    onClick = { consentAccount?.let { viewModel.setHealthConnectConsent(it, false) } },
+                )
+            }
             if (!uiState.healthConnectSupported && !uiState.healthConnectNeedsProviderUpdate) {
                 SettingsInfoText(
                     text = "Health Connect недоступен. Для Android 9–13 нужно приложение из Google Play; на Android 14 и новее Health Connect встроен в настройки. В рабочем профиле он не поддерживается.",
@@ -137,10 +147,23 @@ fun IntegrationsScreen(
                         text = "Последний завершённый импорт в этом сеансе: " + (lastImport ?: "ещё не выполнялся"),
                     )
 
-                    if (uiState.healthConnectCanRequestPermissions) {
+                    if (uiState.healthConnectCanRequestPermissions && !uiState.healthConnectConsentEnabled) {
+                        SettingsInfoText(
+                            text = "Разрешите этому аккаунту читать выбранные данные из Health Connect: шаги, сон, тренировки, питание и показатели здоровья. Приложение может показать шаги с устройства; только при ручном импорте данные за период до 30 дней отправляются на сервер HealthApp. Разрешения Android не заменяют этот выбор.",
+                        )
+                        AppButton(
+                            text = "Разрешить для этого аккаунта",
+                            enabled = consentAccount != null && !uiState.isBusy,
+                            onClick = { consentAccount?.let { viewModel.setHealthConnectConsent(it, true) } },
+                        )
+                        if (consentAccount == null) {
+                            SettingsInfoText(text = "Войдите в HealthApp, чтобы включить доступ.")
+                        }
+                    }
+                    if (uiState.healthConnectCanRequestPermissions && uiState.healthConnectConsentEnabled) {
                         SettingsInfoText(
                             text = if (uiState.healthConnectPermissionsGranted) {
-                                "Доступ выдан. Ручной импорт охватывает до 30 последних дней в пределах истории, которую разрешает Health Connect. Шаги отправляются отдельно на экране «Движение»."
+                                "Есть разрешения Android для ручного импорта. Он охватывает до 30 последних дней в пределах истории, которую разрешает Health Connect. Шаги отправляются отдельно на экране «Движение»."
                             } else {
                                 "Выбери показатели, которыми хочешь поделиться с HealthApp."
                             },
@@ -196,7 +219,7 @@ fun IntegrationsScreen(
                 )
                 AppButton(
                     text = "Проверить источники шагов",
-                    enabled = stepSources != StepSourceDiagnostics.Checking,
+                    enabled = uiState.healthConnectConsentEnabled && stepSources != StepSourceDiagnostics.Checking,
                     onClick = viewModel::checkStepSources,
                 )
             }

@@ -6,7 +6,6 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.preferences.GoalNotificationPrefs
 import com.example.healtapp.di.ReminderEntryPoint
 import dagger.hilt.android.EntryPointAccessors
@@ -39,11 +38,7 @@ class GoalProgressReminderWorker(
         val stepsGoal = profile?.target_steps?.takeIf { it > 0 } ?: 10_000
 
         val waterMl = ReminderDataChecker.todayWaterMl(entry.hydrationRepository())
-        val hcReader = HealthConnectReader(applicationContext)
-        val steps = ReminderDataChecker.todaySteps(
-            entry.activityRepository(),
-            healthConnectReader = hcReader.takeIf { hcReader.canRequestPermissions() },
-        )
+        val steps = ReminderDataChecker.todaySteps(entry.activityRepository())
 
         val goalPrefs = GoalNotificationPrefs(applicationContext)
 

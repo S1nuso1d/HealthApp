@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.common.WeeklySummaryCalculator
 import com.example.healtapp.data.healthconnect.HealthConnectReader
+import com.example.healtapp.data.healthconnect.HealthConnectConsent
+import com.example.healtapp.data.healthconnect.HealthConnectGrant
+import kotlinx.coroutines.CancellationException
 import com.example.healtapp.data.network.dto.activity.ActivityDto
 import com.example.healtapp.data.network.dto.hydration.HydrationDto
 import com.example.healtapp.data.preferences.TokenStorage
@@ -69,6 +72,7 @@ class DashboardViewModel @Inject constructor(
     private val dashboardApi: DashboardApi,
     private val healthApi: HealthApi,
     private val healthConnectReader: HealthConnectReader,
+    private val healthConnectConsent: HealthConnectConsent,
     private val widgetSnapshotStore: WidgetSnapshotStore,
     private val dashboardCache: DashboardCache,
     private val profileCache: ProfileCache,
@@ -152,6 +156,27 @@ class DashboardViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
+            var previous: HealthConnectGrant? = null
+            healthConnectConsent.states.collect { state ->
+                val next = state.account?.let { state.grantFor(it.scope.origin) }
+                if (previous != null && previous != next) {
+                    if (previous?.account != state.account) {
+                        cachedActivityHistory = emptyList()
+                        serverStepDays = emptyMap()
+                        calendarJob?.cancel()
+                    }
+                    _uiState.update {
+                        it.copy(weeklySummary = null, quickActionMessage = null, goalsCalendarDays = emptyList())
+                    }
+                    val date = LocalDate.now().toString()
+                    val recorded = ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, date)
+                    applyStepsTodayUpdate(resolveStepsToday(date, recorded, null))
+                    loadDashboard()
+                }
+                previous = next
+            }
+        }
+        viewModelScope.launch {
             showCachedBootstrapIfAny()
             loadDashboard(showFullLoading = !_uiState.value.hasLoadedOnce)
         }
@@ -225,8 +250,8 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             val todayKey = LocalDate.now().toString()
             val fromRecords = ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, todayKey)
-            val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-            val reading = resolveStepsToday(todayKey, fromRecords, hcSteps, _uiState.value)
+            val (hcSteps, grant) = readConsentedSteps()
+            val reading = resolveStepsToday(todayKey, fromRecords, hcSteps)
             if (showMessage) {
                 val text = if (reading.recorded) {
                     "Шаги за сегодня: ${reading.count}"
@@ -236,7 +261,7 @@ class DashboardViewModel @Inject constructor(
                 _uiState.update { it.copy(quickActionMessage = text) }
             }
             if (reading.count == _uiState.value.stepsToday && reading.recorded == _uiState.value.stepsTodayRecorded) return@launch
-            applyStepsTodayUpdate(reading)
+            applyStepsTodayUpdate(reading, grant)
         }
     }
 
@@ -437,6 +462,8 @@ class DashboardViewModel @Inject constructor(
                 val selectedMonth = _uiState.value.goalsCalendarMonth
                 loadGoalsCalendar(selectedMonth, phase1.stepCalendar.filter { it.date.startsWith(selectedMonth.toString()) }
                     .takeIf { it.isNotEmpty() })
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -474,7 +501,7 @@ class DashboardViewModel @Inject constructor(
             headerSubtitle = "Сводка за сегодня",
             waterMl = widget?.waterMl ?: 0,
             waterTargetMl = waterTarget,
-            stepsToday = widget?.stepsToday ?: 0,
+            stepsToday = 0,
             stepsGoal = stepsGoal,
             scores = ScoreBreakdownUi(
                 healthScore = summary.healthScore,
@@ -510,11 +537,12 @@ class DashboardViewModel @Inject constructor(
             ActivityStepsHelper.activityDateKey(it.start_time) == todayKey
         }
         val stepsFromRecords = ActivityStepsHelper.sumStepsForDate(activityHistory, todayKey)
-        val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
+        val (hcSteps, grant) = readConsentedSteps()
         if (phase1.stepCalendar.isNotEmpty()) {
             serverStepDays = phase1.stepCalendar.associateBy { it.date }
         }
-        val stepReading = resolveStepsToday(todayKey, stepsFromRecords, hcSteps, previous)
+        if (grant != null && healthConnectConsent.grant() != grant) return
+        val stepReading = resolveStepsToday(todayKey, stepsFromRecords, hcSteps)
         val stepsToday = stepReading.count
 
         val waterTargetBase = profile?.target_water_ml?.toInt() ?: 2500
@@ -628,16 +656,14 @@ class DashboardViewModel @Inject constructor(
         syncWidgetsFromState(_uiState.value)
     }
 
-    private fun resolveStepsToday(
-        day: String,
-        fromRecords: Int,
-        hcSteps: Int?,
-        previous: DashboardUiState,
-    ): DisplayedSteps {
-        val fallback = if (fromRecords > 0) fromRecords else previous.stepsToday
-        return displaySteps(hcSteps, serverStepDays[day], fallback,
-            fromRecords > 0 || previous.stepsTodayRecorded || fallback > 0)
+    private suspend fun readConsentedSteps(): Pair<Int?, HealthConnectGrant?> {
+        val grant = healthConnectConsent.grant() ?: return null to null
+        val steps = healthConnectReader.readTodaySteps()
+        return if (healthConnectConsent.grant() == grant) steps to grant else null to null
     }
+
+    private fun resolveStepsToday(day: String, fromRecords: Int, hcSteps: Int?): DisplayedSteps =
+        displaySteps(hcSteps, serverStepDays[day], fromRecords, fromRecords > 0)
 
     private fun applyLiveDashboardPatches(state: DashboardUiState): DashboardUiState {
         val todayKey = LocalDate.now().toString()
@@ -686,13 +712,14 @@ class DashboardViewModel @Inject constructor(
         )
     }
 
-    private suspend fun applyStepsTodayUpdate(reading: DisplayedSteps) {
+    private suspend fun applyStepsTodayUpdate(reading: DisplayedSteps, grant: HealthConnectGrant? = null) {
         val stepsToday = reading.count
         val todayKey = LocalDate.now().toString()
         val todayActivities = cachedActivityHistory.filter {
             ActivityStepsHelper.activityDateKey(it.start_time) == todayKey
         }
         val profile = profileCache.load()
+        if (grant != null && healthConnectConsent.grant() != grant) return
         val stepsGoal = profile?.target_steps?.takeIf { it > 0 } ?: _uiState.value.stepsGoal
         val burnGoal = CalorieBurnCalculator.dailyBurnGoal(stepsGoal, profile?.goal)
         val caloriesBurned = CalorieBurnCalculator.totalBurnedToday(todayActivities, stepsToday)
@@ -710,7 +737,9 @@ class DashboardViewModel @Inject constructor(
     }
 
     private suspend fun syncWidgetsFromState(state: DashboardUiState) {
-        val snapshot = state.toWidgetSnapshot()
+        val day = LocalDate.now().toString()
+        val serverSteps = resolveStepsToday(day, ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, day), null)
+        val snapshot = state.toWidgetSnapshot().copy(stepsToday = serverSteps.count)
         widgetSnapshotStore.save(snapshot)
         refreshAllWidgets(appContext)
         runCatching { WearSnapshotSync.push(appContext, snapshot) }
@@ -919,10 +948,10 @@ class DashboardViewModel @Inject constructor(
     private suspend fun refreshStepsFromHealthConnect() {
         val todayKey = LocalDate.now().toString()
         val fromRecords = ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, todayKey)
-        val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-        val reading = resolveStepsToday(todayKey, fromRecords, hcSteps, _uiState.value)
+        val (hcSteps, grant) = readConsentedSteps()
+        val reading = resolveStepsToday(todayKey, fromRecords, hcSteps)
         if (reading.count == _uiState.value.stepsToday && reading.recorded == _uiState.value.stepsTodayRecorded) return
-        applyStepsTodayUpdate(reading)
+        applyStepsTodayUpdate(reading, grant)
     }
 
     private suspend fun loadAiRecommendations(days: Int = 7) {

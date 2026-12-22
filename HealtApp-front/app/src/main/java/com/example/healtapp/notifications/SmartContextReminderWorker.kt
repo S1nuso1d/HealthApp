@@ -43,7 +43,6 @@ class SmartContextReminderWorker(
         val waterMl = ReminderDataChecker.todayWaterMl(entry.hydrationRepository())
         val steps = ReminderDataChecker.todaySteps(
             entry.activityRepository(),
-            healthConnectReader = null,
         )
 
         if (prefs.current().hydrationReminders && waterTarget > 0 && waterMl < (waterTarget * 0.45f).toInt() && hour in 12..18) {

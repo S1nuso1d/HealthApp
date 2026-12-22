@@ -196,7 +196,7 @@ fun RegisterHealthConnectStep(
                 )
                 if (uiState.healthConnectGranted) {
                     AuthMessageBanner(
-                        text = "Доступ выдан — после регистрации данные начнут синхронизироваться.",
+                        text = "Разрешения Android выданы. После входа отдельно включите доступ для аккаунта в «Профиль → Интеграции». Автоматического импорта нет.",
                         type = AuthMessageType.Success,
                     )
                 }

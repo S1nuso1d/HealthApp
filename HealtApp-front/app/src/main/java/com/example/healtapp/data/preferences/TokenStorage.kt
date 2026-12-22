@@ -2,7 +2,11 @@ package com.example.healtapp.data.preferences
 
 import com.example.healtapp.core.security.SecureText
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import com.example.healtapp.data.healthconnect.HealthConnectAccount
+import com.example.healtapp.data.healthconnect.HealthConnectConsentState
+import java.util.UUID
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.healtapp.core.common.JwtUserId
@@ -21,12 +25,16 @@ class TokenStorage(
         private val REFRESH_TOKEN_KEY = stringPreferencesKey("refresh_token")
         private val USER_ID_KEY = stringPreferencesKey("user_id")
         private val SESSION_ORIGIN_KEY = stringPreferencesKey("session_origin")
+        private val HEALTH_SESSION_KEY = stringPreferencesKey("health_connect_session_v1")
+        private val HEALTH_GRANT_KEY = stringPreferencesKey("health_connect_opt_in_v1")
     }
 
     suspend fun saveTokens(accessToken: String, refreshToken: String?, origin: String) {
         context.dataStore.edit { prefs ->
             prefs[TOKEN_KEY] = SecureText.encrypt(accessToken)
             prefs[SESSION_ORIGIN_KEY] = origin
+            prefs[HEALTH_SESSION_KEY] = UUID.randomUUID().toString()
+            prefs.remove(HEALTH_GRANT_KEY)
             if (refreshToken != null) {
                 prefs[REFRESH_TOKEN_KEY] = SecureText.encrypt(refreshToken)
             } else {
@@ -43,6 +51,11 @@ class TokenStorage(
         context.dataStore.edit { prefs ->
             val current = prefs[REFRESH_TOKEN_KEY]?.let { SecureText.decrypt(it) }
             if (current != expectedRefresh) return@edit
+            val previousOwner = JwtUserId.fromAccessToken(prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) })
+            if (previousOwner != JwtUserId.fromAccessToken(access)) {
+                prefs[HEALTH_SESSION_KEY] = UUID.randomUUID().toString()
+                prefs.remove(HEALTH_GRANT_KEY)
+            }
             prefs[TOKEN_KEY] = SecureText.encrypt(access)
             if (refresh == null) prefs.remove(REFRESH_TOKEN_KEY)
             else prefs[REFRESH_TOKEN_KEY] = SecureText.encrypt(refresh)
@@ -77,13 +90,48 @@ class TokenStorage(
             prefs.remove(REFRESH_TOKEN_KEY)
             prefs.remove(USER_ID_KEY)
             prefs.remove(SESSION_ORIGIN_KEY)
+            prefs.remove(HEALTH_SESSION_KEY)
+            prefs.remove(HEALTH_GRANT_KEY)
             cleared = true
         }
         return cleared
     }
 
+    private fun consentFrom(prefs: Preferences): HealthConnectConsentState {
+        val origin = prefs[SESSION_ORIGIN_KEY] ?: return HealthConnectConsentState(null)
+        val token = prefs[TOKEN_KEY]?.let { SecureText.decrypt(it) }
+        val owner = JwtUserId.fromAccessToken(token) ?: return HealthConnectConsentState(null)
+        return HealthConnectConsentState(
+            HealthConnectAccount(OfflineScope(origin, owner), prefs[HEALTH_SESSION_KEY]),
+            prefs[HEALTH_GRANT_KEY],
+        )
+    }
+
+    internal fun healthConnectConsentFlow(): Flow<HealthConnectConsentState> =
+        context.dataStore.data.map(::consentFrom)
+
+    internal suspend fun healthConnectConsent(): HealthConnectConsentState =
+        consentFrom(context.dataStore.data.first())
+
+    internal suspend fun setHealthConnectConsent(
+        expected: HealthConnectAccount,
+        origin: String,
+        enabled: Boolean,
+    ): Boolean {
+        var changed = false
+        context.dataStore.edit { prefs ->
+            if (!consentFrom(prefs).canChange(expected, origin)) return@edit
+            if (enabled) prefs[HEALTH_GRANT_KEY] = UUID.randomUUID().toString()
+            else prefs.remove(HEALTH_GRANT_KEY)
+            changed = true
+        }
+        return changed
+    }
+
     suspend fun saveToken(token: String) {
         context.dataStore.edit { prefs ->
+            prefs[HEALTH_SESSION_KEY] = UUID.randomUUID().toString()
+            prefs.remove(HEALTH_GRANT_KEY)
             prefs[TOKEN_KEY] = SecureText.encrypt(token)
             JwtUserId.fromAccessToken(token)?.let { id ->
                 prefs[USER_ID_KEY] = id.toString()
@@ -123,6 +171,8 @@ class TokenStorage(
             prefs.remove(REFRESH_TOKEN_KEY)
             prefs.remove(USER_ID_KEY)
             prefs.remove(SESSION_ORIGIN_KEY)
+            prefs.remove(HEALTH_SESSION_KEY)
+            prefs.remove(HEALTH_GRANT_KEY)
         }
     }
 }

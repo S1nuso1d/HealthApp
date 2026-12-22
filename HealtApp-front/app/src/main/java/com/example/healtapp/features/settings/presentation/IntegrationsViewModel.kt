@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.healthconnect.HealthConnectReader
+import com.example.healtapp.data.healthconnect.HealthConnectAccount
+import com.example.healtapp.data.healthconnect.HealthConnectConsent
+import com.example.healtapp.data.healthconnect.HealthConnectConsentRequired
 import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
 import com.example.healtapp.data.network.api.IntegrationsApi
 import com.example.healtapp.data.network.dto.integrations.FatSecretLinkDto
@@ -25,6 +28,8 @@ data class IntegrationsUiState(
     val healthConnectNeedsProviderUpdate: Boolean = false,
     val healthConnectCanRequestPermissions: Boolean = false,
     val healthConnectPermissionsGranted: Boolean = false,
+    val healthConnectAccount: HealthConnectAccount? = null,
+    val healthConnectConsentEnabled: Boolean = false,
     val lastHealthConnectImportAt: Instant? = null,
     val fatSecretToken: String = "",
     val fatSecretSecret: String = "",
@@ -38,16 +43,19 @@ data class IntegrationsUiState(
 @HiltViewModel
 class IntegrationsViewModel @Inject constructor(
     private val healthConnectReader: HealthConnectReader,
+    private val healthConnectConsent: HealthConnectConsent,
     private val importRepository: ImportRepository,
     private val integrationsApi: IntegrationsApi,
 ) : ViewModel() {
 
     private val gson = Gson()
     private var stepSourceJob: Job? = null
+    private var permissionsJob: Job? = null
     private val _stepSources = MutableStateFlow<StepSourceDiagnostics>(StepSourceDiagnostics.NotChecked)
     internal val stepSources = _stepSources.asStateFlow()
 
     internal fun checkStepSources() {
+        if (!_uiState.value.healthConnectConsentEnabled) return
         stepSourceJob?.cancel()
         _stepSources.value = StepSourceDiagnostics.Checking
         stepSourceJob = viewModelScope.launch {
@@ -55,6 +63,8 @@ class IntegrationsViewModel @Inject constructor(
                 healthConnectReader.observedStepWriters()
             } catch (e: CancellationException) {
                 throw e
+            } catch (_: HealthConnectConsentRequired) {
+                StepSourceDiagnostics.NotChecked
             } catch (_: SecurityException) {
                 StepSourceDiagnostics.PermissionRequired
             } catch (_: Exception) {
@@ -68,7 +78,30 @@ class IntegrationsViewModel @Inject constructor(
 
     init {
         refreshHealthConnectAvailability()
-        refreshHealthConnectPermissions()
+        viewModelScope.launch {
+            healthConnectConsent.states.collect { state ->
+                _uiState.update {
+                    it.copy(
+                        healthConnectAccount = state.account,
+                        healthConnectConsentEnabled = state.grantId != null,
+                        healthConnectPermissionsGranted = false,
+                        lastHealthConnectImportAt = null,
+                        message = null,
+                    )
+                }
+                refreshHealthConnectPermissions()
+            }
+        }
+    }
+
+    fun setHealthConnectConsent(account: HealthConnectAccount, enabled: Boolean) {
+        viewModelScope.launch {
+            if (healthConnectConsent.setEnabled(account, enabled)) {
+                AppRefreshBus.notifyDataChanged()
+            } else {
+                _uiState.update { it.copy(error = "Аккаунт изменился. Откройте настройки заново.") }
+            }
+        }
     }
 
     fun refreshHealthConnectAvailability() {
@@ -84,12 +117,13 @@ class IntegrationsViewModel @Inject constructor(
     fun refreshHealthConnectPermissions() {
         stepSourceJob?.cancel()
         _stepSources.value = StepSourceDiagnostics.NotChecked
-        if (!healthConnectReader.canRequestPermissions()) {
+        permissionsJob?.cancel()
+        if (!_uiState.value.healthConnectConsentEnabled || !healthConnectReader.canRequestPermissions()) {
             _uiState.update { it.copy(healthConnectPermissionsGranted = false) }
             return
         }
-        viewModelScope.launch {
-            val ok = runCatching { healthConnectReader.areReadPermissionsGranted() }
+        permissionsJob = viewModelScope.launch {
+            val ok = runCatching { healthConnectReader.hasImportableReadPermissions() }
                 .getOrDefault(false)
             _uiState.update { it.copy(healthConnectPermissionsGranted = ok) }
         }
@@ -114,13 +148,22 @@ class IntegrationsViewModel @Inject constructor(
     fun syncFromHealthConnect(days: Int = 30) {
         viewModelScope.launch {
             if (_uiState.value.isBusy) return@launch
+            val grant = healthConnectConsent.grant() ?: return@launch
+            if (grant.account != _uiState.value.healthConnectAccount) return@launch
             _uiState.update { it.copy(isBusy = true, message = null, error = null) }
             importRepository.importHealthConnectRecords { healthConnectReader.readRecordSnapshot(days) }
                 .onSuccess { res ->
+                    if (healthConnectConsent.grant() != grant) {
+                        _uiState.update { it.copy(isBusy = false) }
+                        return@onSuccess
+                    }
                     val msg = buildString {
                         append(
-                            if (res.applied == 0) "Нет новых записей для импорта. Шаги обновляются на экране «Движение»."
-                            else "Сон: ${res.sleeps_created}, активность: ${res.activities_created}, питание: ${res.meals_created}, показатели: ${res.health_samples_created}"
+                            when {
+                                res.applied > 0 -> "Сон: ${res.sleeps_created}, активность: ${res.activities_created}, питание: ${res.meals_created}, показатели: ${res.health_samples_created}"
+                                res.errors.isEmpty() && res.warnings.isEmpty() -> "Нет новых записей для импорта. Шаги обновляются на экране «Движение»."
+                                else -> "Нет подтверждённых импортированных записей."
+                            }
                         )
                         if (res.errors.isNotEmpty()) append("\nНе приняты сервером: ${res.errors.size}")
                         for (warning in res.warnings.take(3)) append("\n$warning")
@@ -130,7 +173,7 @@ class IntegrationsViewModel @Inject constructor(
                             isBusy = false,
                             message = msg,
                             fatSecretPreview = null,
-                            lastHealthConnectImportAt = if (res.errors.isEmpty() || res.applied > 0) {
+                            lastHealthConnectImportAt = if (res.applied > 0 || (res.errors.isEmpty() && res.warnings.isEmpty())) {
                                 Instant.now()
                             } else {
                                 it.lastHealthConnectImportAt
@@ -139,8 +182,13 @@ class IntegrationsViewModel @Inject constructor(
                     }
                     if (res.applied > 0) AppRefreshBus.notifyDataChanged()
                 }
-                .onFailure {
-                    _uiState.update { it.copy(isBusy = false, error = "Не удалось выполнить импорт Health Connect") }
+                .onFailure { failure ->
+                    val message = when {
+                        healthConnectConsent.grant() != grant -> null
+                        failure is SecurityException -> failure.message
+                        else -> "Не удалось выполнить импорт Health Connect"
+                    }
+                    _uiState.update { it.copy(isBusy = false, error = message) }
                 }
         }
     }
