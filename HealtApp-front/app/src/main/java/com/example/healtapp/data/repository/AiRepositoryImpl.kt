@@ -42,6 +42,15 @@ class AiRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun dismissRecommendation(id: Int): Result<Unit> = try {
+        aiApi.dismissRecommendation(id)
+        Result.success(Unit)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(Exception(e.toUserMessage("Не удалось скрыть рекомендацию")))
+    }
+
     override suspend fun getMealPlan(days: Int): Result<MealPlanResponseDto> {
         return try {
             Result.success(aiApi.getMealPlan(days))

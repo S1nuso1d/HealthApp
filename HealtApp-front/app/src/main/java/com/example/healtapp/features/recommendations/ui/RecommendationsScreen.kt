@@ -5,10 +5,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +30,8 @@ import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
 import com.example.healtapp.features.recommendations.presentation.RecommendationsViewModel
+import com.example.healtapp.features.recommendations.presentation.RecommendationUiItem
+import java.text.NumberFormat
 import com.example.healtapp.features.recommendations.ui.components.RecommendationCard
 
 @Composable
@@ -33,6 +40,7 @@ fun RecommendationsScreen(
 ) {
     val viewModel: RecommendationsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var selected by remember { mutableStateOf<RecommendationUiItem?>(null) }
 
     FeatureScreenShell(
         title = "Рекомендации",
@@ -105,7 +113,7 @@ fun RecommendationsScreen(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 uiState.recommendations.forEach { recommendation ->
-                    RecommendationCard(item = recommendation)
+                    RecommendationCard(item = recommendation, onClick = { selected = recommendation })
                 }
             }
         }
@@ -115,6 +123,50 @@ fun RecommendationsScreen(
             onClick = { viewModel.refresh() },
             modifier = Modifier.fillMaxWidth(),
             isSecondary = true,
+        )
+    }
+
+    selected?.let { recommendation ->
+        val busy = uiState.dismissingId != null
+        val id = recommendation.savedId
+        AlertDialog(
+            onDismissRequest = { if (!busy) selected = null },
+            title = { Text("Почему этот совет") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(recommendation.title, fontWeight = FontWeight.SemiBold)
+                    val explanation = recommendation.explanation
+                    if (explanation == null || explanation.evidence.isEmpty()) {
+                        Text("Для этого совета нет отдельного подтверждённого измерения.")
+                    } else {
+                        Text("Источник: анализ записей дневника. Окно анализа: ${explanation.window_days} дн.")
+                        for (evidence in explanation.evidence) {
+                            val value = NumberFormat.getNumberInstance().format(evidence.value)
+                            val unit = when (evidence.unit) {
+                                "hours" -> "ч"
+                                "ml" -> "мл"
+                                "mg" -> "мг"
+                                "steps" -> "шагов"
+                                "score_1_10" -> "из 10"
+                                else -> ""
+                            }
+                            Text("${evidence.label}: $value $unit".trim())
+                        }
+                    }
+                    Text("Совет опирается на записи, которые есть в дневнике. Это не диагноз; связь не доказывает причину.")
+                    uiState.actionError?.let { FeatureInlineNotice(text = it, isError = true) }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = !busy, onClick = { selected = null }) { Text("Закрыть") }
+            },
+            dismissButton = {
+                if (id != null) {
+                    TextButton(enabled = !busy, onClick = { viewModel.dismiss(id) { selected = null } }) {
+                        Text(if (busy) "Скрываем…" else "Не подходит")
+                    }
+                }
+            },
         )
     }
 }

@@ -16,7 +16,9 @@ import okhttp3.MultipartBody
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Multipart
+import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Part
 import retrofit2.http.Query
 
@@ -31,6 +33,9 @@ interface AiApi {
         @Query("days") days: Int = 7,
         @Query("use_llm_tips") useLlmTips: Boolean = false,
     ): AIRecommendationsResponseDto
+
+    @PATCH("analytics/saved-recommendations/{id}")
+    suspend fun dismissRecommendation(@Path("id") id: Int, @Query("status") status: String = "dismissed")
 
     @GET("ai/meal_plan")
     suspend fun getMealPlan(@Query("days") days: Int = 7): MealPlanResponseDto

@@ -3,6 +3,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.recommendation_explanation import RecommendationExplanation
+
 
 class ChatHistoryMessage(BaseModel):
     role: Literal["user", "assistant"] = Field(description="Роль в диалоге")
@@ -39,6 +41,8 @@ class AIBriefResponse(BaseModel):
 
 
 class AIRecommendationItem(BaseModel):
+    saved_id: int | None = None
+    explanation: RecommendationExplanation | None = None
     category: str
     title: str
     description: str

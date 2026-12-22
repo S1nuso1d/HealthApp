@@ -409,11 +409,11 @@ def get_saved_recommendations(
 )
 def update_saved_recommendation_status(
     recommendation_id: int,
-    new_status: str = Query(alias="status", description="new, read или resolved"),
+    new_status: str = Query(alias="status", description="new, read, resolved или dismissed"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    allowed = {"new", "read", "resolved"}
+    allowed = {"new", "read", "resolved", "dismissed"}
     if new_status not in allowed:
         raise HTTPException(
             status_code=422,

@@ -11,5 +11,19 @@ data class AIRecommendationDto(
     val personalized_tip: String? = null,
     val progress_label: String? = null,
     val related_insight_title: String? = null,
-    val related_insight_type: String? = null
+    val related_insight_type: String? = null,
+    val saved_id: Int? = null,
+    val explanation: RecommendationExplanationDto? = null,
+)
+
+
+data class RecommendationExplanationDto(
+    val window_days: Int,
+    val evidence: List<RecommendationEvidenceDto> = emptyList(),
+)
+
+data class RecommendationEvidenceDto(
+    val label: String,
+    val value: Double,
+    val unit: String,
 )

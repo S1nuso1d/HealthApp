@@ -8,6 +8,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -20,6 +21,7 @@ class RecommendationsViewModel @Inject constructor(
         RecommendationsUiState(isLoading = true)
     )
     val uiState: StateFlow<RecommendationsUiState> = _uiState.asStateFlow()
+    private val dismissedIds = mutableSetOf<Int>()
 
     init {
         loadRecommendations()
@@ -43,8 +45,8 @@ class RecommendationsViewModel @Inject constructor(
             result.onSuccess { response ->
                 val items = response.recommendations
                     .filter { rec ->
-                        rec.status.equals("active", ignoreCase = true) ||
-                            rec.status.isBlank()
+                        rec.saved_id?.let { it in dismissedIds } != true &&
+                            (rec.status.equals("active", ignoreCase = true) || rec.status.isBlank())
                     }
                     .map { recommendation ->
                         RecommendationUiItem(
@@ -57,16 +59,18 @@ class RecommendationsViewModel @Inject constructor(
                             action = recommendation.action,
                             personalizedTip = recommendation.personalized_tip,
                             progressLabel = recommendation.progress_label,
+                            savedId = recommendation.saved_id,
+                            explanation = recommendation.explanation,
                         )
                     }
 
-                _uiState.value = RecommendationsUiState(
+                _uiState.update { it.copy(
                     isLoading = false,
                     error = null,
                     healthScore = response.health_score,
                     periodDays = response.period_days,
-                    recommendations = items
-                )
+                    recommendations = items,
+                ) }
             }.onFailure { throwable ->
                 val message = throwable.message?.takeIf { it.isNotBlank() }
                     ?: "Не удалось загрузить рекомендации"
@@ -78,6 +82,29 @@ class RecommendationsViewModel @Inject constructor(
                     recommendations = emptyList()
                 )
             }
+        }
+    }
+
+    fun dismiss(id: Int, onDismissed: () -> Unit) {
+        if (_uiState.value.dismissingId != null) return
+        _uiState.update { it.copy(dismissingId = id, actionError = null) }
+        viewModelScope.launch {
+            aiRepository.dismissRecommendation(id)
+                .onSuccess {
+                    dismissedIds.add(id)
+                    _uiState.update {
+                        it.copy(
+                            dismissingId = null,
+                            recommendations = it.recommendations.filterNot { item -> item.savedId == id },
+                        )
+                    }
+                    onDismissed()
+                }
+                .onFailure {
+                    _uiState.update {
+                        it.copy(dismissingId = null, actionError = "Не удалось скрыть совет. Попробуйте ещё раз.")
+                    }
+                }
         }
     }
 

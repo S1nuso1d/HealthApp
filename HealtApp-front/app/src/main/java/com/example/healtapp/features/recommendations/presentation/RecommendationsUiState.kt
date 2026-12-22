@@ -1,5 +1,7 @@
 package com.example.healtapp.features.recommendations.presentation
 
+import com.example.healtapp.data.network.dto.ai.RecommendationExplanationDto
+
 data class RecommendationUiItem(
     val category: String,
     val title: String,
@@ -9,7 +11,9 @@ data class RecommendationUiItem(
     val confidence: Float? = null,
     val action: String? = null,
     val personalizedTip: String? = null,
-    val progressLabel: String? = null
+    val progressLabel: String? = null,
+    val savedId: Int? = null,
+    val explanation: RecommendationExplanationDto? = null,
 )
 
 data class RecommendationsUiState(
@@ -17,5 +21,7 @@ data class RecommendationsUiState(
     val error: String? = null,
     val healthScore: Int = 0,
     val periodDays: Int = 7,
-    val recommendations: List<RecommendationUiItem> = emptyList()
+    val recommendations: List<RecommendationUiItem> = emptyList(),
+    val dismissingId: Int? = null,
+    val actionError: String? = null,
 )

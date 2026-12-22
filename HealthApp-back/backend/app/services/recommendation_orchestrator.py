@@ -6,11 +6,10 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
-from app.llm.llm_client import LLMClient, LLMClientError
 from app.models.saved_recommendation import SavedRecommendation
 from app.recommendations.recommendation_engine import RecommendationEngine
 from app.schemas.ai import AIRecommendationItem
-from app.schemas.analytics import AnalyticsResponse, RecommendationItem
+from app.schemas.analytics import RecommendationItem
 from app.services.action_plan_sync_service import TodayGoalsSnapshot, collect_today_goals
 from app.services.personalized_advisor import PersonalizedAdvisor
 
@@ -56,36 +55,16 @@ def build_merged_recommendation_items(
         user_id=user_id,
         period_days=days,
     )
-    return merge_recommendation_lists(personal_raw, engine_items)
-
-
-def _build_personalized_tip_with_llm(
-    recommendation: AIRecommendationItem,
-    metrics_context: dict[str, int],
-) -> str | None:
-    prompt = f"""
-Сформируй короткий персональный совет на русском языке (1-2 предложения, без диагнозов).
-
-Рекомендация:
-- category: {recommendation.category}
-- title: {recommendation.title}
-- description: {recommendation.description}
-- action: {recommendation.action or "нет"}
-
-Контекст пользователя:
-- health_score: {metrics_context["health_score"]}
-- hydration_score: {metrics_context["hydration_score"]}
-- sleep_score: {metrics_context["sleep_score"]}
-- activity_score: {metrics_context["activity_score"]}
-- nutrition_score: {metrics_context["nutrition_score"]}
-- state_score: {metrics_context["state_score"]}
-
-Ответ только текстом совета, без списков и markdown.
-    """.strip()
-    try:
-        return LLMClient().generate(prompt=prompt, temperature=0.25)
-    except LLMClientError:
-        return None
+    dismissed = {
+        (row.category, row.title)
+        for row in db.query(SavedRecommendation.category, SavedRecommendation.title)
+        .filter(SavedRecommendation.user_id == user_id, SavedRecommendation.status == "dismissed")
+        .all()
+    }
+    return [
+        item for item in merge_recommendation_lists(personal_raw, engine_items)
+        if (item.category, item.title) not in dismissed
+    ]
 
 
 def _build_personalized_tip_fast(recommendation: AIRecommendationItem) -> str | None:
@@ -167,34 +146,30 @@ def _apply_goal_resolution(
 def build_dynamic_ai_recommendations(
     db: Session,
     user_id: int,
-    analytics: AnalyticsResponse,
     recommendation_items: list[RecommendationItem],
     include_resolved: bool = False,
-    use_llm_tips: bool = False,
 ) -> list[AIRecommendationItem]:
     goals = collect_today_goals(db, user_id)
-
-    metrics_context = {
-        "health_score": analytics.summary.health_score,
-        "hydration_score": analytics.summary.hydration_score,
-        "sleep_score": analytics.summary.sleep_score,
-        "activity_score": analytics.summary.activity_score,
-        "nutrition_score": analytics.summary.nutrition_score,
-        "state_score": analytics.summary.state_score,
-    }
 
     existing_items = (
         db.query(SavedRecommendation)
         .filter(SavedRecommendation.user_id == user_id)
         .all()
     )
-    saved_by_key = {(entry.category, entry.title): entry for entry in existing_items}
+    declined = {(entry.category, entry.title) for entry in existing_items if entry.status == "dismissed"}
+    saved_by_key = {}
+    for entry in existing_items:
+        key = (entry.category, entry.title)
+        if key not in saved_by_key or entry.analysis_run_id is None:
+            saved_by_key[key] = entry
     now_utc = datetime.now(timezone.utc)
     cooldown_duration = timedelta(hours=12)
 
     items: list[AIRecommendationItem] = []
     for item in recommendation_items:
         rec_key = (item.category, item.title)
+        if rec_key in declined:
+            continue
         saved = saved_by_key.get(rec_key)
 
         rec = AIRecommendationItem(
@@ -207,6 +182,7 @@ def build_dynamic_ai_recommendations(
             action=item.action,
             related_insight_title=item.related_insight_title,
             related_insight_type=item.related_insight_type,
+            explanation=item.explanation,
         )
 
         resolved_reason = _apply_goal_resolution(rec, goals)
@@ -270,11 +246,9 @@ def build_dynamic_ai_recommendations(
             )
             db.add(saved)
 
-        rec.personalized_tip = (
-            _build_personalized_tip_with_llm(rec, metrics_context)
-            if use_llm_tips
-            else _build_personalized_tip_fast(rec)
-        )
+        db.flush()
+        rec.saved_id = saved.id
+        rec.personalized_tip = _build_personalized_tip_fast(rec)
         items.append(rec)
 
     db.commit()

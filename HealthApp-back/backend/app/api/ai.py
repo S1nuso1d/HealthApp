@@ -443,7 +443,7 @@ def get_ai_recommendations(
     ),
     use_llm_tips: bool = Query(
         default=False,
-        description="Генерировать personalized_tip через LLM (медленно; для мобильного — false)",
+        description="Устаревший флаг; всегда используется локальное объяснение без отправки в LLM.",
     ),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
@@ -454,19 +454,11 @@ def get_ai_recommendations(
         days=days,
     )
 
-    merged_items = build_merged_recommendation_items(
-        db=db,
-        user_id=current_user.id,
-        days=days,
-    )
-
     recommendations = build_dynamic_ai_recommendations(
         db=db,
         user_id=current_user.id,
-        analytics=analytics,
-        recommendation_items=merged_items,
+        recommendation_items=analytics.recommendations,
         include_resolved=include_resolved,
-        use_llm_tips=use_llm_tips,
     )
 
     return AIRecommendationsResponse(

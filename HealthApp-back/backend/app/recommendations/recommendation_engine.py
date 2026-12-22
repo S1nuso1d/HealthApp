@@ -2,6 +2,7 @@ from sqlalchemy.orm import Session
 
 from app.models.insight import Insight
 from app.recommendations.priority_scoring import PriorityScoring
+from app.recommendations.evidence import explanation_from_insight
 from app.recommendations.recommendation_builder import RecommendationBuilder
 from app.schemas.analytics import RecommendationItem
 
@@ -40,7 +41,9 @@ class RecommendationEngine:
                 continue
 
             seen_keys.add(dedupe_key)
-            recommendations.append(recommendation)
+            recommendations.append(recommendation.model_copy(update={
+                "explanation": explanation_from_insight(insight),
+            }))
 
         recommendations.sort(
             key=lambda item: (

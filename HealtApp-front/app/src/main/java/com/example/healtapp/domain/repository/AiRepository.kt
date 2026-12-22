@@ -14,6 +14,7 @@ import java.io.File
 interface AiRepository {
     suspend fun getProactiveTip(): Result<ProactiveTipResponseDto>
     suspend fun getRecommendations(days: Int = 7): Result<AIRecommendationsResponseDto>
+    suspend fun dismissRecommendation(id: Int): Result<Unit>
     suspend fun getMealPlan(days: Int = 7): Result<MealPlanResponseDto>
     suspend fun getAiStatus(): Result<com.example.healtapp.data.network.dto.ai.AiStatusDto>
     suspend fun getWorkoutPlan(days: Int = 7): Result<WorkoutPlanResponseDto>

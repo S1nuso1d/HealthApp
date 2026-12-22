@@ -3,6 +3,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas.recommendation_explanation import RecommendationExplanation
+
 
 InsightCategory = Literal["sleep", "meals", "hydration", "activity", "state", "correlation"]
 ImpactType = Literal["positive", "negative", "neutral"]
@@ -45,6 +47,7 @@ class InsightItem(BaseModel):
 
 
 class RecommendationItem(BaseModel):
+    explanation: RecommendationExplanation | None = None
     category: InsightCategory = Field(description="Категория рекомендации")
     title: str = Field(description="Краткий заголовок рекомендации")
     description: str = Field(description="Подробное описание рекомендации")
