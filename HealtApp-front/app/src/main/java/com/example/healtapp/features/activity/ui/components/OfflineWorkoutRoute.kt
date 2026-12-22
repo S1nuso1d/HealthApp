@@ -2,6 +2,7 @@ package com.example.healtapp.features.activity.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -33,7 +35,7 @@ internal fun OfflineWorkoutRoute(
     points: List<GpsPoint>,
     hasPosition: Boolean,
     headingDegrees: Float?,
-    hasMapProvider: Boolean,
+    statusOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val localTrack = remember(points) {
@@ -46,11 +48,10 @@ internal fun OfflineWorkoutRoute(
         }
     }
     val scheme = MaterialTheme.colorScheme
-    val text = when {
-        hasMapProvider -> "Карта появится после определения GPS"
+    val text = statusOverride ?: when {
         localTrack.size >= 2 -> "Схема маршрута · без карты"
-        hasPosition -> "Карта не подключена · GPS доступен"
-        else -> "Карта не подключена · ждём GPS"
+        hasPosition -> "Онлайн-карта выключена · GPS доступен"
+        else -> "Онлайн-карта выключена · ждём GPS"
     }
     Box(modifier.fillMaxSize().background(scheme.surfaceVariant)) {
         if (hasPosition) {
@@ -111,7 +112,8 @@ internal fun OfflineWorkoutRoute(
 }
 
 @Composable
-internal fun WorkoutMapCaption(text: String, modifier: Modifier = Modifier) {
+internal fun WorkoutMapCaption(text: String, modifier: Modifier = Modifier, attributionUrl: String? = null) {
+    val uriHandler = LocalUriHandler.current
     Surface(
         modifier = modifier.statusBarsPadding().padding(top = 68.dp, start = 16.dp, end = 16.dp),
         shape = RoundedCornerShape(12.dp),
@@ -120,7 +122,11 @@ internal fun WorkoutMapCaption(text: String, modifier: Modifier = Modifier) {
     ) {
         Text(
             text = text,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.then(
+                if (attributionUrl != null) Modifier.clickable(onClickLabel = "Условия и авторство карты") {
+                    runCatching { uriHandler.openUri(attributionUrl) }
+                } else Modifier,
+            ).padding(horizontal = 10.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelSmall,
             textAlign = TextAlign.Center,
         )

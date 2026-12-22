@@ -88,6 +88,7 @@ import com.example.healtapp.features.social.ui.ClubDetailScreen
 import com.example.healtapp.features.social.ui.ClubDetailSection
 import com.example.healtapp.features.social.ui.FriendProfileScreen
 import com.example.healtapp.features.social.ui.OwnSocialProfileScreen
+import com.example.healtapp.features.activity.ui.components.QaWorkoutMapPreviewScreen
 import com.example.healtapp.features.cycle.ui.CycleScreen
 import com.example.healtapp.features.pills.ui.PillsScreen
 import com.example.healtapp.features.fasting.ui.FastingScreen
@@ -577,6 +578,11 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                         navController.navigate(NavRoutes.FriendProfile.route(id))
                     },
                 )
+            }
+            if (BuildConfig.UI_AUDIT) {
+                composable("qa_workout_map") {
+                    QaWorkoutMapPreviewScreen(onBack = { navController.popBackStack() })
+                }
             }
             composable(NavRoutes.OwnSocialProfile.route) {
                 OwnSocialProfileScreen(

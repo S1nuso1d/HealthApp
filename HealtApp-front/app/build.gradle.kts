@@ -69,8 +69,6 @@ val termsOfServiceUrl = localProperties.getProperty(
     "https://healthapp.app/legal/terms",
 )
 val sentryDsn = localProperties.getProperty("SENTRY_DSN", "")
-/** Optional CARTO key. Without it workouts display a local GPS route instead of requesting map tiles. */
-val cartoApiKey = localProperties.getProperty("CARTO_API_KEY", "")
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
 
@@ -107,7 +105,6 @@ android {
         buildConfigField("String", "PRIVACY_POLICY_URL", "\"$privacyPolicyUrl\"")
         buildConfigField("String", "TERMS_OF_SERVICE_URL", "\"$termsOfServiceUrl\"")
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
-        buildConfigField("String", "CARTO_API_KEY", "\"$cartoApiKey\"")
 
         vectorDrawables {
             useSupportLibrary = true
@@ -256,6 +253,6 @@ dependencies {
     
     implementation("com.google.android.gms:play-services-wearable:18.1.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    implementation("org.osmdroid:osmdroid-android:6.1.20")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.0.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 }

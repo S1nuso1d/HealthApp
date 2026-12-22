@@ -119,4 +119,6 @@
 - [x] Iteration 19: channel members/settings routes, single-row friend tabs, safe new-channel form and alphabetic avatar fallback.
 
 - [x] Iteration 20: dashboard layout, own social profile, dated food/water UI, haptic selectors and honest map fallback.
-- [ ] Configure a valid CARTO key or explicitly choose another tile provider with compliant license, attribution, privacy and production capacity; live map acceptance remains open.
+- [x] Selected OpenFreeMap + MapLibre, user approved public online mode. No CARTO key required.
+
+- [ ] Production map readiness: verify real GPS workout, device/network failure behavior, provider availability without VPN, data disclosure policy and capacity; no SLA for free public maps. Optional offline tile download not implemented.

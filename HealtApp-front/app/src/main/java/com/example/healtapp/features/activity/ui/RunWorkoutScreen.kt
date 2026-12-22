@@ -82,6 +82,7 @@ import com.example.healtapp.features.activity.live.titleRu
 import com.example.healtapp.features.activity.presentation.activityApiSlug
 import com.example.healtapp.features.activity.presentation.estimateTrainingCalories
 import com.example.healtapp.features.activity.ui.components.LiveWorkoutMap
+import com.example.healtapp.features.activity.ui.components.WorkoutMapModeButton
 import com.example.healtapp.features.activity.ui.components.trainingIconForSlug
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -127,6 +128,8 @@ fun RunWorkoutScreen(
     var countdown by remember { mutableIntStateOf(3) }
     var goalHandled by remember { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf(false) }
+    var onlineMapEnabled by remember { mutableStateOf(false) }
+    var onlineMapFailed by remember { mutableStateOf(false) }
 
     val permissions = remember {
         buildList {
@@ -260,6 +263,9 @@ fun RunWorkoutScreen(
             previewLat = if (phase == RunPhase.Active) snapshot.lastLat else previewLat,
             previewLon = if (phase == RunPhase.Active) snapshot.lastLon else previewLon,
             followUser = true,
+            onlineEnabled = onlineMapEnabled,
+            mapFailed = onlineMapFailed,
+            onMapFailure = { onlineMapFailed = true },
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -305,7 +311,13 @@ fun RunWorkoutScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            Spacer(modifier = Modifier.size(48.dp))
+            WorkoutMapModeButton(
+                onlineEnabled = onlineMapEnabled,
+                onOnlineChange = { enabled ->
+                    onlineMapEnabled = enabled
+                    onlineMapFailed = false
+                },
+            )
         }
 
         if (phase == RunPhase.Countdown) {

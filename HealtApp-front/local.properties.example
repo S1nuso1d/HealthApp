@@ -15,6 +15,4 @@ TERMS_OF_SERVICE_URL=https://s1nuso1d.github.io/HealthApp/legal/terms.html
 # Опционально: Sentry DSN (пусто = telemetry выключен)
 SENTRY_DSN=
 
-# Карта тренировок (CARTO Voyager). Условия и получение ключа: https://carto.com/basemaps/apikey/
-# Без ключа показывается только схема GPS-маршрута без запросов к CARTO.
-CARTO_API_KEY=
+# Карта тренировки: OpenFreeMap (по согласию пользователя), ключ не нужен.
