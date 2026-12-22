@@ -171,3 +171,37 @@ def test_off_does_not_invent_name_for_malformed_hit(monkeypatch):
         assert len(calls) == 2
 
     asyncio.run(check())
+
+def test_catalog_ranks_russian_exact_and_safe_single_typo(client, auth_headers):
+    for name in ("Биойогурт", "Йогурт", "Йогурт натуральный", "Свёкла"):
+        assert client.post("/meal/foods/catalog", data={"name": name}, headers=auth_headers).status_code == 200
+    def results(q):
+        return client.get("/meal/foods/search", params={"q": q, "remote": "false"}, headers=auth_headers).json()["items"]
+    assert [item["name"] for item in results("йогурт")][:3] == ["Йогурт", "Йогурт натуральный", "Биойогурт"]
+    assert [item["name"] for item in results("свекла")] == ["Свёкла"]
+    assert [item["name"] for item in results("йогрут")][:2] == ["Йогурт", "Йогурт натуральный"]
+    assert not results("йогрп")
+
+
+
+def test_catalog_pages_are_disjoint_and_rank_exact_before_recent(client, auth_headers, db_session):
+    from app.models.food_catalog import FoodCatalogItem
+
+    db_session.add_all([FoodCatalogItem(name=f"Paged food {n:02d}", source="user") for n in range(24)])
+    db_session.add(FoodCatalogItem(name="Paged food", source="user"))
+    db_session.commit()
+
+    def page(offset, limit=20):
+        response = client.get("/meal/foods/search", params={
+            "q": "Paged food", "remote": "false", "offset": offset, "limit": limit,
+        }, headers=auth_headers)
+        assert response.status_code == 200
+        return response.json()
+
+    first = page(0)
+    second = page(20)
+    assert first["items"][0]["name"] == "Paged food"
+    assert (len(first["items"]), len(second["items"])) == (20, 5)
+    assert first["has_more"] and not second["has_more"]
+    assert {row["id"] for row in first["items"]}.isdisjoint(row["id"] for row in second["items"])
+    assert page(20) == second

@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 from functools import partial
 
 import anyio
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -103,22 +104,67 @@ def get_by_barcodes(db: Session, barcodes: list[str]) -> dict[str, FoodCatalogIt
     return {row.barcode: row for row in rows if row.barcode}
 
 
+def _fold_food(value: str | None) -> str:
+    return (value or "").casefold().replace("\u0451", "\u0435")
+
+
+def _one_typo(left: str, right: str) -> bool:
+    if left == right or abs(len(left) - len(right)) > 1:
+        return False
+    if len(left) != len(right):
+        short, long = sorted((left, right), key=len)
+        return any(long[:i] + long[i + 1:] == short for i in range(len(long)))
+    different = [i for i, (a, b) in enumerate(zip(left, right)) if a != b]
+    if len(different) == 1:
+        return True
+    if len(different) != 2:
+        return False
+    a, b = different
+    return b == a + 1 and left[a] == right[b] and left[b] == right[a]
+
+
 def search_local(db: Session, query: str, limit: int = 12) -> list[FoodCatalogItem]:
-    term = query.strip().casefold()
+    term = _fold_food(query.strip())
     fields = (FoodCatalogItem.name, FoodCatalogItem.brand, FoodCatalogItem.barcode)
     if db.get_bind().dialect.name == "sqlite":
         connection = db.connection().connection.driver_connection
-        connection.create_function("healthapp_casefold", 1, lambda value: value.casefold() if value else "")
+        connection.create_function("healthapp_casefold", 1, _fold_food)
         fields = tuple(func.healthapp_casefold(field) for field in fields)
     else:
-        fields = tuple(func.lower(field) for field in fields)
-    return (
-        db.query(FoodCatalogItem)
-        .filter(or_(*(field.contains(term, autoescape=True) for field in fields)))
-        .order_by(FoodCatalogItem.is_complete.desc(), FoodCatalogItem.updated_at.desc(), FoodCatalogItem.id.desc())
+        fields = tuple(func.replace(func.lower(field), "\u0451", "\u0435") for field in fields)
+    name, brand, barcode = fields
+    rank = case(
+        (barcode == term, 0), (name == term, 1),
+        (name.startswith(term, autoescape=True), 2),
+        (name.contains(term, autoescape=True), 3),
+        (brand == term, 4), else_=5,
+    )
+    base = db.query(FoodCatalogItem)
+    recency = (
+        FoodCatalogItem.is_complete.desc(), FoodCatalogItem.updated_at.desc(), FoodCatalogItem.id.desc(),
+    )
+    exact = (
+        base.filter(or_(*(field.contains(term, autoescape=True) for field in fields)))
+        .order_by(rank, *recency)
         .limit(limit)
         .all()
     )
+    if exact or len(term) < 5 or len(term) > 32 or not term.isalpha():
+        return exact
+
+    # Disjoint two-letter anchors keep the fallback bounded. For a character
+    # transposition at the centre, the outer fragments normally stay intact.
+    candidates = (
+        base.filter(or_(name.contains(term[:2], autoescape=True), name.contains(term[-2:], autoescape=True)))
+        .order_by(*recency)
+        .limit(256)
+        .all()
+    )
+    matches = [
+        row for row in candidates
+        if any(_one_typo(term, token) for token in re.findall(r"[^\W\d_]+", _fold_food(row.name)))
+    ]
+    return sorted(matches, key=lambda row: len(_fold_food(row.name).split()))[:limit]
 
 
 def upsert_item(
