@@ -189,9 +189,9 @@ class MealViewModel @Inject constructor(
         searchJob?.cancel()
         clearMealSearchSelection()
         _uiState.update { it.copy(
-            draftMealSource = meal.source, draftMealPortionG = meal.portion_g, mealName = meal.name, calories = meal.calories?.toString().orEmpty(),
-            protein = meal.protein_g?.toString().orEmpty(), fat = meal.fat_g?.toString().orEmpty(),
-            carbs = meal.carbs_g?.toString().orEmpty(), caffeineMg = meal.caffeine_mg?.toString().orEmpty(),
+            draftMealSource = meal.source, draftMealPortionG = meal.portion_g, mealName = meal.name, calories = formatMealNumber(meal.calories),
+            protein = formatMealNumber(meal.protein_g), fat = formatMealNumber(meal.fat_g),
+            carbs = formatMealNumber(meal.carbs_g), caffeineMg = formatMealNumber(meal.caffeine_mg),
             isFoodSearchLoading = false, foodSearchError = null,
         ) }
     }
@@ -1193,13 +1193,13 @@ class MealViewModel @Inject constructor(
         return MealCreateRequestDto(
             meal_type = apiType,
             name = state.mealName.ifBlank { "Прием пищи" },
-            calories = state.calories.toFloatOrNull(),
-            protein_g = state.protein.toFloatOrNull(),
-            fat_g = state.fat.toFloatOrNull(),
-            carbs_g = state.carbs.toFloatOrNull(),
+            calories = parseMealNumber(state.calories),
+            protein_g = parseMealNumber(state.protein),
+            fat_g = parseMealNumber(state.fat),
+            carbs_g = parseMealNumber(state.carbs),
             fiber_g = null,
             sugar_g = null,
-            caffeine_mg = state.caffeineMg.toFloatOrNull(),
+            caffeine_mg = parseMealNumber(state.caffeineMg),
             water_ml = null,
             portion_g = foodPortionGrams(state.servingOptions.getOrNull(state.selectedServingIndex)?.metricGrams,
                 state.portionMultiplier) ?: foodPortionGrams(state.draftMealPortionG, 1f),
@@ -1289,7 +1289,8 @@ class MealViewModel @Inject constructor(
         cause.message?.takeIf { it.isNotBlank() }
             ?: "Нет сети — в очереди $pendingCount"
 
-    fun updateMealRecord(id: Int, request: MealCreateRequestDto) {
+    fun updateMealRecord(id: Int, request: MealCreateRequestDto, onSaved: () -> Unit = {}) {
+        if (_uiState.value.isSaving) return
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
             repository.updateMeal(id, request)
@@ -1297,6 +1298,7 @@ class MealViewModel @Inject constructor(
                     _uiState.update { it.copy(isSaving = false, snackMessage = "Запись обновлена") }
                     loadMeals()
                     AppRefreshBus.notifyDataChanged()
+                    onSaved()
                 }
                 .onFailure { e ->
                     _uiState.update {
@@ -1326,10 +1328,10 @@ class MealViewModel @Inject constructor(
                                     draftMealPortionG = null,
                                     selectedCatalogItem = null,
                                     servingOptions = emptyList(),
-                                    calories = first.calories.toString(),
-                                    protein = first.protein.toString(),
-                                    fat = first.fat.toString(),
-                                    carbs = first.carbs.toString(),
+                                    calories = formatMealNumber(first.calories.toFloat()),
+                                    protein = formatMealNumber(first.protein.toFloat()),
+                                    fat = formatMealNumber(first.fat.toFloat()),
+                                    carbs = formatMealNumber(first.carbs.toFloat()),
                                     snackMessage = "Распознано: ${first.name}"
                                 )
                             }
@@ -1347,10 +1349,10 @@ class MealViewModel @Inject constructor(
                                     draftMealPortionG = null,
                                     selectedCatalogItem = null,
                                     servingOptions = emptyList(),
-                                    calories = totalCal.toString(),
-                                    protein = totalProt.toString(),
-                                    fat = totalFat.toString(),
-                                    carbs = totalCarbs.toString(),
+                                    calories = formatMealNumber(totalCal.toFloat()),
+                                    protein = formatMealNumber(totalProt.toFloat()),
+                                    fat = formatMealNumber(totalFat.toFloat()),
+                                    carbs = formatMealNumber(totalCarbs.toFloat()),
                                     snackMessage = "Распознано несколько продуктов"
                                 )
                             }

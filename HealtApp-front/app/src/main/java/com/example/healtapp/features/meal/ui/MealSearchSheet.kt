@@ -2,6 +2,7 @@ package com.example.healtapp.features.meal.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -9,6 +10,10 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -16,6 +21,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.healtapp.features.meal.presentation.isValidOptionalMealNumber
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalFocusManager
 import com.example.healtapp.features.meal.presentation.MealViewModel
@@ -78,14 +85,12 @@ fun MealSearchSheet(
     ) -> Unit = { _, _, _, _, _, _, _, _ -> },
 ) {
     if (!visible) return
-    var libraryTab by remember { mutableIntStateOf(0) }
+    var libraryTab by remember { mutableIntStateOf(-1) }
     var searching by remember { mutableStateOf(false) }
-    var filter by remember { mutableIntStateOf(0) }
     var manual by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf(requestPhoto) }
     val selected = uiState.mealName.isNotBlank() || manual
     val query = uiState.foodSearchQuery.trim()
-    val filters = listOf("Все", "Избранное", "Мои продукты")
     val tabs = listOf("Избранное", "Мои продукты", "Мои блюда")
     val slot = when (mealSlotLabel) {
         "Перекус" -> "перекус"
@@ -98,8 +103,8 @@ fun MealSearchSheet(
             onPhotoHandled()
         }
     }
-    LaunchedEffect(searching, query, filter, selected) {
-        if (searching && !selected && filter == 0 && query.length >= 2) {
+    LaunchedEffect(searching, query, selected) {
+        if (searching && !selected && query.length >= 2) {
             delay(450)
             onSearchDebounced()
         }
@@ -113,7 +118,6 @@ fun MealSearchSheet(
             }
             searching -> {
                 searching = false
-                filter = 0
                 viewModel.clearFoodSearch()
             }
             else -> onDismiss()
@@ -133,12 +137,8 @@ fun MealSearchSheet(
                         style = MaterialTheme.typography.titleLarge,
                     )
                 }
-                if (searching && !selected) FoodTabs(filters, filter) { index ->
-                    filter = index
-                    onQueryChange(uiState.foodSearchQuery)
-                }
                 val scroll = rememberScrollState()
-                LaunchedEffect(selected, searching, libraryTab, filter, query) { scroll.scrollTo(0) }
+                LaunchedEffect(selected, searching, libraryTab, query) { scroll.scrollTo(0) }
                 Column(
                     Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -164,10 +164,10 @@ fun MealSearchSheet(
                                 onSelectServing, onMultiplierChange)
                         }
                         if (item == null || item.source == "ai_photo") {
-                            AppTextField(uiState.calories, viewModel::updateCalories, "Ккал за порцию")
-                            AppTextField(uiState.protein, viewModel::updateProtein, "Белки, г")
-                            AppTextField(uiState.fat, viewModel::updateFat, "Жиры, г")
-                            AppTextField(uiState.carbs, viewModel::updateCarbs, "Углеводы, г")
+                            AppTextField(uiState.calories, viewModel::updateCalories, "Ккал за порцию", keyboardType = KeyboardType.Decimal)
+                            AppTextField(uiState.protein, viewModel::updateProtein, "Белки, г", keyboardType = KeyboardType.Decimal)
+                            AppTextField(uiState.fat, viewModel::updateFat, "Жиры, г", keyboardType = KeyboardType.Decimal)
+                            AppTextField(uiState.carbs, viewModel::updateCarbs, "Углеводы, г", keyboardType = KeyboardType.Decimal)
                         } else {
                             Text("За порцию: ${uiState.calories.ifBlank { "—" }} ккал")
                             FavoriteButton(item, uiState, viewModel)
@@ -176,8 +176,8 @@ fun MealSearchSheet(
                             AppButton("Дополнить БЖУ", onOpenMacroCompletion, isSecondary = true)
                         }
                         val numbers = listOf(uiState.calories, uiState.protein, uiState.fat, uiState.carbs)
-                        val valid = numbers.all { value -> value.isBlank() || value.toFloatOrNull()?.let { it.isFinite() && it >= 0 } == true }
-                        if (!valid) Text("Введите неотрицательные числа через точку", color = MaterialTheme.colorScheme.error)
+                        val valid = numbers.all(::isValidOptionalMealNumber)
+                        if (!valid) Text("Введите неотрицательные числа. Можно использовать запятую.", color = MaterialTheme.colorScheme.error)
                         AppButton(
                             text = if (uiState.isSaving) "Добавляем…" else "Добавить в $slot",
                             onClick = onAddToDiary,
@@ -189,23 +189,20 @@ fun MealSearchSheet(
                             TextButton(onClick = viewModel::refreshFoodLibrary) { Text("${uiState.libraryError} · Повторить") }
                         }
                         val items = when {
-                            searching && filter == 0 -> uiState.foodSearchResults
-                            searching && filter == 1 || !searching && libraryTab == 0 -> uiState.favoriteFoods
-                            searching || libraryTab == 1 -> uiState.myFoods
+                            searching -> uiState.foodSearchResults
+                            libraryTab == 0 -> uiState.favoriteFoods
+                            libraryTab == 1 -> uiState.myFoods
                             else -> emptyList()
-                        }.filter { !searching || filter == 0 || it.name.contains(query, true) || it.brand.orEmpty().contains(query, true) }
-                        if (searching && query.isEmpty() && filter == 0 && uiState.recentQueries.isNotEmpty()) {
+                        }
+                        if (searching && query.isEmpty() && uiState.recentQueries.isNotEmpty()) {
                             SectionHeader("Недавние запросы")
                             uiState.recentQueries.forEach { term -> TextButton(onClick = { onQueryChange(term) }) { Text(term) } }
                         }
-                        if (items.isNotEmpty()) SectionHeader(if (searching || uiState.foodSearchResults.isNotEmpty()) "Результаты" else tabs[libraryTab])
+                        if (items.isNotEmpty()) SectionHeader(if (searching) "Результаты" else tabs[libraryTab])
                         items.forEach { item ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) { MealFoodCatalogHitRow(item) { onSelectFood(item) } }
-                                FavoriteButton(item, uiState, viewModel)
-                            }
+                            MealFoodCatalogHitRow(item) { onSelectFood(item) }
                         }
-                        if (searching && filter == 0 && uiState.foodSearchNextOffset != null) {
+                        if (searching && uiState.foodSearchNextOffset != null) {
                             TextButton(
                                 onClick = viewModel::loadMoreFoodResults,
                                 enabled = !uiState.isFoodSearchLoading,
@@ -213,11 +210,11 @@ fun MealSearchSheet(
                                 Text(if (uiState.foodSearchError != null) "Повторить загрузку" else "Показать ещё")
                             }
                         }
-                        if (items.isEmpty() && !uiState.loadingLibrary && !uiState.isFoodSearchLoading &&
-                            !(searching && filter == 0) && (searching || libraryTab != 2)) {
-                            Text(if (searching) "Нет совпадений" else if (libraryTab == 0) "Отметьте продукты сердцем в поиске" else "Своих продуктов пока нет")
+                        if (items.isEmpty() && !searching && libraryTab in 0..1 &&
+                            !uiState.loadingLibrary && !uiState.isFoodSearchLoading) {
+                            Text(if (libraryTab == 0) "Избранное пока пусто" else "Своих продуктов пока нет")
                         }
-                        if (!searching && libraryTab == 0) {
+                        if (!searching && libraryTab == -1) {
                             val recent = uiState.mealHistory.distinctBy { it.name.lowercase() }.take(8)
                             if (recent.isNotEmpty()) SectionHeader("Недавние продукты")
                             recent.forEach { meal ->
@@ -233,8 +230,8 @@ fun MealSearchSheet(
                                 }
                             }
                         }
-                        if (!searching && libraryTab == 2 || searching && filter == 0 && query.length >= 2 && savedDishes.isNotEmpty()) {
-                            SectionHeader("Мои блюда")
+                        if (!searching && libraryTab == 2) {
+                            if (savedDishes.isNotEmpty()) SectionHeader("Мои блюда")
                             savedDishes.forEach { dish ->
                                 AppCard(onClick = { onSelectSavedDish(dish) }) { Text(dish.name) }
                             }
@@ -254,39 +251,30 @@ fun MealSearchSheet(
                         imeAction = ImeAction.Search,
                         keyboardActions = KeyboardActions(onSearch = {
                             focus.clearFocus()
-                            if (filter == 0) onSearchNow()
+                            onSearchNow()
                         }),
                         trailingIcon = { IconButton(onClick = { onQueryChange("") }) { Icon(Icons.Filled.Close, "Очистить") } },
                         modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
                     )
-                    if (filter == 0) {
-                        AppButton(
-                            text = "Искать в каталоге",
-                            onClick = { focus.clearFocus(); onSearchNow() },
-                            enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
-                            isSecondary = true,
-                        )
-                    }
+                    AppButton(
+                        text = "Искать в каталоге",
+                        onClick = { focus.clearFocus(); onSearchNow() },
+                        enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
+                        isSecondary = true,
+                    )
                     LaunchedEffect(Unit) { requester.requestFocus() }
                 } else if (!selected) {
-                    FoodTabs(tabs, libraryTab) { libraryTab = it }
-                    Row(Modifier.fillMaxWidth()) {
-                        listOf("Поиск" to Icons.Filled.Search, "Штрихкод" to Icons.Filled.QrCodeScanner, "Камера" to Icons.Filled.PhotoCamera)
-                            .forEachIndexed { index, (title, icon) ->
-                                TextButton(modifier = Modifier.weight(1f), contentPadding = PaddingValues(4.dp),
-                                    enabled = !uiState.isFoodSearchLoading, onClick = {
-                                        when (index) {
-                                            0 -> searching = true
-                                            1 -> onOpenBarcode()
-                                            else -> camera = true
-                                        }
-                                    }) {
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Icon(icon, null)
-                                        Text(title, style = MaterialTheme.typography.labelMedium)
-                                    }
-                                }
-                            }
+                    Column(
+                        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FoodTabs(tabs, libraryTab) { index -> libraryTab = if (libraryTab == index) -1 else index }
+                        FoodEntryMethods(
+                            enabled = !uiState.isFoodSearchLoading,
+                            onSearch = { searching = true },
+                            onBarcode = onOpenBarcode,
+                            onCamera = { camera = true },
+                        )
                     }
                 }
             }
@@ -322,16 +310,75 @@ private fun FavoriteButton(item: FoodCatalogItemDto, state: MealUiState, viewMod
 }
 
 @Composable
-private fun FoodTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth()) {
-        labels.forEachIndexed { i, label ->
-            Column(Modifier.weight(1f)) {
-                TextButton(onClick = { onSelect(i) }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(2.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelMedium,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        color = if (i == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+private fun FoodEntryMethods(
+    enabled: Boolean,
+    onSearch: () -> Unit,
+    onBarcode: () -> Unit,
+    onCamera: () -> Unit,
+) {
+    val methods = listOf(
+        Triple("Поиск", Icons.Filled.Search, onSearch),
+        Triple("Штрихкод", Icons.Filled.QrCodeScanner, onBarcode),
+        Triple("Камера", Icons.Filled.PhotoCamera, onCamera),
+    )
+    AppCard(modifier = Modifier.fillMaxWidth(), animateEnter = false, quiet = true) {
+        Text("Выберите способ записи еды", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            methods.forEach { (title, icon, action) ->
+                TextButton(
+                    onClick = action,
+                    enabled = enabled,
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 2.dp, vertical = 4.dp),
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(44.dp),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null) }
+                        }
+                        Text(title, style = MaterialTheme.typography.labelMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
                 }
-                if (i == index) HorizontalDivider(thickness = 2.dp, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FoodTabs(labels: List<String>, index: Int, onSelect: (Int) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            labels.forEachIndexed { i, label ->
+                val selected = i == index
+                Surface(
+                    onClick = { onSelect(i) },
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        .semantics { this.selected = selected; role = Role.Tab },
+                    shape = CircleShape,
+                    color = if (selected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
+                ) {
+                    Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            label,
+                            style = MaterialTheme.typography.labelMedium,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

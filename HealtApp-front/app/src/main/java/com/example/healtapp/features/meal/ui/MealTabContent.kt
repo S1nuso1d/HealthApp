@@ -7,6 +7,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.healtapp.features.meal.presentation.formatMealNumber
+import com.example.healtapp.features.meal.presentation.isValidOptionalMealNumber
+import com.example.healtapp.features.meal.presentation.parseMealNumber
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -330,11 +342,11 @@ private fun MealTabContentBody(
                         mealToEdit = meal
                         editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
                         editMealName = meal.name
-                        editCal = meal.calories?.toString().orEmpty()
-                        editProt = meal.protein_g?.toString().orEmpty()
-                        editFat = meal.fat_g?.toString().orEmpty()
-                        editCarb = meal.carbs_g?.toString().orEmpty()
-                        editCaf = meal.caffeine_mg?.toString().orEmpty()
+                        editCal = formatMealNumber(meal.calories)
+                        editProt = formatMealNumber(meal.protein_g)
+                        editFat = formatMealNumber(meal.fat_g)
+                        editCarb = formatMealNumber(meal.carbs_g)
+                        editCaf = formatMealNumber(meal.caffeine_mg)
                     },
                     onDelete = { mealToDelete = it },
                 )
@@ -357,11 +369,11 @@ private fun MealTabContentBody(
                         mealToEdit = meal
                         editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
                         editMealName = meal.name
-                        editCal = meal.calories?.toString().orEmpty()
-                        editProt = meal.protein_g?.toString().orEmpty()
-                        editFat = meal.fat_g?.toString().orEmpty()
-                        editCarb = meal.carbs_g?.toString().orEmpty()
-                        editCaf = meal.caffeine_mg?.toString().orEmpty()
+                        editCal = formatMealNumber(meal.calories)
+                        editProt = formatMealNumber(meal.protein_g)
+                        editFat = formatMealNumber(meal.fat_g)
+                        editCarb = formatMealNumber(meal.carbs_g)
+                        editCaf = formatMealNumber(meal.caffeine_mg)
                     },
                     onDelete = { mealToDelete = it },
                 )
@@ -385,11 +397,11 @@ private fun MealTabContentBody(
                                 mealToEdit = meal
                                 editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
                                 editMealName = meal.name
-                                editCal = meal.calories?.toString().orEmpty()
-                                editProt = meal.protein_g?.toString().orEmpty()
-                                editFat = meal.fat_g?.toString().orEmpty()
-                                editCarb = meal.carbs_g?.toString().orEmpty()
-                                editCaf = meal.caffeine_mg?.toString().orEmpty()
+                                editCal = formatMealNumber(meal.calories)
+                                editProt = formatMealNumber(meal.protein_g)
+                                editFat = formatMealNumber(meal.fat_g)
+                                editCarb = formatMealNumber(meal.carbs_g)
+                                editCaf = formatMealNumber(meal.caffeine_mg)
                             },
                             onDelete = { mealToDelete = meal },
                         )
@@ -524,54 +536,77 @@ private fun MealTabContentBody(
     }
 
     mealToEdit?.let { m ->
-        AlertDialog(
-            onDismissRequest = { mealToEdit = null },
-            title = { Text("Редактировать приём пищи") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppTextField(editMealType, { editMealType = it }, label = "Тип")
-                    AppTextField(editMealName, { editMealName = it }, label = "Название")
-                    AppTextField(editCal, { editCal = it }, label = "Калории")
-                    AppTextField(editProt, { editProt = it }, label = "Белки")
-                    AppTextField(editFat, { editFat = it }, label = "Жиры")
-                    AppTextField(editCarb, { editCarb = it }, label = "Углеводы")
-                    AppTextField(editCaf, { editCaf = it }, label = "Кофеин (мг)")
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val req = MealCreateRequestDto(
-                            meal_type = MealViewModel.apiMealTypeFromDisplay(
-                                editMealType.ifBlank { MealViewModel.displayMealTypeFromApi(m.meal_type) },
-                            ),
-                            name = editMealName.ifBlank { m.name },
-                            calories = editCal.toFloatOrNull(),
-                            protein_g = editProt.toFloatOrNull(),
-                            fat_g = editFat.toFloatOrNull(),
-                            carbs_g = editCarb.toFloatOrNull(),
-                            fiber_g = m.fiber_g,
-                            sugar_g = m.sugar_g,
-                            caffeine_mg = editCaf.toFloatOrNull(),
-                            water_ml = m.water_ml,
-                            portion_g = m.portion_g,
-                            glycemic_load = m.glycemic_load,
-                            meal_category = m.meal_category,
-                            minutes_before_sleep = m.minutes_before_sleep,
-                            is_late_meal = m.is_late_meal,
-                            meal_time = m.meal_time,
-                            notes = m.notes,
-                            source = m.source,
+        val saving = mealUiState.isSaving
+        val valid = listOf(editCal, editProt, editFat, editCarb, editCaf).all(::isValidOptionalMealNumber)
+        val dismissEdit: () -> Unit = { if (!saving) mealToEdit = null }
+        Dialog(
+            onDismissRequest = dismissEdit,
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
+                    Text("Редактировать приём пищи", style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(vertical = 12.dp))
+                    Column(
+                        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AppTextField(editMealType, { editMealType = it }, label = "Тип", enabled = !saving)
+                        AppTextField(editMealName, { editMealName = it }, label = "Название", enabled = !saving)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppTextField(editCal, { editCal = it }, label = "Ккал", keyboardType = KeyboardType.Decimal,
+                                enabled = !saving, modifier = Modifier.weight(1f))
+                            AppTextField(editProt, { editProt = it }, label = "Белки, г", keyboardType = KeyboardType.Decimal,
+                                enabled = !saving, modifier = Modifier.weight(1f))
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppTextField(editFat, { editFat = it }, label = "Жиры, г", keyboardType = KeyboardType.Decimal,
+                                enabled = !saving, modifier = Modifier.weight(1f))
+                            AppTextField(editCarb, { editCarb = it }, label = "Углеводы, г", keyboardType = KeyboardType.Decimal,
+                                enabled = !saving, modifier = Modifier.weight(1f))
+                        }
+                        AppTextField(editCaf, { editCaf = it }, label = "Кофеин, мг (необязательно)",
+                            keyboardType = KeyboardType.Decimal, enabled = !saving)
+                        if (!valid) Text("Введите неотрицательные числа. Можно использовать запятую.",
+                            color = MaterialTheme.colorScheme.error)
+                        mealUiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton("Отмена", dismissEdit, enabled = !saving, isSecondary = true, modifier = Modifier.weight(1f))
+                        AppButton(
+                            text = if (saving) "Сохраняем…" else "Сохранить",
+                            enabled = valid && !saving,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                val req = MealCreateRequestDto(
+                                    meal_type = MealViewModel.apiMealTypeFromDisplay(
+                                        editMealType.ifBlank { MealViewModel.displayMealTypeFromApi(m.meal_type) },
+                                    ),
+                                    name = editMealName.trim().ifBlank { m.name },
+                                    calories = parseMealNumber(editCal),
+                                    protein_g = parseMealNumber(editProt),
+                                    fat_g = parseMealNumber(editFat),
+                                    carbs_g = parseMealNumber(editCarb),
+                                    fiber_g = m.fiber_g,
+                                    sugar_g = m.sugar_g,
+                                    caffeine_mg = parseMealNumber(editCaf),
+                                    water_ml = m.water_ml,
+                                    portion_g = m.portion_g,
+                                    glycemic_load = m.glycemic_load,
+                                    meal_category = m.meal_category,
+                                    minutes_before_sleep = m.minutes_before_sleep,
+                                    is_late_meal = m.is_late_meal,
+                                    meal_time = m.meal_time,
+                                    notes = m.notes,
+                                    source = m.source,
+                                )
+                                mealViewModel.updateMealRecord(m.id, req) { mealToEdit = null }
+                            },
                         )
-                        mealViewModel.updateMealRecord(m.id, req)
-                        mealToEdit = null
-                    },
-                ) { Text("Сохранить") }
-            },
-            dismissButton = {
-                TextButton(onClick = { mealToEdit = null }) { Text("Отмена") }
-            },
-        )
+                    }
+                }
+            }
+        }
     }
 
     savedDishToApply?.let { dish ->
