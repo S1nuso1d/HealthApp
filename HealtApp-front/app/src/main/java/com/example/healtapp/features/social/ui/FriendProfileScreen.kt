@@ -4,20 +4,27 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,13 +44,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.navigation.NavRoutes
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.components.AppScreen
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.components.EmptyStateCard
-import com.example.healtapp.core.ui.components.FeatureHeroChip
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
-import com.example.healtapp.core.ui.components.FeatureScreenShell
-import com.example.healtapp.core.ui.components.RoundedSectionTabs
-import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.core.ui.theme.contentSecondaryColor
@@ -63,72 +70,111 @@ private const val TAB_ACTIVITIES = 1
 private const val TAB_ACHIEVEMENTS = 2
 
 @Composable
-fun FriendProfileScreen(onBack: () -> Unit = {}) {
+fun FriendProfileScreen(
+    onBack: () -> Unit = {},
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
+) {
     val viewModel: FriendProfileViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    var tab by remember { mutableIntStateOf(TAB_FEED) }
+    var tab by rememberSaveable { mutableIntStateOf(TAB_FEED) }
+    var menuOpen by remember { mutableStateOf(false) }
+    val user = uiState.user
 
-    FeatureScreenShell(
-        title = uiState.user?.display_name ?: "Профиль",
-        subtitle = when {
-            uiState.isLoading -> "Загрузка…"
-            uiState.isFriend -> "Друг · активность и публикации"
-            uiState.user != null -> "Профиль пользователя"
-            else -> "Сообщество"
-        },
-        icon = Icons.Filled.Person,
-        onBack = onBack,
-        scrollStateKey = "friend_profile_${uiState.user?.user_id ?: 0}_$tab",
-        compactHeader = true,
-    ) {
-        when {
-            uiState.isLoading -> {
+    SocialBottomNavigationLayout(NavRoutes.Friends.route, onSelectSocialTab, whiteBottomBar, navigateSelected = true) {
+        AppScreen(
+            contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
+            extraBottomPadding = LocalSocialBottomBarPadding.current,
+            scrollStateKey = "friend_profile_${user?.user_id ?: 0}_$tab",
+        ) {
+            if (user != null && !user.is_self) {
+                Box(Modifier.fillMaxWidth()) {
+                    SocialSectionHeader(
+                        title = "Профиль",
+                        onBack = onBack,
+                        actionIcon = Icons.Filled.MoreVert,
+                        actionDescription = "Действия с пользователем",
+                        onAction = { menuOpen = true },
+                    )
+                    Box(Modifier.align(Alignment.BottomEnd)) {
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            if (uiState.isBlocked) {
+                                DropdownMenuItem(
+                                    text = { Text("Разблокировать") },
+                                    onClick = { menuOpen = false; viewModel.unblockUser() },
+                                )
+                            } else {
+                                if (!uiState.isFriend) {
+                                    DropdownMenuItem(
+                                        text = { Text("Добавить в друзья") },
+                                        onClick = { menuOpen = false; viewModel.requestFriend() },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text("Заблокировать", color = MaterialTheme.colorScheme.error) },
+                                    onClick = { menuOpen = false; viewModel.blockUser() },
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(Dimens.MinTouchTarget)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                    Text("Профиль", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+            uiState.actionMessage?.let { FeatureInlineNotice(text = it) }
+
+            if (uiState.isLoading && user == null) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator()
                 }
-            }
-            else -> {
-                uiState.error?.let {
-                    FeatureInlineNotice(text = it, isError = true)
-                }
-                uiState.actionMessage?.let {
-                    FeatureInlineNotice(text = it)
-                }
-
-                uiState.user?.let { user ->
-                    FriendProfileHero(
-                        user = user,
-                        isFriend = uiState.isFriend,
-                        isBlocked = uiState.isBlocked,
-                        onRequestFriend = viewModel::requestFriend,
-                        onBlock = viewModel::blockUser,
-                        onUnblock = viewModel::unblockUser,
-                    )
-                }
-
-                if (uiState.isBlocked) return@FeatureScreenShell
-
-                RoundedSectionTabs(
-                    tabs = listOf(
-                        RoundedTabItem(TAB_FEED, "Лента", Icons.Filled.Chat),
-                        RoundedTabItem(TAB_ACTIVITIES, "Тренировки", Icons.AutoMirrored.Filled.DirectionsWalk),
-                        RoundedTabItem(TAB_ACHIEVEMENTS, "Достижения", Icons.Filled.WorkspacePremium),
-                    ),
-                    selected = tab,
-                    onSelect = { tab = it },
-                )
-
-                when (tab) {
-                    TAB_FEED -> FriendProfileFeedTab(uiState)
-                    TAB_ACTIVITIES -> FriendProfileActivitiesTab(uiState.activities)
-                    TAB_ACHIEVEMENTS -> FriendProfileAchievementsTab(uiState.achievements)
+            } else if (user != null) {
+                FriendProfileIdentity(user = user, isFriend = uiState.isFriend, isBlocked = uiState.isBlocked)
+                if (uiState.isBlocked) {
+                    FeatureInlineNotice(text = "Вы заблокировали этого пользователя. Его публикации скрыты.")
+                } else {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    FriendProfileTabs(selected = tab, onSelect = { tab = it })
+                    when (tab) {
+                        TAB_FEED -> FriendProfileFeedTab(uiState)
+                        TAB_ACTIVITIES -> FriendProfileActivitiesTab(uiState.activities)
+                        TAB_ACHIEVEMENTS -> FriendProfileAchievementsTab(uiState.achievements)
+                    }
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FriendProfileTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val tabs = listOf(
+        Triple(TAB_FEED, "Лента", Icons.Filled.Chat),
+        Triple(TAB_ACTIVITIES, "Тренировки", Icons.AutoMirrored.Filled.DirectionsWalk),
+        Triple(TAB_ACHIEVEMENTS, "Достижения", Icons.Filled.WorkspacePremium),
+    )
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        tabs.forEach { (id, title, icon) ->
+            FilterChip(
+                selected = selected == id,
+                onClick = { onSelect(id) },
+                label = { Text(title) },
+                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                modifier = Modifier.heightIn(min = Dimens.MinTouchTarget),
+            )
         }
     }
 }
@@ -268,119 +314,42 @@ private fun FriendProfileAchievementsTab(achievements: List<FriendAchievementDto
 }
 
 @Composable
-private fun FriendProfileHero(
-    user: UserCardDto,
-    isFriend: Boolean,
-    isBlocked: Boolean,
-    onRequestFriend: () -> Unit,
-    onBlock: () -> Unit,
-    onUnblock: () -> Unit,
-) {
-    var menuExpanded by remember { mutableStateOf(false) }
-
-    AppCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SocialUserAvatar(user = user, size = 88.dp)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = user.display_name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = contentPrimaryColor(),
-                    )
-                    user.nickname?.let { nick ->
-                        Text(
-                            text = "@$nick",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = contentSecondaryColor(),
-                        )
-                    }
-                    listOfNotNull(user.first_name, user.last_name).joinToString(" ").takeIf { it.isNotBlank() }?.let { fullName ->
-                        if (fullName != user.display_name.trim()) {
-                            Text(
-                                text = fullName,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = contentSecondaryColor(),
-                            )
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (isFriend) {
-                            FeatureHeroChip(label = "В друзьях")
-                        }
-                        if (isBlocked) {
-                            FeatureHeroChip(label = "Заблокирован")
-                        }
-                        user.age?.takeIf { it > 0 }?.let { age ->
-                            FeatureHeroChip(label = formatAgeLabel(age))
-                        }
-                        user.goal?.let { goal ->
-                            FeatureHeroChip(label = ProfileRus.goalLabel(goal))
-                        }
-                    }
-                }
-                if (!user.is_self) {
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                Icons.Filled.MoreVert,
-                                contentDescription = "Действия с пользователем",
-                                tint = contentSecondaryColor(),
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            if (isBlocked) {
-                                DropdownMenuItem(
-                                    text = { Text("Разблокировать") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onUnblock()
-                                    },
-                                )
-                            } else {
-                                if (!isFriend) {
-                                    DropdownMenuItem(
-                                        text = { Text("Добавить в друзья") },
-                                        onClick = {
-                                            menuExpanded = false
-                                            onRequestFriend()
-                                        },
-                                    )
-                                }
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            "Заблокировать",
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                    },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onBlock()
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
+private fun FriendProfileIdentity(user: UserCardDto, isFriend: Boolean, isBlocked: Boolean) {
+    val displayName = user.display_name.trim()
+    val fullName = listOfNotNull(user.first_name, user.last_name).joinToString(" ").trim()
+    val nickname = user.nickname?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() }?.let { "@$it" }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SocialUserAvatar(user = user, size = 58.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(
+                displayName.ifBlank { fullName.ifBlank { nickname ?: "Пользователь" } },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = contentPrimaryColor(),
+            )
+            val detail = listOfNotNull(
+                nickname?.takeUnless { displayName == it },
+                fullName.takeIf { displayName.isNotBlank() && it.isNotBlank() && it != displayName },
+            ).joinToString(" · ")
+            if (detail.isNotEmpty()) {
+                Text(detail, style = MaterialTheme.typography.bodyMedium, color = contentSecondaryColor())
             }
-            if (isBlocked) {
-                Text(
-                    text = "Вы заблокировали этого пользователя — контент скрыт.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            val status = when {
+                isBlocked -> "Заблокирован"
+                isFriend -> "В друзьях"
+                else -> null
+            }
+            val metadata = listOfNotNull(
+                status,
+                user.age?.takeIf { it > 0 }?.let(::formatAgeLabel),
+                user.goal?.takeIf { it.isNotBlank() }?.let(ProfileRus::goalLabel),
+            ).joinToString(" · ")
+            if (metadata.isNotEmpty()) {
+                Text(metadata, style = MaterialTheme.typography.bodySmall, color = contentSecondaryColor())
             }
         }
     }

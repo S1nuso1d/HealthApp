@@ -33,6 +33,7 @@ internal fun SocialBottomNavigationLayout(
     currentRoute: String,
     onSelect: ((String) -> Unit)?,
     white: Boolean,
+    navigateSelected: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     if (onSelect == null) {
@@ -54,7 +55,7 @@ internal fun SocialBottomNavigationLayout(
         AppBottomNavigation(
             items = socialBottomNavItems,
             currentRoute = currentRoute,
-            onItemClick = { item -> if (item.route != currentRoute) onSelect(item.route) },
+            onItemClick = { item -> if (navigateSelected || item.route != currentRoute) onSelect(item.route) },
             white = white,
             modifier = Modifier.align(Alignment.BottomCenter),
         )

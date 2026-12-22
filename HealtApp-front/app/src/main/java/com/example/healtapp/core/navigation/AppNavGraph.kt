@@ -101,12 +101,19 @@ import com.example.healtapp.features.sync.GlobalPendingSyncViewModel
 @Composable
 fun AppNavGraph(whiteBottomBar: Boolean) {
     val navController = rememberNavController()
-    val socialTabRoutes = remember { setOf(NavRoutes.Timeline.route, NavRoutes.Friends.route, NavRoutes.Clubs.route) }
     val onSelectSocialTab: (String) -> Unit = select@{ route ->
         val activeRoute = navController.currentDestination?.route ?: return@select
-        if (route in socialTabRoutes && activeRoute in socialTabRoutes && route != activeRoute) {
+        val existingRoot = if (activeRoute in socialDetailRoutes) {
+            socialTabRoutes.firstOrNull { candidate ->
+                runCatching { navController.getBackStackEntry(candidate) }.isSuccess
+            }
+        } else null
+        val plan = planSocialTab(activeRoute, route, existingRoot) ?: return@select
+        if (plan.keepExisting) {
+            navController.popBackStack(plan.popRoute, inclusive = false)
+        } else {
             navController.navigate(route) {
-                popUpTo(activeRoute) { inclusive = true }
+                popUpTo(plan.popRoute) { inclusive = true }
                 launchSingleTop = true
             }
         }
@@ -196,7 +203,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
 
     val seasonal = LocalSeasonalAppearance.current
     val showGarland = seasonal.enabled && seasonal.garland &&
-        (currentRoute in bottomBarRoutes || currentRoute in socialTabRoutes) &&
+        (currentRoute in bottomBarRoutes || currentRoute in socialScreenRoutes) &&
         !(currentRoute == NavRoutes.Activity.route && hideBottomBar)
     val rootBackground = screenBackgroundGradient()
 
@@ -587,6 +594,8 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                 ClubDetailScreen(
                     clubId = clubId,
                     onBack = { navController.popBackStack() },
+                    onSelectSocialTab = onSelectSocialTab,
+                    whiteBottomBar = whiteBottomBar,
                     onOpenMember = { userId ->
                         navController.navigate(NavRoutes.FriendProfile.route(userId)) {
                             launchSingleTop = true
@@ -607,7 +616,11 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                 route = NavRoutes.FriendProfile.route,
                 arguments = listOf(navArgument("userId") { type = NavType.IntType }),
             ) {
-                FriendProfileScreen(onBack = { navController.popBackStack() })
+                FriendProfileScreen(
+                    onBack = { navController.popBackStack() },
+                    onSelectSocialTab = onSelectSocialTab,
+                    whiteBottomBar = whiteBottomBar,
+                )
             }
         }
     }

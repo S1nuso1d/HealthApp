@@ -3,29 +3,28 @@ package com.example.healtapp.features.social.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Chat
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PersonAdd
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,23 +35,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.navigation.NavRoutes
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.components.AppScreen
 import com.example.healtapp.core.ui.components.EmptyStateCard
 import com.example.healtapp.core.ui.components.ErrorStateView
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
-import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.GradientFormPanel
 import com.example.healtapp.core.ui.components.GradientOutlinedField
-import com.example.healtapp.core.ui.components.RoundedSectionTabs
-import com.example.healtapp.core.ui.components.RoundedTabItem
 import com.example.healtapp.core.ui.components.SectionHeader
+import com.example.healtapp.core.ui.theme.Dimens
+import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.data.network.dto.social.ClubMemberResponseDto
 import com.example.healtapp.data.network.dto.social.ClubPostResponseDto
 import com.example.healtapp.data.network.dto.social.ClubResponseDto
@@ -65,193 +67,123 @@ import com.example.healtapp.features.social.util.SocialMediaUrls
 import com.example.healtapp.di.ApiServerConfigEntryPoint
 import dagger.hilt.android.EntryPointAccessors
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ClubDetailScreen(
     clubId: Int,
     onBack: () -> Unit,
     onOpenMember: (Int) -> Unit = {},
     viewModel: ClubsViewModel = hiltViewModel(),
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
 ) {
     val uiState by viewModel.detailState.collectAsStateWithLifecycle()
-    var tab by remember { mutableIntStateOf(0) }
-    var showComposer by remember { mutableStateOf(false) }
+    var tab by remember(clubId) { mutableIntStateOf(0) }
+    var showComposer by remember(clubId) { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LaunchedEffect(clubId) { viewModel.loadClubDetail(clubId) }
 
-    val club = uiState.club
-    val showFab = club != null && club.is_member && (tab == 0 || tab == 1)
+    val club = uiState.club?.takeIf { it.id == clubId }
+    val isMember = club?.is_member == true
+    val isAdmin = isMember && uiState.myRole == "admin"
+    val lastTab = if (isAdmin) 2 else if (isMember) 1 else 0
+    val selectedTab = tab.takeIf { it in 0..lastTab } ?: 0
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        when {
-            uiState.isLoading && club == null -> {
-                FeatureScreenShell(
-                    title = "Канал",
-                    subtitle = "Загрузка…",
-                    icon = Icons.Filled.Groups,
-                    onBack = onBack,
-                    compactHeader = true,
-                ) {
+    SocialBottomNavigationLayout(
+        currentRoute = NavRoutes.Clubs.route,
+        onSelect = onSelectSocialTab,
+        white = whiteBottomBar,
+        navigateSelected = true,
+    ) {
+        AppScreen(
+            scrollStateKey = "club_detail_${clubId}_$selectedTab",
+            extraBottomPadding = LocalSocialBottomBarPadding.current,
+        ) {
+            ClubDetailHeader(
+                onBack = onBack,
+                onInvite = club?.takeIf { isMember }?.let { current ->
+                    {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, "Присоединяйся к каналу «${current.name}» в HealthApp!")
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Пригласить"))
+                    }
+                },
+                onLeave = if (isMember) { { viewModel.leaveClub(clubId, onBack) } } else null,
+            )
+            if (club == null) {
+                if (uiState.isLoading || uiState.club != null) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp),
                         contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                }
-            }
-            club != null -> {
-                FeatureScreenShell(
-                    title = club.name,
-                    subtitle = club.description?.takeIf { it.isNotBlank() }
-                        ?: "Обсуждения, достижения и опросы",
-                    icon = Icons.Filled.Groups,
-                    onBack = onBack,
-                    scrollStateKey = "club_detail_${club.id}_$tab",
-                    extraBottomPadding = if (showFab) 72.dp else 16.dp,
-                    compactHeader = true,
-                ) {
-                    AppCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            ClubAvatar(club = club, size = 44.dp)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    "Участников: ${club.members_count} · Публикаций: ${uiState.posts.size}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                if (uiState.myRole == "admin") {
-                                    Text("Администратор", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                            if (club.is_member) {
-                                IconButton(onClick = { viewModel.leaveClub(clubId) { onBack() } }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.ExitToApp,
-                                        contentDescription = "Выйти из канала",
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
-                    uiState.message?.let { FeatureInlineNotice(text = it) }
-
-                    if (!club.is_member) {
-                        AppCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    text = "Открытый канал",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Text(
-                                    text = "Вступите, чтобы публиковать, голосовать в опросах и видеть участников",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                AppButton(
-                                    text = "Вступить в канал",
-                                    onClick = { viewModel.joinClub(clubId) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
-                    }
-
-                    club.rules?.takeIf { it.isNotBlank() }?.let { rules ->
-                        AppCard {
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "Правила канала",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary,
-                                )
-                                Text(
-                                    text = rules,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
-
-                    val tabs = buildList {
-                        add(RoundedTabItem(0, "Лента", Icons.Filled.Chat))
-                        if (club.is_member) {
-                            add(RoundedTabItem(1, "Участники", Icons.Filled.Groups))
-                            if (uiState.myRole == "admin") {
-                                add(RoundedTabItem(2, "Настройки", Icons.Filled.Settings))
-                            }
-                        }
-                    }
-                    if (tabs.size > 1) {
-                        RoundedSectionTabs(tabs = tabs, selected = tab, onSelect = { tab = it })
-                    }
-
-                    when {
-                        !club.is_member -> ClubFeedTab(
-                            clubId = clubId,
-                            posts = uiState.posts,
-                            isMember = false,
-                            onOpenMember = onOpenMember,
-                            viewModel = viewModel,
-                        )
-                        tab ==                         0 -> ClubFeedTab(
-                            clubId = clubId,
-                            posts = uiState.posts,
-                            isMember = club.is_member,
-                            onOpenMember = onOpenMember,
-                            viewModel = viewModel,
-                        )
-                        tab == 1 -> ClubMembersTab(
-                            members = uiState.members,
-                            isAdmin = uiState.myRole == "admin",
-                            clubId = clubId,
-                            onOpenMember = onOpenMember,
-                            viewModel = viewModel,
-                        )
-                        else -> ClubSettingsTab(club = club, viewModel = viewModel)
-                    }
-                }
-            }
-            else -> {
-                FeatureScreenShell(
-                    title = "Канал",
-                    subtitle = "",
-                    icon = Icons.Filled.Groups,
-                    onBack = onBack,
-                    compactHeader = true,
-                ) {
+                    ) { CircularProgressIndicator() }
+                } else {
                     ErrorStateView(
-                        message = "Канал недоступен.",
+                        message = uiState.error ?: "Канал недоступен.",
                         onRetry = { viewModel.loadClubDetail(clubId) },
                     )
                 }
+                return@AppScreen
             }
-        }
 
-        if (club != null && club.is_member) {
-            when (tab) {
-                0 -> ClubFab(
-                    onClick = { showComposer = true },
-                    icon = Icons.Filled.Add,
-                    contentDescription = "Новая публикация",
+            ClubDetailIdentity(club, isAdmin)
+            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+            uiState.message?.let { FeatureInlineNotice(text = it) }
+
+            if (!isMember) {
+                AppButton(
+                    text = "Вступить в канал",
+                    onClick = { viewModel.joinClub(clubId) },
+                    enabled = !uiState.isLoading,
                 )
-                1 -> ClubInviteFab(clubName = club.name)
-                else -> Unit
+            }
+
+            if (isMember) {
+                val tabs = if (isAdmin) listOf("Лента", "Участники", "Настройки") else listOf("Лента", "Участники")
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    tabs.forEachIndexed { index, label ->
+                        FilterChip(
+                            selected = selectedTab == index,
+                            onClick = { tab = index },
+                            label = { Text(label) },
+                            modifier = Modifier.heightIn(min = Dimens.MinTouchTarget),
+                        )
+                    }
+                }
+            }
+
+            when (selectedTab) {
+                0 -> {
+                    if (isMember) {
+                        AppButton(text = "+ Создать", onClick = { showComposer = true })
+                    }
+                    ClubFeedTab(
+                        clubId = clubId,
+                        posts = uiState.posts,
+                        isMember = isMember,
+                        onOpenMember = onOpenMember,
+                        viewModel = viewModel,
+                    )
+                }
+                1 -> ClubMembersTab(
+                    members = uiState.members,
+                    isAdmin = isAdmin,
+                    clubId = clubId,
+                    onOpenMember = onOpenMember,
+                    viewModel = viewModel,
+                )
+                2 -> ClubSettingsTab(club = club, viewModel = viewModel)
             }
         }
     }
 
     ClubPostComposerSheet(
-        visible = showComposer,
+        visible = showComposer && isMember,
         onDismiss = { showComposer = false },
         onPublish = { type, body, pollOptions ->
             viewModel.createPost(clubId, type, body, pollOptions)
@@ -260,43 +192,73 @@ fun ClubDetailScreen(
 }
 
 @Composable
-private fun BoxScope.ClubFab(
-    onClick: () -> Unit,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-) {
-    FloatingActionButton(
-        onClick = onClick,
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .padding(end = 20.dp, bottom = 24.dp),
-        containerColor = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        shape = CircleShape,
-    ) {
-        Icon(icon, contentDescription = contentDescription)
+private fun ClubDetailHeader(onBack: () -> Unit, onInvite: (() -> Unit)?, onLeave: (() -> Unit)?) {
+    var menuExpanded by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+        }
+        Text(
+            text = "Канал",
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = contentPrimaryColor(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (onInvite != null || onLeave != null) {
+            Box {
+                IconButton(onClick = { menuExpanded = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Действия с каналом")
+                }
+                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                    onInvite?.let { invite ->
+                        DropdownMenuItem(
+                            text = { Text("Пригласить") },
+                            leadingIcon = { Icon(Icons.Filled.PersonAdd, contentDescription = null) },
+                            onClick = { menuExpanded = false; invite() },
+                        )
+                    }
+                    onLeave?.let { leave ->
+                        DropdownMenuItem(
+                            text = { Text("Выйти из канала") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null) },
+                            onClick = { menuExpanded = false; leave() },
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun BoxScope.ClubInviteFab(clubName: String) {
-    val context = LocalContext.current
-    ClubFab(
-        onClick = {
-            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(
-                    android.content.Intent.EXTRA_TEXT,
-                    "Присоединяйся к каналу «$clubName» в HealthSync!",
-                )
+private fun ClubDetailIdentity(club: ClubResponseDto, isAdmin: Boolean) {
+    AppCard {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+            ClubAvatar(club = club, size = 80.dp)
+            Text(club.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+            val membership = when {
+                isAdmin -> "Администратор"
+                club.is_member -> "Вы в канале"
+                else -> null
             }
-            context.startActivity(android.content.Intent.createChooser(intent, "Пригласить"))
-        },
-        icon = Icons.Filled.PersonAdd,
-        contentDescription = "Пригласить",
-    )
+            Text(
+                listOfNotNull(membership, "Участники: ${club.members_count}").joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            club.description?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium)
+            }
+            club.rules?.takeIf { it.isNotBlank() }?.let {
+                Text("Правила канала", style = MaterialTheme.typography.titleSmall)
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
 }
-
 @Composable
 private fun ClubFeedTab(
     clubId: Int,
@@ -305,23 +267,12 @@ private fun ClubFeedTab(
     onOpenMember: (Int) -> Unit,
     viewModel: ClubsViewModel,
 ) {
-    SectionHeader(
-        title = "Лента канала",
-        subtitle = if (isMember) {
-            "Всего: ${posts.size} · нажмите +, чтобы опубликовать"
-        } else {
-            "Всего: ${posts.size}"
-        },
-    )
+    SectionHeader(title = "Публикации")
 
     if (posts.isEmpty()) {
         EmptyStateCard(
             title = "Пока пусто",
-            text = if (isMember) {
-                "Начните обсуждение или поделитесь достижением — кнопка + внизу справа."
-            } else {
-                "Пока нет публикаций в этом канале."
-            },
+            text = "В этом канале пока нет публикаций.",
             icon = Icons.Filled.Chat,
         )
     } else {
@@ -429,7 +380,7 @@ private fun ClubMembersTab(
 ) {
     SectionHeader(
         title = "Участники",
-        subtitle = "Всего: ${members.size} · пригласите друзей кнопкой справа внизу",
+        subtitle = "Всего: ${members.size}",
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         members.forEach { member ->

@@ -176,3 +176,9 @@ Original checkout and working database are unchanged.
 - QA backend restarted on port 18005 only, healthz dev/database ok. Real authenticated private-fixture HTTP checks verified capability, legacy defaults, disabled interactions, one emoji, disallowed writes, repeat toggling and invalid selection; both temporary posts removed, prior IDs unchanged. Test suite and device checks recorded separately.
 
 QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA.md for exact test/build/phone and migration outcomes, including not-run manual checks.
+
+## Iteration 18 — channel and friend details (22.12.2026)
+- Channel: compact flat toolbar, actual avatar above title, consolidated identity/description/rules, status and participant count, actions in overflow. No pretend cover upload, messages or promotion; real avatar editing remains in settings. Full-width `+ Создать` for members on the feed tab replaces bottom FAB overlapping system navigation. Tabs wrap in narrow layouts.
+- Friend profile: flat toolbar, compact actual avatar/name/no duplicate nickname/status and existing real profile fields, no empty oversized card; responsive tabs and existing friend/block actions; read-only post counters remain accurate. Existing private activity/achievement behavior unchanged.
+- Both detail routes use the same floating social bottom navigation with end scroll clearance; active tab maps to Friends/Channels, reselect returns to directory, another tab replaces the social stack without destroying the non-social parent. Normal system Back remains original hierarchy. Direct QA/detail entry falls back to replacing only that detail. Seasonal garland and crossfade are shared with other social screens.
+- UI-only change; no backend, database or production changes.
