@@ -33,6 +33,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.healtapp.BuildConfig
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.ui.animation.AppNavTransitions
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
@@ -136,6 +137,16 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val bottomBarRoutes = AppDestinations.bottomNavItems.map { it.route }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    LaunchedEffect(currentRoute) {
+        // QA app has a distinct package and fixed isolated backend. Never bypass login.
+        if (BuildConfig.UI_AUDIT && currentRoute == NavRoutes.Dashboard.route) {
+            val requested = activity.intent.getStringExtra("healthapp_ui_audit_route")
+            activity.intent.removeExtra("healthapp_ui_audit_route")
+            qaAuditDestination(requested)?.let { destination ->
+                navController.navigate(destination) { launchSingleTop = true }
+            }
+        }
+    }
     var hideBottomBar by remember { mutableStateOf(false) }
     var profileRootRequested by remember { mutableStateOf(false) }
     LaunchedEffect(currentRoute) {

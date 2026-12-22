@@ -1,0 +1,16 @@
+package com.example.healtapp.core.navigation
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class QaAuditRouteTest {
+    @Test fun onlyRegisteredReadNavigationTargetsAreAllowed() {
+        assertEquals("sleep", qaAuditDestination("sleep"))
+        assertEquals("club_detail/42", qaAuditDestination("club_detail/42"))
+        assertEquals("friend_profile/2", qaAuditDestination("friend_profile/2"))
+        assertNull(qaAuditDestination("https://example.test/"))
+        assertNull(qaAuditDestination("goals_calendar"))
+        assertNull(qaAuditDestination("club_detail/-1"))
+        assertNull(qaAuditDestination("login"))
+    }
+}

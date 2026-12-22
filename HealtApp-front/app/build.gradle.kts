@@ -25,6 +25,9 @@ protobuf {
     }
 }
 
+val uiAuditBuild = providers.gradleProperty("healthappUiAudit").orNull == "true"
+if (uiAuditBuild) layout.buildDirectory.set(layout.projectDirectory.dir("build/ui-audit"))
+
 val localProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -36,7 +39,7 @@ val keystoreProperties = Properties().apply {
 }
 
 /** Debug / локальная разработка: LAN или override из local.properties. */
-val debugApiBaseUrl = localProperties.getProperty("API_BASE_URL", "http://10.0.2.2:8001/")
+val debugApiBaseUrl = (if (uiAuditBuild) "http://127.0.0.1:18005/" else localProperties.getProperty("API_BASE_URL", "http://10.0.2.2:8001/"))
     .let { if (it.endsWith("/")) it else "$it/" }
 
 /**
@@ -83,6 +86,8 @@ android {
 
     defaultConfig {
         applicationId = "com.healthapp.android"
+        manifestPlaceholders["healthappLabel"] = "HealthApp"
+        buildConfigField("boolean", "UI_AUDIT", "false")
         minSdk = 26
         targetSdk = 36
         versionCode = 2
@@ -115,10 +120,15 @@ android {
     buildTypes {
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
-            versionNameSuffix = "-debug"
+            applicationIdSuffix = if (uiAuditBuild) ".debug.qa" else ".debug"
+            versionNameSuffix = if (uiAuditBuild) "-qa" else "-debug"
+            if (uiAuditBuild) {
+                manifestPlaceholders["healthappLabel"] = "HealthApp QA"
+                buildConfigField("boolean", "UI_AUDIT", "true")
+                buildConfigField("String", "SENTRY_DSN", "\"\"")
+            }
             buildConfigField("String", "BASE_URL", "\"$debugApiBaseUrl\"")
-            buildConfigField("boolean", "SERVER_OVERRIDE_ENABLED", "true")
+            buildConfigField("boolean", "SERVER_OVERRIDE_ENABLED", (!uiAuditBuild).toString())
             buildConfigField("boolean", "ALLOW_CLEARTEXT", "true")
         }
         release {
