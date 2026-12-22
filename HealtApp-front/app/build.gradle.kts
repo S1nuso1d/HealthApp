@@ -39,7 +39,16 @@ val keystoreProperties = Properties().apply {
 }
 
 /** Debug / локальная разработка: LAN или override из local.properties. */
-val debugApiBaseUrl = (if (uiAuditBuild) "http://127.0.0.1:18005/" else localProperties.getProperty("API_BASE_URL", "http://10.0.2.2:8001/"))
+val qaLanAddress = providers.gradleProperty("healthappQaLanAddress").orNull
+if (qaLanAddress != null) {
+    require(uiAuditBuild) { "QA LAN address is allowed only for a QA build" }
+    val octets = qaLanAddress.split('.').map { it.toIntOrNull() }
+    require(octets.size == 4 && octets.all { it != null && it in 0..255 } &&
+        (octets[0] == 10 || octets[0] == 192 && octets[1] == 168 || octets[0] == 172 && octets[1] in 16..31)) {
+        "QA LAN address must be a private IPv4 address"
+    }
+}
+val debugApiBaseUrl = (if (uiAuditBuild) "http://${qaLanAddress ?: "127.0.0.1"}:18005/" else localProperties.getProperty("API_BASE_URL", "http://10.0.2.2:8001/"))
     .let { if (it.endsWith("/")) it else "$it/" }
 
 /**
