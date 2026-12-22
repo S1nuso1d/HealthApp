@@ -65,3 +65,5 @@
 - [ ] Physical acceptance for selected UX and secondary styles with dark/light, reduced motion, narrow width, enlarged font, keyboard; update QA only after user approval.
 - [ ] Separate M04.1 staging acceptance (real Telegram, verified HTTPS App Links, actual fresh sign-in and revoke) before enabling integration; R16 provenance/complete nutrition before M04.3 enable. No real recipe import from today’s unknown macros.
 - [ ] Existing privacy, HC/physical Band 8, offline water and working DB orphans/migration release blockers unchanged.
+
+- [x] Iteration 5 QA deployment with backup and smoke, user account restored. Remaining full on-device cases still open: OFF retry/search scroll, overnight dates, save recovery, notification permission, recommendation evidence, visual matrix. See ITERATION_5_QA_DEPLOY_RU.md.
