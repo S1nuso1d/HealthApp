@@ -33,3 +33,10 @@
 - [x] User approved UI-002/003/004/005/007/008/010 B with corrections; explicitly keep Dashboard. Implementation and automated regression complete; QA APK built/installed, ranks endpoint verified.
 - [ ] Physical acceptance incl. normal navigation, large-font/IME, light/dark, TalkBack, editor/save/failure and real wearable source/model. Do not equate QA route smoke with every action passing.
 - [ ] Unapproved UI-006 Weight, UI-009 Run, NAV-001/002, DATA-001/002, broader legacy UI/animation/performance/security; retain findings and wait for individual decisions. No working DB migration pending orphan resolution.
+
+## Second manual QA iteration
+- [x] API workout CRUD and interval guards, note-only avg_power_w preservation, same initial/retry key, measured-zero/explicit no-data precedence; owned resources tested.
+- [x] Logo and responsive week rings, Activity compact actions, Profile/Weight, Channels terminology/Friends compact headers; file transfer and stories hidden from UI only.
+- [ ] Extend Activity chart server observations across imported 30-day range, make workout record and idempotency receipt transactionally consistent, test actual timeout/replay on isolated Android.
+- [ ] Health Connect is device permission, not per-account consent: on account switch a granted device can still display live steps. Add explicit scoped source identity/consent before displaying or transferring measurements across account change; no automatic import; verify cross-account privacy on real device. Actual watched model/firmware and writer app needed for compatibility.
+- [ ] Product direction: fix missing-vs-absent exposure and robust statistics first; approve one observation→evidence→optional habit check prototype before implementation. Continue actual device, font/theme, full E2E and release gates.

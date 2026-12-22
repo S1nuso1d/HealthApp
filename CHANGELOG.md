@@ -33,3 +33,10 @@
 - Backend 241 passed / 2 skipped; Android 85 passed, assembleDebug and lintDebug 0 errors; separate QA Wi-Fi app installed. Physical acceptance details pending.
 
 - Physical QA uncovered a keyboard-related search header shift. Search field and CTA moved immediately under the header; retested stable IME state on Android 14 (all three visible), Back works and test session preserved. Browse panel unchanged.
+
+## Unreleased — second manual QA refinement (22.12.2026)
+- Actual HealthApp auth logo, adaptively larger weekly ring indicators; no other Dashboard structure change.
+- Workout API validates chronological/timezone interval, Android note editing preserves avg power, step sync uses the compact chart action; one idempotency key starts before network and continues through queue replay. Explicit absent/zero server steps suppress stale fallback.
+- Inline Profile settings, no duplicate achievement row, meaningful weight trends only, isolated profile section updates preserve unrelated manual nutrition/goals. Hide legacy file-transfer UI while preserving policy, account controls and HC.
+- User-facing Clubs renamed Channels (wire/API identifiers and prior records unchanged), compact Friends & Channels headers, Community stories hidden without deleting data.
+- Proposed explainable cross-factor evidence and single voluntary habit experiment, not implemented.

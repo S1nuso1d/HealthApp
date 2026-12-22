@@ -31,3 +31,6 @@ On 22 December 2026 the user approved Profile, Community, Achievements, Device C
 
 ## V5.1-006 — seasonal ranks, no data migration
 Seven values: bronze=0, bronze_ii=60, silver=120, gold=280, platinum=500, sapphire=680, diamond=850. No Master, Legend or Champion. Rank is computed from current season points, not historical stored points; no achievement point rule or stored earned value changes. Rank list is read from existing API. Old running test backend needs a separate restart for the new definitions to appear.
+
+## V5.1-007 — second manual QA scope
+User approved larger week rings but not Dashboard recomposition, actual provided logo in authentication, compact Activity sync/removal of duplicate import, weight trend only meaningful, inline profile settings, removal of duplicated/unused UI transfer and stories, channel terminology. Historical data, routes/contracts/internal club identifiers, main/production and schema stay untouched. Keep privacy/account deletion/permissions because health data and app-store requirements. Product analytics concept is proposal only; do not implement new inference/LLM behavior until scoped approval.
