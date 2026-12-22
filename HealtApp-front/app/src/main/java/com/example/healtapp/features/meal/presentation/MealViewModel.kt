@@ -987,7 +987,8 @@ class MealViewModel @Inject constructor(
     }
 
     fun updatePortionMultiplier(multiplier: Float) {
-        val mult = multiplier.coerceIn(0.25f, 4f)
+        if (!multiplier.isFinite()) return
+        val mult = multiplier.coerceIn(MIN_MEAL_PORTION_MULTIPLIER, MAX_MEAL_PORTION_MULTIPLIER)
         val state = _uiState.value
         val serving = state.servingOptions.getOrNull(state.selectedServingIndex) ?: return
         val macros = macrosFromServing(serving, mult)

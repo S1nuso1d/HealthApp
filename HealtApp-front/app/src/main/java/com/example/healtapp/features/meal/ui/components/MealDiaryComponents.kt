@@ -33,11 +33,19 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.healtapp.core.ui.components.AppTextField
+import com.example.healtapp.features.meal.presentation.MealPortionInput
+import com.example.healtapp.features.meal.presentation.MIN_MEAL_PORTION_MULTIPLIER
+import com.example.healtapp.features.meal.presentation.MAX_MEAL_PORTION_MULTIPLIER
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,7 +70,6 @@ import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.ShimmerBox
 import com.example.healtapp.core.ui.theme.areaFoodColor
 import com.example.healtapp.core.ui.theme.chartSweepGradient
-import com.example.healtapp.core.ui.theme.sliderAccentColor
 import com.example.healtapp.data.network.dto.meal.MealDto
 import com.example.healtapp.data.network.dto.meal.SavedDishDto
 import com.example.healtapp.features.meal.util.FatSecretFoodHit
@@ -342,57 +349,63 @@ fun MealSlotSection(
 }
 
 @Composable
-fun MealServingPicker(
+internal fun MealServingPicker(
     servings: List<FatSecretServingOption>,
     selectedIndex: Int,
-    portionMultiplier: Float,
+    portionInput: MealPortionInput?,
+    amount: String,
+    isError: Boolean,
+    enabled: Boolean,
     onSelectServing: (Int) -> Unit,
-    onMultiplierChange: (Float) -> Unit,
+    onAmountChange: (String) -> Unit,
 ) {
     if (servings.isEmpty()) return
+    val focus = LocalFocusManager.current
     AppCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Порция",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                servings.forEachIndexed { index, serving ->
-                    FilterChip(
-                        selected = index == selectedIndex,
-                        onClick = { onSelectServing(index) },
-                        label = {
-                            Text(
-                                text = serving.description,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        ),
-                    )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Порция", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+            if (servings.size > 1 || portionInput == null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    servings.forEachIndexed { index, serving ->
+                        FilterChip(
+                            selected = index == selectedIndex,
+                            onClick = { focus.clearFocus(); onSelectServing(index) },
+                            enabled = enabled,
+                            label = { Text(serving.description, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            ),
+                        )
+                    }
                 }
             }
-            Text(
-                text = "Количество: ${"%.2f".format(portionMultiplier)}×",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-                Slider(
-                    value = portionMultiplier,
-                    onValueChange = onMultiplierChange,
-                    valueRange = 0.1f..10f,
-                    steps = 98,
-                    colors = SliderDefaults.colors(
-                        thumbColor = sliderAccentColor(),
-                        activeTrackColor = sliderAccentColor(),
-                    ),
+            if (portionInput != null) {
+                val grams = portionInput.gramsPerServing != null
+                val min = portionInput.display(MIN_MEAL_PORTION_MULTIPLIER).replace('.', ',')
+                val max = portionInput.display(MAX_MEAL_PORTION_MULTIPLIER).replace('.', ',')
+                AppTextField(
+                    value = amount,
+                    onValueChange = onAmountChange,
+                    label = if (grams) "Вес, г" else "Количество порций",
+                    enabled = enabled,
+                    keyboardType = KeyboardType.Decimal,
+                    imeAction = ImeAction.Done,
+                    keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+                    isError = isError,
                 )
+                Text(
+                    text = when {
+                        isError -> "Введите число от $min до $max" + (if (grams) " г" else "")
+                        grams -> "От $min до $max г"
+                        else -> "${servings.getOrNull(selectedIndex)?.description.orEmpty()} · от $min до $max"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

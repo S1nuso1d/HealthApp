@@ -125,3 +125,6 @@
 
 - [x] Iteration 22: shared dated nutrition cards, centered headers, private editor shared with ordinary profile, remove duplicate profile community entry.
 - [ ] Physical acceptance: editable profile save and cross-view refresh with disposable account, dated nutrition empty/partial data and past-date edit/queue behavior.
+
+- [x] Iteration 23: portion numpad and shared recommendation presentation, full evidence/action.
+- [ ] Verify and broaden actual portion multiplier/mass limits for tiny/large foods end-to-end (legacy 0.25–4× retained; no silent clamp).

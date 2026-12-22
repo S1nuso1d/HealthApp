@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -24,6 +25,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.example.healtapp.features.meal.presentation.isValidOptionalMealNumber
+import com.example.healtapp.features.meal.presentation.mealPortionInput
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.platform.LocalFocusManager
 import com.example.healtapp.features.meal.presentation.MealViewModel
@@ -146,6 +148,21 @@ fun MealSearchSheet(
         BackHandler { back() }
         val focus = LocalFocusManager.current
         val requester = remember { FocusRequester() }
+        val item = uiState.selectedCatalogItem
+        val serving = uiState.servingOptions.getOrNull(uiState.selectedServingIndex)
+        val portionInput = serving?.let { mealPortionInput(it.description, it.metricGrams) }
+        var rawPortion by rememberSaveable(item?.id, item?.barcode, uiState.mealName, serving) {
+            mutableStateOf(portionInput?.display(uiState.portionMultiplier).orEmpty())
+        }
+        val multiplier = portionInput?.multiplier(rawPortion)
+        val portionValid = portionInput == null || multiplier != null
+        LaunchedEffect(uiState.portionMultiplier) {
+            if (portionInput != null && multiplier != null &&
+                kotlin.math.abs(multiplier - uiState.portionMultiplier) > 0.00001f
+            ) rawPortion = portionInput.display(uiState.portionMultiplier)
+        }
+        val validMealNumbers = listOf(uiState.calories, uiState.protein, uiState.fat, uiState.carbs)
+            .all(::isValidOptionalMealNumber)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,41 +230,58 @@ fun MealSearchSheet(
                     }
                     uiState.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     if (selected) {
-                        val item = uiState.selectedCatalogItem
                         if (item?.source == "ai_photo") {
                             Text("Оценка по фото приблизительная. Проверьте название, порцию и КБЖУ.")
                         }
                         if (item == null || item.source == "ai_photo") {
                             AppTextField(uiState.mealName, viewModel::updateMealName, "Название")
                         } else {
-                            Text(item.name, style = MaterialTheme.typography.titleMedium)
-                            Text(item.macroSubtitle(), style = MaterialTheme.typography.bodyMedium)
+                            AppCard(animateEnter = false) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(item.name, style = MaterialTheme.typography.titleMedium)
+                                        Text(item.macroSubtitle(), style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    FavoriteButton(item, uiState, viewModel)
+                                }
+                            }
                         }
                         if (uiState.servingOptions.isNotEmpty()) {
-                            MealServingPicker(uiState.servingOptions, uiState.selectedServingIndex, uiState.portionMultiplier,
-                                onSelectServing, onMultiplierChange)
+                            MealServingPicker(
+                                servings = uiState.servingOptions,
+                                selectedIndex = uiState.selectedServingIndex,
+                                portionInput = portionInput,
+                                amount = rawPortion,
+                                isError = !portionValid,
+                                enabled = !uiState.isSaving && !uiState.isFoodSearchLoading,
+                                onSelectServing = onSelectServing,
+                                onAmountChange = { value ->
+                                    rawPortion = value
+                                    portionInput?.multiplier(value)?.let(onMultiplierChange)
+                                },
+                            )
                         }
                         if (item == null || item.source == "ai_photo") {
                             AppTextField(uiState.calories, viewModel::updateCalories, "Ккал за порцию", keyboardType = KeyboardType.Decimal)
                             AppTextField(uiState.protein, viewModel::updateProtein, "Белки, г", keyboardType = KeyboardType.Decimal)
                             AppTextField(uiState.fat, viewModel::updateFat, "Жиры, г", keyboardType = KeyboardType.Decimal)
                             AppTextField(uiState.carbs, viewModel::updateCarbs, "Углеводы, г", keyboardType = KeyboardType.Decimal)
-                        } else {
-                            Text("За порцию: ${uiState.calories.ifBlank { "—" }} ккал")
-                            FavoriteButton(item, uiState, viewModel)
+                        } else if (portionValid) {
+                            AppCard(animateEnter = false) {
+                                Text("На эту порцию", style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("${uiState.calories.ifBlank { "—" }} ккал", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    "Б ${uiState.protein.ifBlank { "—" }} · Ж ${uiState.fat.ifBlank { "—" }} · У ${uiState.carbs.ifBlank { "—" }} г",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
                         }
                         if (item?.needsCompletion == true) {
                             AppButton("Дополнить БЖУ", onOpenMacroCompletion, isSecondary = true)
                         }
-                        val numbers = listOf(uiState.calories, uiState.protein, uiState.fat, uiState.carbs)
-                        val valid = numbers.all(::isValidOptionalMealNumber)
-                        if (!valid) Text("Введите неотрицательные числа. Можно использовать запятую.", color = MaterialTheme.colorScheme.error)
-                        AppButton(
-                            text = if (uiState.isSaving) "Добавляем…" else "Добавить в $slot",
-                            onClick = onAddToDiary,
-                            enabled = valid && uiState.mealName.isNotBlank() && (!manual || uiState.calories.isNotBlank()) &&
-                                !uiState.isSaving && !uiState.isFoodSearchLoading,
-                        )
+                        if (!validMealNumbers) Text("Введите неотрицательные числа. Можно использовать запятую.", color = MaterialTheme.colorScheme.error)
                     } else {
                         if (uiState.libraryError != null) {
                             TextButton(onClick = viewModel::refreshFoodLibrary) { Text("${uiState.libraryError} · Повторить") }
@@ -325,7 +359,22 @@ fun MealSearchSheet(
                         }
                     }
                 }
-                if (!selected && !searching) {
+                if (selected) {
+                    AppButton(
+                        text = if (uiState.isSaving) "Добавляем…" else "Добавить в $slot",
+                        onClick = {
+                            val currentAmount = portionInput?.multiplier(rawPortion)
+                            if (portionInput == null || currentAmount != null) {
+                                currentAmount?.takeIf { it != uiState.portionMultiplier }?.let(onMultiplierChange)
+                                focus.clearFocus()
+                                onAddToDiary()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                        enabled = validMealNumbers && portionValid && uiState.mealName.isNotBlank() && (!manual || uiState.calories.isNotBlank()) &&
+                            !uiState.isSaving && !uiState.isFoodSearchLoading,
+                    )
+                } else if (!searching) {
                     Column(
                         Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),

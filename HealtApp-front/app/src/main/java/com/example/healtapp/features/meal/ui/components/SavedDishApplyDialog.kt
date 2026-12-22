@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.features.meal.DishIngredient
@@ -127,7 +128,9 @@ private fun PortionEditBlock(
             AppTextField(
                 value = gramsInput,
                 onValueChange = onChange,
-                label = "Граммы",
+                label = "Вес, г",
+                keyboardType = KeyboardType.Decimal,
+                isError = parseDishPortionGrams(gramsInput) == null,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
