@@ -6,6 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.common.UserFacingMessages
+import com.example.healtapp.data.network.dto.hydration.HydrationDto
+import com.example.healtapp.features.nutrition.presentation.nutritionRecordDate
+import com.example.healtapp.features.nutrition.presentation.nutritionWriteTime
+import java.time.LocalDate
 import com.example.healtapp.data.network.offline.OfflineActionQueue
 import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.google.gson.Gson
@@ -20,6 +24,8 @@ import com.example.healtapp.widget.refreshAllWidgets
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -47,6 +53,8 @@ class HydrationViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(HydrationUiState())
     val uiState: StateFlow<HydrationUiState> = _uiState.asStateFlow()
     private var loadJob: Job? = null
+    private var diaryHistoryJob: Job? = null
+    private var diaryHistoryRequested = false
 
     init {
         viewModelScope.launch {
@@ -55,7 +63,10 @@ class HydrationViewModel @Inject constructor(
             }
         }
         viewModelScope.launch {
-            AppRefreshBus.events.collect { load() }
+            AppRefreshBus.events.collect {
+                load()
+                if (diaryHistoryRequested) loadDiaryHistory(force = true)
+            }
         }
         load()
     }
@@ -110,12 +121,59 @@ class HydrationViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadPendingWater(): PendingWaterState = withContext(Dispatchers.IO) {
+    fun loadDiaryHistory(force: Boolean = false) {
+        diaryHistoryRequested = true
+        if (!force && (_uiState.value.diaryHistory != null || diaryHistoryJob?.isActive == true)) return
+        diaryHistoryJob?.cancel()
+        diaryHistoryJob = viewModelScope.launch {
+            _uiState.update { it.copy(diaryHistoryLoading = true, diaryHistoryLoadError = null) }
+            val result = repository.getHydrationHistory()
+            currentCoroutineContext().ensureActive()
+            result.onSuccess { rows ->
+                _uiState.update { it.copy(diaryHistory = rows, diaryHistoryLoading = false) }
+            }.onFailure { error ->
+                _uiState.update {
+                    it.copy(diaryHistoryLoading = false, diaryHistoryLoadError =
+                        UserFacingMessages.fromThrowable(error, "Не удалось загрузить историю воды"))
+                }
+            }
+        }
+    }
+
+    suspend fun pendingDiaryWater(date: LocalDate): Int = loadPendingWater(date).todayMl
+
+    fun clearDiaryWaterError() {
+        _uiState.update { it.copy(diaryHistoryWriteError = null) }
+    }
+
+    fun saveDiaryWaterRecord(record: HydrationDto, date: LocalDate, amount: Int?, onSuccess: () -> Unit) {
+        if (_uiState.value.diaryHistorySaving || date.isAfter(LocalDate.now()) ||
+            nutritionRecordDate(record.record_time) != date || record.id <= 0 ||
+            record.source != "manual" ||
+            (amount != null && amount !in 1..10000)
+        ) return
+        _uiState.update { it.copy(diaryHistorySaving = true, diaryHistoryWriteError = null) }
+        viewModelScope.launch {
+            val result = if (amount == null) repository.deleteHydration(record.id)
+                else repository.updateHydration(record.id, amount, record.record_time, source = record.source).map { Unit }
+            currentCoroutineContext().ensureActive()
+            result.onSuccess {
+                _uiState.update { it.copy(diaryHistorySaving = false) }
+                onSuccess()
+                AppRefreshBus.notifyDataChanged()
+            }.onFailure { failure ->
+                _uiState.update { it.copy(diaryHistorySaving = false, diaryHistoryWriteError =
+                    UserFacingMessages.fromThrowable(failure, "Не удалось изменить запись воды")) }
+            }
+        }
+    }
+
+    private suspend fun loadPendingWater(date: LocalDate = LocalDate.now()): PendingWaterState = withContext(Dispatchers.IO) {
         pendingWaterForSession(
             actions = offlineActionQueue.getActions(),
             legacy = pendingSyncStore.load().hydration,
             session = replayGate.currentScope(),
-            today = java.time.LocalDate.now(),
+            today = date,
             gson = gson,
         )
     }
@@ -126,11 +184,18 @@ class HydrationViewModel @Inject constructor(
         }
     }
 
-    fun addWater(amount: Int) {
+    fun addWater(amount: Int) = addWaterAt(amount, null)
+
+    fun addWaterForDiaryDate(amount: Int, date: LocalDate) {
+        val at = nutritionWriteTime(date) ?: return
+        addWaterAt(amount, at)
+    }
+
+    private fun addWaterAt(amount: Int, recordTimeIso: String?) {
         if (amount <= 0 || _uiState.value.savingWater) return
         _uiState.update { it.copy(savingWater = true, waterSaveError = null, error = null) }
         viewModelScope.launch {
-            val result = repository.addHydration(amount)
+            val result = repository.addHydration(amount, recordTimeIso)
             result.onSuccess { record ->
                 // The repository already queues a write when the connection cannot be established.
                 val queued = record.source == "offline"
@@ -141,6 +206,7 @@ class HydrationViewModel @Inject constructor(
                         showAmountWheel = false,
                         progressCelebrateToken = it.progressCelebrateToken + 1,
                         pendingWater = pending ?: it.pendingWater,
+                        diaryPendingRevision = if (queued) it.diaryPendingRevision + 1 else it.diaryPendingRevision,
                     )
                 }
                 if (!queued) AppRefreshBus.notifyDataChanged()

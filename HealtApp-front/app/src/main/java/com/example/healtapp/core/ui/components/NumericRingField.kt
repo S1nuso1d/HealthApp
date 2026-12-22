@@ -16,9 +16,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import com.example.healtapp.core.ui.haptics.rememberAppHaptics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -60,7 +59,12 @@ fun NumericRingField(
     val accent = accentColor
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = .10f)
     val surface = MaterialTheme.colorScheme.surface
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberAppHaptics()
+    val currentHaptics by rememberUpdatedState(haptics)
+    fun selectTicks(next: Int) {
+        currentHaptics.tickOnSelectionChange(ticks, next)
+        ticks = next
+    }
     Dialog(
         onDismissRequest = { open = false },
         properties = DialogProperties(decorFitsSystemWindows = false),
@@ -101,10 +105,7 @@ fun NumericRingField(
                                         // Relative movement avoids jumps at the ends and permits precise adjustment.
                                         desired = (desired + delta * (max-min) / 270.0).coerceIn(min.toDouble(), max.toDouble())
                                         val next = (min + ((desired - min) / step).roundToInt() * step).coerceIn(min, max)
-                                        if (next != ticks) {
-                                            if (abs(next-ticks) >= 1) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            ticks = next
-                                        }
+                                        selectTicks(next)
                                     }
                                 }
                             }) {
@@ -136,9 +137,9 @@ fun NumericRingField(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { ticks = (ticks-step).coerceAtLeast(min) }, enabled = ticks > min) { Text("−") }
+                        OutlinedButton(onClick = { selectTicks((ticks-step).coerceAtLeast(min)) }, enabled = ticks > min) { Text("−") }
                         TextButton(onClick = { input = format(ticks); manual = true }) { Text("Ввести") }
-                        OutlinedButton(onClick = { ticks = (ticks+step).coerceAtMost(max) }, enabled = ticks < max) { Text("+") }
+                        OutlinedButton(onClick = { selectTicks((ticks+step).coerceAtMost(max)) }, enabled = ticks < max) { Text("+") }
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

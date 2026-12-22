@@ -87,6 +87,7 @@ import com.example.healtapp.features.social.ui.ClubsScreen
 import com.example.healtapp.features.social.ui.ClubDetailScreen
 import com.example.healtapp.features.social.ui.ClubDetailSection
 import com.example.healtapp.features.social.ui.FriendProfileScreen
+import com.example.healtapp.features.social.ui.OwnSocialProfileScreen
 import com.example.healtapp.features.cycle.ui.CycleScreen
 import com.example.healtapp.features.pills.ui.PillsScreen
 import com.example.healtapp.features.fasting.ui.FastingScreen
@@ -575,6 +576,13 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     onOpenFriend = { id ->
                         navController.navigate(NavRoutes.FriendProfile.route(id))
                     },
+                )
+            }
+            composable(NavRoutes.OwnSocialProfile.route) {
+                OwnSocialProfileScreen(
+                    onBack = { navController.popBackStack() },
+                    onSelectSocialTab = onSelectSocialTab,
+                    whiteBottomBar = whiteBottomBar,
                 )
             }
             composable(NavRoutes.Clubs.route) {

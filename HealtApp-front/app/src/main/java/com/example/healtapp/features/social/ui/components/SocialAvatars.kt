@@ -10,6 +10,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.healtapp.core.common.AppRefreshBus
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,8 +52,14 @@ fun SocialUserAvatar(
             ApiServerConfigEntryPoint::class.java,
         ).apiServerConfig().baseUrl()
     }
-    val avatarUrl = remember(user.user_id, user.has_avatar, baseUrl) {
-        SocialMediaUrls.userAvatarUrl(baseUrl, user.user_id, user.has_avatar)
+    val ownRevision = if (user.is_self) {
+        val revision by AppRefreshBus.avatarRevision.collectAsStateWithLifecycle()
+        revision
+    } else null
+    val avatarUrl = remember(user.user_id, user.has_avatar, baseUrl, ownRevision) {
+        SocialMediaUrls.userAvatarUrl(baseUrl, user.user_id, user.has_avatar)?.let { url ->
+            if (ownRevision != null) "$url?v=$ownRevision" else url
+        }
     }
     val layoutModifier = modifier.then(
         if (size != null) Modifier.size(size) else Modifier,

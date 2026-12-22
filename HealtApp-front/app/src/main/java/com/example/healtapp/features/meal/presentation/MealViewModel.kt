@@ -3,6 +3,9 @@ package com.example.healtapp.features.meal.presentation
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.features.nutrition.presentation.nutritionMealSlotTime
+import com.example.healtapp.features.nutrition.presentation.nutritionRecordDate
+import com.example.healtapp.features.nutrition.presentation.nutritionWriteTime
 import com.example.healtapp.data.network.dto.meal.FoodCatalogItemDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogSearchResponseDto
 import com.example.healtapp.data.network.dto.meal.FoodCatalogUpsertRequestDto
@@ -243,27 +246,19 @@ class MealViewModel @Inject constructor(
 
             val today = repository.getTodayMeal()
             val history = repository.getMealHistory()
-            if (today.isFailure) {
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        error = today.exceptionOrNull()?.message ?: "Ошибка загрузки",
-                    )
-                }
-                return@launch
-            }
             if (history.isFailure) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         error = history.exceptionOrNull()?.message ?: "Ошибка истории",
+                        mealHistoryLoadError = history.exceptionOrNull()?.message ?: "Не удалось загрузить историю питания",
                     )
                 }
                 return@launch
             }
             val list = history.getOrNull().orEmpty()
             val todayKey = LocalDate.now().toString()
-            val todayMeals = list.filter { m -> m.meal_time.take(10) == todayKey }
+            val todayMeals = list.filter { m -> nutritionRecordDate(m.meal_time)?.toString() == todayKey }
             val dayCals = todayMeals.sumOf { (it.calories ?: 0f).toDouble() }.toInt()
             val dayP = todayMeals.sumOf { (it.protein_g ?: 0f).toDouble() }.toFloat()
             val dayF = todayMeals.sumOf { (it.fat_g ?: 0f).toDouble() }.toFloat()
@@ -275,6 +270,8 @@ class MealViewModel @Inject constructor(
                     isLoading = false,
                     todayMeal = today.getOrNull(),
                     mealHistory = list,
+                    mealHistoryLoaded = true,
+                    mealHistoryLoadError = null,
                     savedDishes = savedList,
                     dayCaloriesTotal = dayCals,
                     dayProteinTotal = dayP,
@@ -716,7 +713,7 @@ class MealViewModel @Inject constructor(
         }
     }
 
-    fun addSelectedFoodToDiary(onSuccess: () -> Unit = {}) {
+    fun addSelectedFoodToDiary(date: LocalDate = LocalDate.now(), onSuccess: () -> Unit = {}) {
         if (_uiState.value.isSaving) return
         val state = _uiState.value
         if (state.mealName.isBlank()) {
@@ -734,10 +731,11 @@ class MealViewModel @Inject constructor(
             }
             return
         }
+        val at = nutritionWriteTime(date, priorDayTime = nutritionMealSlotTime(apiMealTypeFromDisplay(state.mealType)))
+            ?: return
+        val request = buildCreateRequest(at)
         viewModelScope.launch {
             val scope = replayGate.currentScope()
-            val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
-            val request = buildCreateRequest(LocalDateTime.now().format(formatter))
             _uiState.update { it.copy(isSaving = true, error = null) }
             val operationId = java.util.UUID.randomUUID().toString()
             repository.createMeal(request, operationId)
@@ -858,21 +856,24 @@ class MealViewModel @Inject constructor(
         dishName: String,
         mealSlotDisplay: String,
         ingredients: List<DishIngredient>,
+        date: LocalDate = LocalDate.now(),
         onSuccess: () -> Unit = {},
     ) {
+        if (_uiState.value.isSaving) return
+        val slot = apiMealTypeFromDisplay(mealSlotDisplay.ifBlank { "Завтрак" })
+        val at = nutritionWriteTime(date, priorDayTime = nutritionMealSlotTime(slot)) ?: return
         val scaled = ingredients.map { it.withScaledMacros() }
         val totals = DishIngredientsPayload(scaled).totals()
         viewModelScope.launch {
             val scope = replayGate.currentScope()
-            val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
             val request = MealCreateRequestDto(
-                meal_type = apiMealTypeFromDisplay(mealSlotDisplay.ifBlank { "Завтрак" }),
+                meal_type = slot,
                 name = dishName,
                 calories = totals.calories.takeIf { it > 0f },
                 protein_g = totals.protein.takeIf { it > 0f },
                 fat_g = totals.fat.takeIf { it > 0f },
                 carbs_g = totals.carbs.takeIf { it > 0f },
-                meal_time = LocalDateTime.now().format(formatter),
+                meal_time = at,
                 source = "saved_dish",
                 notes = DishIngredientsJson.encode(scaled),
             )
@@ -895,7 +896,7 @@ class MealViewModel @Inject constructor(
         val ingredients = DishIngredientFactory.templatesForApply(DishIngredientsJson.decode(dish.notes))
         if (ingredients.isNotEmpty()) {
             val slot = dish.meal_type?.let { displayMealTypeFromApi(it) } ?: "Завтрак"
-            addSavedDishToDiaryFromIngredients(dish.name, slot, ingredients, onSuccess)
+            addSavedDishToDiaryFromIngredients(dish.name, slot, ingredients, onSuccess = onSuccess)
             return
         }
         viewModelScope.launch {

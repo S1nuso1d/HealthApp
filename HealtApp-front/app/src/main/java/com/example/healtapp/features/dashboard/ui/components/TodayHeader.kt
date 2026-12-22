@@ -54,17 +54,19 @@ fun TodayHeader(
             label = "баланс дня",
             description = if (score == null) "Баланс дня пока недоступен" else "Баланс дня: $score из 100",
         )
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
-        ) {
-            Text(
-                stringResource(if (isEvening) R.string.today_caption_evening else R.string.today_caption_day),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
-            )
+        if (isEvening) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
+            ) {
+                Text(
+                    stringResource(R.string.today_caption_evening),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+            }
         }
     }
 }

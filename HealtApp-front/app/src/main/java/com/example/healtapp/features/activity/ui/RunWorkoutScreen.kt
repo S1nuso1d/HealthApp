@@ -92,7 +92,12 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.Role
+import com.example.healtapp.core.ui.haptics.rememberAppHaptics
+import kotlinx.coroutines.launch
 
 private enum class RunPhase { Prep, Countdown, Active }
 
@@ -703,22 +708,30 @@ private fun NumberWheel(
     )
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
 
-    LaunchedEffect(listState) {
+    val callback by rememberUpdatedState(onSelected)
+    val haptics by rememberUpdatedState(rememberAppHaptics())
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(listState, values) {
+        var last: Int? = null
+        var wasMoving = false
         snapshotFlow {
             val layout = listState.layoutInfo
             val center = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
-            layout.visibleItemsInfo.minByOrNull {
+            val index = layout.visibleItemsInfo.minByOrNull {
                 kotlin.math.abs((it.offset + it.size / 2) - center)
             }?.index
-        }
-            .distinctUntilChanged()
-            .collect { index ->
-                if (index != null && index in values.indices) {
-                    onSelected(values[index])
-                }
+            index to listState.isScrollInProgress
+        }.collect { (index, moving) ->
+            val next = index?.let { values.getOrNull(it) } ?: return@collect
+            val prior = last
+            if (next != prior) {
+                haptics.tickOnSelectionChange(prior, next, fromInteraction = moving || wasMoving)
+                callback(next)
             }
+            last = next
+            wasMoving = moving
+        }
     }
-
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
@@ -733,11 +746,14 @@ private fun NumberWheel(
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 48.dp),
         ) {
-            itemsIndexed(values) { _, value ->
+            itemsIndexed(values) { index, value ->
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(itemHeight),
+                        .height(itemHeight)
+                        .selectable(selected = value == selected, role = Role.RadioButton) {
+                            if (value != selected) scope.launch { listState.animateScrollToItem(index) }
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

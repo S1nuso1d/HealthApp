@@ -4,6 +4,15 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import com.example.healtapp.features.nutrition.presentation.nutritionHistoryMayBeIncomplete
+import com.example.healtapp.features.nutrition.presentation.nutritionMetricTotal
+import com.example.healtapp.features.nutrition.presentation.nutritionRecordDate
+import com.example.healtapp.features.nutrition.presentation.nutritionRecordTime
 import com.example.healtapp.core.ui.theme.areaFoodColor
 import java.time.temporal.ChronoUnit
 import androidx.compose.foundation.background
@@ -68,10 +77,10 @@ private val mealSlotLabels = listOf(
 data class MealDayBucket(
     val date: LocalDate,
     val meals: List<MealDto>,
-    val kcal: Int,
-    val protein: Float,
-    val fat: Float,
-    val carbs: Float,
+    val kcal: Int?,
+    val protein: Float?,
+    val fat: Float?,
+    val carbs: Float?,
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -80,8 +89,9 @@ fun MealDiaryCalendar(
     meals: List<MealDto>,
     photoTick: Int,
     target: Int,
-    onEdit: (MealDto) -> Unit,
-    onDelete: (MealDto) -> Unit,
+    selectedDate: LocalDate,
+    onSelectDate: (LocalDate) -> Unit,
+    onEditDate: (LocalDate) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -89,25 +99,30 @@ fun MealDiaryCalendar(
     var detailDate by remember { mutableStateOf<LocalDate?>(null) }
 
     val byDate = remember(meals) {
-        meals.groupBy { it.meal_time.take(10) }
-            .mapNotNull { (key, dayMeals) ->
-                val date = runCatching { LocalDate.parse(key) }.getOrNull() ?: return@mapNotNull null
-                key to MealDayBucket(
+        meals.mapNotNull { meal -> nutritionRecordDate(meal.meal_time)?.let { it to meal } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (date, dayMeals) ->
+                MealDayBucket(
                     date = date,
-                    meals = dayMeals.sortedBy { it.meal_time },
-                    kcal = dayMeals.sumOf { (it.calories ?: 0f).toInt() },
-                    protein = dayMeals.sumOf { (it.protein_g ?: 0f).toDouble() }.toFloat(),
-                    fat = dayMeals.sumOf { (it.fat_g ?: 0f).toDouble() }.toFloat(),
-                    carbs = dayMeals.sumOf { (it.carbs_g ?: 0f).toDouble() }.toFloat(),
+                    meals = dayMeals.sortedBy { nutritionRecordTime(it.meal_time) },
+                    kcal = nutritionMetricTotal(dayMeals.map { it.calories })?.toInt(),
+                    protein = nutritionMetricTotal(dayMeals.map { it.protein_g }),
+                    fat = nutritionMetricTotal(dayMeals.map { it.fat_g }),
+                    carbs = nutritionMetricTotal(dayMeals.map { it.carbs_g }),
                 )
             }
-            .toMap()
     }
 
+    val historyTimestamps = remember(meals) { meals.map { it.meal_time } }
     val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val firstMonday = LocalDate.of(2020, 1, 6)
     val weekCount = (ChronoUnit.WEEKS.between(firstMonday, weekStart).toInt() + 1).coerceAtLeast(1)
-    val pagerState = rememberPagerState(initialPage = weekCount - 1, pageCount = { weekCount })
+    val selectedWeek = ChronoUnit.WEEKS.between(firstMonday, selectedDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)))
+        .toInt().coerceIn(0, weekCount - 1)
+    val pagerState = rememberPagerState(initialPage = selectedWeek, pageCount = { weekCount })
+    LaunchedEffect(selectedWeek) {
+        if (pagerState.currentPage != selectedWeek) pagerState.scrollToPage(selectedWeek)
+    }
     val visibleWeek = firstMonday.plusWeeks(pagerState.settledPage.toLong())
     val visibleEnd = visibleWeek.plusDays(6)
     val dayMonth = DateTimeFormatter.ofPattern("d MMMM", LocaleRu)
@@ -133,7 +148,7 @@ fun MealDiaryCalendar(
                         fontWeight = FontWeight.SemiBold,
                     )
                     IconButton(onClick = {
-                        detailDate = if (visibleWeek == weekStart) today else visibleWeek
+                        detailDate = if (selectedDate in visibleWeek..visibleEnd) selectedDate else visibleWeek
                     }) {
                         Icon(Icons.Outlined.DateRange,
                             contentDescription = "Календарь питания",
@@ -148,17 +163,20 @@ fun MealDiaryCalendar(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             (0L..6L).map { pageStart.plusDays(it) }.forEach { date ->
-                                val bucket = byDate[date.toString()]
+                                val bucket = byDate[date]
                                 val hasPhoto = remember(date, photoTick) {
                                     MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty()
                                 }
                                 MealWeekDayCell(
                                     date = date,
                                     hasMeals = bucket != null,
-                                    progress = if (target > 0) bucket?.kcal?.div(target.toFloat()) else null,
+                                    progress = if (target > 0 && !nutritionHistoryMayBeIncomplete(date, historyTimestamps))
+                                        bucket?.kcal?.div(target.toFloat()) else null,
                                     hasPhoto = hasPhoto,
                                     isToday = date == today,
-                                    onClick = { if (!date.isAfter(today)) detailDate = date },
+                                    selected = date == selectedDate,
+                                    enabled = !date.isAfter(today),
+                                    onClick = { onSelectDate(date) },
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -173,8 +191,8 @@ fun MealDiaryCalendar(
         com.example.healtapp.core.ui.components.ModuleHistoryCalendar(
             title = "Календарь питания", accent = areaFoodColor(), initialDate = initial,
             earliest = minOf(initial, firstMonday),
-            hasRecords = { date -> byDate.containsKey(date.toString()) || MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty() },
-            goalReached = { date -> target > 0 && (byDate[date.toString()]?.kcal ?: 0) >= target },
+            hasRecords = { date -> byDate.containsKey(date) || MealSlotPhotoStore.photosForDate(context, date.toString()).isNotEmpty() },
+            goalReached = { date -> target > 0 && !nutritionHistoryMayBeIncomplete(date, historyTimestamps) && (byDate[date]?.kcal ?: 0) >= target },
             onDismiss = { detailDate = null },
         ) { date ->
             val photos = remember(date, photoTick) { MealSlotPhotoStore.photosForDate(context, date.toString()) }
@@ -184,10 +202,10 @@ fun MealDiaryCalendar(
                 border = androidx.compose.foundation.BorderStroke(1.dp, areaFoodColor().copy(alpha = .12f)),
             ) { MealDayDetailSheet(
                     date = date,
-                    bucket = byDate[date.toString()],
+                    bucket = byDate[date],
                     photos = photos,
-                    onEdit = { meal -> detailDate = null; onEdit(meal) },
-                    onDelete = { meal -> detailDate = null; onDelete(meal) },
+                    incomplete = nutritionHistoryMayBeIncomplete(date, historyTimestamps),
+                    onEditDay = { detailDate = null; onEditDate(date) },
                     onClose = { detailDate = null },
                 ) }
         }
@@ -212,6 +230,8 @@ private fun MealWeekDayCell(
     progress: Float?,
     hasPhoto: Boolean,
     isToday: Boolean,
+    selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -219,11 +239,12 @@ private fun MealWeekDayCell(
         .take(2)
         .replaceFirstChar { it.uppercase() }
     val fill = when {
-        hasMeals -> com.example.healtapp.core.ui.theme.areaFoodColor().copy(alpha = 0.13f)
+        selected -> areaFoodColor().copy(alpha = 0.25f)
+        hasMeals -> areaFoodColor().copy(alpha = 0.13f)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
     }
     Column(
-        modifier = modifier.clickable(onClick = onClick),
+        modifier = modifier.clickable(enabled = enabled, onClick = onClick).semantics { this.selected = selected },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -234,8 +255,8 @@ private fun MealWeekDayCell(
                 .clip(CircleShape)
                 .background(fill)
                 .border(
-                    1.dp,
-                    if (isToday) com.example.healtapp.core.ui.theme.areaFoodColor() else Color.Transparent,
+                    if (selected) 2.dp else 1.dp,
+                    if (isToday || selected) areaFoodColor() else Color.Transparent,
                     CircleShape,
                 ),
             contentAlignment = Alignment.Center,
@@ -311,8 +332,8 @@ private fun MealDayDetailSheet(
     date: LocalDate,
     bucket: MealDayBucket?,
     photos: Map<String, String>,
-    onEdit: (MealDto) -> Unit,
-    onDelete: (MealDto) -> Unit,
+    incomplete: Boolean,
+    onEditDay: () -> Unit,
     onClose: () -> Unit,
 ) {
     Column(
@@ -322,7 +343,15 @@ private fun MealDayDetailSheet(
             .padding(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        if (bucket == null && photos.isEmpty()) {
+        TextButton(onClick = onEditDay, modifier = Modifier.align(Alignment.End)) {
+            Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text("Редактировать день", modifier = Modifier.padding(start = 6.dp))
+        }
+        if (incomplete) {
+            Text("За эту дату загружена не вся история.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (bucket == null && photos.isEmpty() && !incomplete) {
             Text(
                 text = "За этот день пока нет записей и фото.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -330,8 +359,8 @@ private fun MealDayDetailSheet(
             )
         } else {
             if (bucket != null) {
-                Text(
-                    text = "${bucket.kcal} ккал · Б ${bucket.protein.toInt()} / Ж ${bucket.fat.toInt()} / У ${bucket.carbs.toInt()} г",
+                if (!incomplete) Text(
+                    text = "${bucket.kcal ?: "—"} ккал · Б ${bucket.protein?.toInt() ?: "—"} / Ж ${bucket.fat?.toInt() ?: "—"} / У ${bucket.carbs?.toInt() ?: "—"} г",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
@@ -354,7 +383,7 @@ private fun MealDayDetailSheet(
                             )
                         }
                         slotMeals.forEach { meal ->
-                            MealDiaryRowCompact(meal, onEdit = { onEdit(meal) }, onDelete = { onDelete(meal) })
+                            MealDayPreviewRow(meal)
                         }
                     }
                 }
@@ -364,7 +393,7 @@ private fun MealDayDetailSheet(
                 if (other.isNotEmpty()) {
                     Text("Прочее", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     other.forEach { meal ->
-                        MealDiaryRowCompact(meal, onEdit = { onEdit(meal) }, onDelete = { onDelete(meal) })
+                        MealDayPreviewRow(meal)
                     }
                 }
             } else {
@@ -395,5 +424,14 @@ private fun MealDayDetailSheet(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+
+@Composable
+private fun MealDayPreviewRow(meal: MealDto) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(meal.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(meal.calories?.let { "${it.toInt()} ккал" } ?: "— ккал", style = MaterialTheme.typography.labelMedium)
     }
 }

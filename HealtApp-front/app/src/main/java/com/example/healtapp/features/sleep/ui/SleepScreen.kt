@@ -185,7 +185,7 @@ fun SleepScreen(
         ) {
             AppScreen(
                 title = "Сон",
-                subtitle = "Ночи и цель из профиля",
+                centerTitle = true,
                 headerLeading = {
     val accent = com.example.healtapp.core.ui.theme.areaSleepColor()
     Surface(

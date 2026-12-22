@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,10 +48,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.animation.AppAnimations
 import com.example.healtapp.core.ui.animation.AppMotion
@@ -445,31 +449,20 @@ private fun WeeklyMetricTile(
 @Composable
 fun DashboardQuickLinksRow(
     onOpenAi: () -> Unit,
+    onOpenCommunity: () -> Unit,
     onOpenWeeklyReview: () -> Unit = {},
     onOpenInfluenceFactors: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DashboardQuickLinkCard(
-                title = "ИИ-чат",
-                icon = Icons.Filled.AutoAwesome,
-                onClick = onOpenAi,
-                modifier = Modifier.weight(1f),
-            )
-            DashboardQuickLinkCard(
-                title = "Разбор",
-                icon = Icons.Filled.AutoStories,
-                onClick = onOpenWeeklyReview,
-                modifier = Modifier.weight(1f),
-            )
+            DashboardQuickLinkCard("ИИ-чат", Icons.Filled.AutoAwesome, onOpenAi, Modifier.weight(1f))
+            DashboardQuickLinkCard("Сообщество", Icons.Filled.Groups, onOpenCommunity, Modifier.weight(1f))
         }
-        DashboardQuickLinkCard(
-            title = "Что влияет",
-            icon = Icons.Filled.Insights,
-            onClick = onOpenInfluenceFactors,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DashboardQuickLinkCard("Разбор", Icons.Filled.AutoStories, onOpenWeeklyReview, Modifier.weight(1f))
+            DashboardQuickLinkCard("Что влияет", Icons.Filled.Insights, onOpenInfluenceFactors, Modifier.weight(1f))
+        }
     }
 }
 
@@ -480,35 +473,35 @@ private fun DashboardQuickLinkCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    AppCard(modifier = modifier, onClick = onClick, quiet = true) {
+    val titleStyle = MaterialTheme.typography.titleSmall
+    val labelHeight = with(LocalDensity.current) { titleStyle.lineHeight.toDp() * 2f }
+    AppCard(
+        modifier = modifier,
+        onClick = onClick,
+        quiet = true,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+    ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary),
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(20.dp),
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(20.dp))
+            }
+            Box(Modifier.weight(1f).heightIn(min = labelHeight), contentAlignment = Alignment.CenterStart) {
+                Text(
+                    text = title,
+                    style = titleStyle,
+                    fontWeight = FontWeight.SemiBold,
+                    color = contentPrimaryColor(),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = contentPrimaryColor(),
-            )
         }
     }
 }

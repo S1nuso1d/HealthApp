@@ -36,9 +36,9 @@ class HydrationRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun addHydration(amountMl: Int): Result<HydrationDto> {
-        val recordedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
-        val requestDto = CreateHydrationRequestDto(amount_ml = amountMl)
+    override suspend fun addHydration(amountMl: Int, recordTimeIso: String?): Result<HydrationDto> {
+        val recordedAt = recordTimeIso ?: LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
+        val requestDto = CreateHydrationRequestDto(amount_ml = amountMl, record_time = recordTimeIso)
         val requestId = UUID.randomUUID().toString()
         val offlineScope = replayGate.currentScope()
         return runCatching {
@@ -73,11 +73,12 @@ class HydrationRepositoryImpl @Inject constructor(
         id: Int,
         amountMl: Int,
         recordTimeIso: String?,
+        source: String?,
     ): Result<HydrationDto> {
         val requestDto = CreateHydrationRequestDto(
             amount_ml = amountMl,
             record_time = recordTimeIso,
-            source = "manual",
+            source = source,
         )
         val offlineScope = replayGate.currentScope()
         return runCatching {

@@ -158,12 +158,6 @@ fun DashboardClassicScreen(
                             AppMessageBanner(text = message, type = AppMessageType.Success)
                         }
 
-                        DashboardQuickLinksRow(
-                            onOpenAi = onOpenAiAssistant,
-                            onOpenWeeklyReview = onOpenWeeklyReview,
-                            onOpenInfluenceFactors = onOpenInfluenceFactors,
-                        )
-
                         TodayMetricGrid(
                             uiState = uiState,
                             onOpenSleep = onOpenSleep,
@@ -193,11 +187,12 @@ fun DashboardClassicScreen(
                             cyclePhaseTitle = uiState.cyclePhaseTitle,
                         )
 
-                        DashboardVitalsStrip(
-                                heartRateBpm = uiState.heartRateBpm,
-                                spo2Percent = uiState.spo2Percent,
-                                onOpenVitals = onOpenHealthVitals,
-                            )
+                        DashboardQuickLinksRow(
+                            onOpenAi = onOpenAiAssistant,
+                            onOpenCommunity = onOpenTimeline,
+                            onOpenWeeklyReview = onOpenWeeklyReview,
+                            onOpenInfluenceFactors = onOpenInfluenceFactors,
+                        )
 
                         Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
                             Text("Персонально для вас", style = MaterialTheme.typography.titleLarge)
@@ -217,6 +212,12 @@ fun DashboardClassicScreen(
                                 )
                             }
                         }
+
+                        DashboardVitalsStrip(
+                            heartRateBpm = uiState.heartRateBpm,
+                            spo2Percent = uiState.spo2Percent,
+                            onOpenVitals = onOpenHealthVitals,
+                        )
 
                     }
 

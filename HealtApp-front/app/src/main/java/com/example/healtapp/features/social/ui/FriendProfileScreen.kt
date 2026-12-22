@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +66,9 @@ import com.example.healtapp.features.activity.presentation.activityTitleFromApi
 import com.example.healtapp.features.profile.ProfileRus
 import com.example.healtapp.features.social.presentation.FriendProfileUiState
 import com.example.healtapp.features.social.presentation.FriendProfileViewModel
+import com.example.healtapp.features.social.presentation.SocialViewModel
+import com.example.healtapp.features.social.ui.components.CommunityComposeSheet
+import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.features.social.ui.components.CommunityFeedPostCard
 import com.example.healtapp.features.social.ui.components.SocialUserAvatar
 
@@ -72,24 +77,45 @@ private const val TAB_ACTIVITIES = 1
 private const val TAB_ACHIEVEMENTS = 2
 
 @Composable
+fun OwnSocialProfileScreen(
+    onBack: () -> Unit = {},
+    onSelectSocialTab: ((String) -> Unit)? = null,
+    whiteBottomBar: Boolean = false,
+) {
+    FriendProfileScreen(
+        onBack = onBack,
+        onSelectSocialTab = onSelectSocialTab,
+        whiteBottomBar = whiteBottomBar,
+        ownProfile = true,
+    )
+}
+
+@Composable
 fun FriendProfileScreen(
     onBack: () -> Unit = {},
     onSelectSocialTab: ((String) -> Unit)? = null,
     whiteBottomBar: Boolean = false,
+    ownProfile: Boolean = false,
 ) {
     val viewModel: FriendProfileViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(TAB_FEED) }
     var menuOpen by remember { mutableStateOf(false) }
+    var composerOpen by rememberSaveable { mutableStateOf(false) }
     val user = uiState.user
 
-    SocialBottomNavigationLayout(NavRoutes.Friends.route, onSelectSocialTab, whiteBottomBar, navigateSelected = true) {
+    SocialBottomNavigationLayout(
+        if (ownProfile) NavRoutes.OwnSocialProfile.route else NavRoutes.Friends.route,
+        onSelectSocialTab,
+        whiteBottomBar,
+        navigateSelected = !ownProfile,
+    ) {
         AppScreen(
             contentPadding = PaddingValues(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
             extraBottomPadding = LocalSocialBottomBarPadding.current,
-            scrollStateKey = "friend_profile_${user?.user_id ?: 0}_$tab",
+            scrollStateKey = "${if (ownProfile) "own" else "friend"}_profile_${user?.user_id ?: 0}_$tab",
         ) {
-            if (user != null && !user.is_self) {
+            if (!ownProfile && user != null && !user.is_self) {
                 Box(Modifier.fillMaxWidth()) {
                     SocialSectionHeader(
                         title = "Профиль",
@@ -125,11 +151,16 @@ fun FriendProfileScreen(
                     IconButton(onClick = onBack, modifier = Modifier.size(Dimens.MinTouchTarget)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
                     }
-                    Text("Профиль", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(if (ownProfile) "Мой профиль" else "Профиль", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 }
             }
 
-            uiState.error?.let { FeatureInlineNotice(text = it, isError = true) }
+            uiState.error?.let {
+                FeatureInlineNotice(text = it, isError = true)
+                if (ownProfile && user == null) {
+                    AppButton(text = "Повторить", onClick = viewModel::load, isSecondary = true)
+                }
+            }
             uiState.actionMessage?.let { FeatureInlineNotice(text = it) }
 
             if (uiState.isLoading && user == null) {
@@ -145,9 +176,12 @@ fun FriendProfileScreen(
                     FeatureInlineNotice(text = "Вы заблокировали этого пользователя. Его публикации скрыты.")
                 } else {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    FriendProfileTabs(selected = tab, onSelect = { tab = it })
+                    FriendProfileTabs(selected = tab, onSelect = { tab = it }, ownProfile = ownProfile)
                     when (tab) {
-                        TAB_FEED -> FriendProfileFeedTab(uiState)
+                        TAB_FEED -> FriendProfileFeedTab(
+                            uiState,
+                            onCreate = if (ownProfile && user.is_self) ({ composerOpen = true }) else null,
+                        )
                         TAB_ACTIVITIES -> FriendProfileActivitiesTab(uiState.activities)
                         TAB_ACHIEVEMENTS -> FriendProfileAchievementsTab(uiState.achievements)
                     }
@@ -155,12 +189,55 @@ fun FriendProfileScreen(
             }
         }
     }
+    if (ownProfile && user != null && user.is_self && composerOpen) {
+        OwnProfilePostComposer(
+            currentUser = user,
+            onClose = {
+                composerOpen = false
+                viewModel.load()
+            },
+        )
+    }
 }
 
 @Composable
-private fun FriendProfileTabs(selected: Int, onSelect: (Int) -> Unit) {
+private fun OwnProfilePostComposer(currentUser: UserCardDto, onClose: () -> Unit) {
+    val composer: SocialViewModel = hiltViewModel()
+    val state by composer.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var wasVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(composer) { composer.setShowComposeSheet(true) }
+    LaunchedEffect(state.showComposeSheet) {
+        if (state.showComposeSheet) wasVisible = true
+        else if (wasVisible) onClose()
+    }
+    if (!state.showComposeSheet) return
+    CommunityComposeSheet(
+        text = state.newPostText,
+        mediaUri = state.selectedMediaUri,
+        activities = state.linkableActivities,
+        selectedActivityId = state.selectedActivityId,
+        onTextChange = composer::updateNewPostText,
+        onMediaChange = composer::updateSelectedMediaUri,
+        onSelectActivity = composer::selectActivityForPost,
+        onPublish = { composer.publishPost(context) },
+        onDismiss = { composer.setShowComposeSheet(false) },
+        isLoading = state.isLoading,
+        currentUser = currentUser,
+        error = state.error,
+        interactionSettings = state.postInteractions,
+        interactionSettingsSupported = state.feedInteractionSettingsSupported,
+        onCommentsEnabledChange = composer::updatePostCommentsEnabled,
+        onReactionsEnabledChange = composer::updatePostReactionsEnabled,
+        onReactionChoice = composer::togglePostReactionChoice,
+        onResetInteractionSettings = composer::resetPostInteractionSettings,
+    )
+}
+
+@Composable
+private fun FriendProfileTabs(selected: Int, onSelect: (Int) -> Unit, ownProfile: Boolean) {
     val tabs = listOf(
-        Triple(TAB_FEED, "Лента", Icons.Filled.Chat),
+        Triple(TAB_FEED, if (ownProfile) "Публикации" else "Лента", Icons.Filled.Chat),
         Triple(TAB_ACTIVITIES, "Тренировки", Icons.AutoMirrored.Filled.DirectionsWalk),
         Triple(TAB_ACHIEVEMENTS, "Достижения", Icons.Filled.WorkspacePremium),
     )
@@ -209,11 +286,14 @@ private fun FriendProfileTabs(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 @Composable
-private fun FriendProfileFeedTab(uiState: FriendProfileUiState) {
+private fun FriendProfileFeedTab(uiState: FriendProfileUiState, onCreate: (() -> Unit)?) {
+    if (onCreate != null) {
+        AppButton(text = "+ Создать", onClick = onCreate)
+    }
     if (uiState.posts.isEmpty()) {
         EmptyStateCard(
             title = "Пока пусто",
-            text = "Здесь появятся посты пользователя из сообщества.",
+            text = if (onCreate != null) "Создайте первую публикацию для сообщества." else "Здесь появятся посты пользователя из сообщества.",
             icon = Icons.Filled.Chat,
         )
     } else {

@@ -36,4 +36,11 @@ class SocialNavigationTest {
         assertEquals(SocialTabPlan(channel, false), planSocialTab(settings, "timeline", channel))
         assertNull(planSocialTab(channel, settings, "clubs"))
     }
+    @Test fun ownProfileIsTheFourthRootNotASeparateAccount() {
+        val own = NavRoutes.OwnSocialProfile.route
+        assertTrue(own in socialTabRoutes)
+        assertEquals(SocialTabPlan("timeline", false), planSocialTab("timeline", own, null))
+        assertEquals(SocialTabPlan(own, false), planSocialTab(own, "friends", null))
+        assertEquals(SocialTabPlan("clubs", false), planSocialTab(NavRoutes.ClubMembers.route, own, "clubs"))
+    }
 }

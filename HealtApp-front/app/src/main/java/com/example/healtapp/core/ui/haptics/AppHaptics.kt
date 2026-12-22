@@ -13,6 +13,11 @@ class AppHaptics internal constructor(private val perform: (HapticFeedbackType) 
     /** Короткий «тик» — подтверждение нажатия. */
     fun tick() = perform(HapticFeedbackType.TextHandleMove)
 
+    /** Do not emit on initialization/restoration or if a control kept the same value. */
+    fun tickOnSelectionChange(previous: Int?, current: Int, fromInteraction: Boolean = true) {
+        if (fromInteraction && previous != null && previous != current) tick()
+    }
+
     /** Более заметный отклик — достижение цели, завершение действия. */
     fun strong() = perform(HapticFeedbackType.LongPress)
 }

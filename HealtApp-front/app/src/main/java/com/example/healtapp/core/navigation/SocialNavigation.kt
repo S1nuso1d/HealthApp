@@ -1,6 +1,6 @@
 package com.example.healtapp.core.navigation
 
-internal val socialTabRoutes = setOf(NavRoutes.Timeline.route, NavRoutes.Friends.route, NavRoutes.Clubs.route)
+internal val socialTabRoutes = setOf(NavRoutes.Timeline.route, NavRoutes.Friends.route, NavRoutes.Clubs.route, NavRoutes.OwnSocialProfile.route)
 internal val socialDetailRoutes = setOf(NavRoutes.ClubDetail.route, NavRoutes.ClubMembers.route, NavRoutes.ClubSettings.route, NavRoutes.FriendProfile.route)
 internal val socialScreenRoutes = socialTabRoutes + socialDetailRoutes
 

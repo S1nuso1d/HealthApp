@@ -9,9 +9,9 @@ interface HydrationRepository {
 
     suspend fun getTodayHydrationSummary(): Result<HydrationSummaryDto>
 
-    suspend fun addHydration(amountMl: Int): Result<HydrationDto>
+    suspend fun addHydration(amountMl: Int, recordTimeIso: String? = null): Result<HydrationDto>
 
-    suspend fun updateHydration(id: Int, amountMl: Int, recordTimeIso: String?): Result<HydrationDto>
+    suspend fun updateHydration(id: Int, amountMl: Int, recordTimeIso: String?, source: String? = "manual"): Result<HydrationDto>
 
     suspend fun deleteHydration(id: Int): Result<Unit>
 }

@@ -1,24 +1,23 @@
 package com.example.healtapp.features.activity.ui.components
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
-import android.location.LocationManager
+import android.net.Uri
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -33,26 +32,17 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
-/**
- * Carto Voyager — актуальные OSM-данные, привычный стиль.
- * С 2026 нужен бесплатный API-ключ ([BuildConfig.CARTO_API_KEY]);
- * без ключа CDN отдаёт тайлы с водяным знаком «API KEY REQUIRED».
- */
+/** Configured CARTO Voyager; do not request fallback watermark tiles without a key. */
 private fun cartoVoyagerTiles(apiKey: String): OnlineTileSourceBase {
-    val keySuffix = apiKey.trim().takeIf { it.isNotEmpty() }?.let { "?key=$it" }.orEmpty()
+    val keySuffix = "?key=" + Uri.encode(apiKey)
     return object : XYTileSource(
-        if (keySuffix.isEmpty()) "CartoVoyager" else "CartoVoyagerKeyed",
+        "CartoVoyagerKeyed",
         1,
         20,
         256,
         ".png",
-        arrayOf(
-            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://d.basemaps.cartocdn.com/rastertiles/voyager/",
-        ),
-        "© OpenStreetMap, © CARTO",
+        arrayOf("https://basemaps.cartocdn.com/rastertiles/voyager/"),
+        "© OpenStreetMap contributors, © CARTO",
     ) {
         override fun getTileURLString(pMapTileIndex: Long): String {
             val z = MapTileIndex.getZoom(pMapTileIndex)
@@ -72,23 +62,39 @@ fun LiveWorkoutMap(
     followUser: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val apiKey = BuildConfig.CARTO_API_KEY.trim()
+    val track = remember(points) {
+        points.filter { it.lat in -90.0..90.0 && it.lon in -180.0..180.0 }
+    }
+    val currentPoint = track.lastOrNull()?.let { GeoPoint(it.lat, it.lon) }
+        ?: if (previewLat != null && previewLon != null &&
+            previewLat in -90.0..90.0 && previewLon in -180.0..180.0
+        ) GeoPoint(previewLat, previewLon) else null
+    if (apiKey.isEmpty() || currentPoint == null) {
+        OfflineWorkoutRoute(
+            points = track,
+            hasPosition = currentPoint != null,
+            headingDegrees = headingDegrees,
+            hasMapProvider = apiKey.isNotEmpty(),
+            modifier = modifier,
+        )
+        return
+    }
+
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val arrowBitmap = remember { createHeadingArrowBitmap() }
-    val fallbackCenter = remember {
-        lastKnownGeoPoint(context) ?: GeoPoint(55.7558, 37.6173)
-    }
 
     val mapView = remember {
         ensureOsmConfig(context)
         MapView(context).apply {
-            setTileSource(cartoVoyagerTiles(BuildConfig.CARTO_API_KEY))
+            setTileSource(cartoVoyagerTiles(apiKey))
             setMultiTouchControls(true)
             setBuiltInZoomControls(false)
             minZoomLevel = 3.0
             maxZoomLevel = 20.0
             controller.setZoom(16.0)
-            controller.setCenter(fallbackCenter)
+            controller.setCenter(currentPoint)
             isTilesScaledToDpi = true
             invalidate()
         }
@@ -111,47 +117,42 @@ fun LiveWorkoutMap(
         }
     }
 
-    AndroidView(
-        factory = { mapView },
-        modifier = modifier
-            .fillMaxSize()
-            .clip(RoundedCornerShape(22.dp)),
-        update = { map ->
-            val track = points.map { GeoPoint(it.lat, it.lon) }
-            val last = track.lastOrNull()
-                ?: previewLat?.let { lat ->
-                    previewLon?.let { lon -> GeoPoint(lat, lon) }
+    Box(modifier.fillMaxSize().clip(RoundedCornerShape(22.dp))) {
+        AndroidView(
+            factory = { mapView },
+            modifier = Modifier.fillMaxSize(),
+            update = { map ->
+                val geoTrack = track.map { GeoPoint(it.lat, it.lon) }
+                map.overlays.removeAll { it is Polyline || it is Marker }
+
+                if (geoTrack.size >= 2) {
+                    map.overlays.add(
+                        Polyline().apply {
+                            setPoints(geoTrack)
+                            outlinePaint.strokeWidth = 14f
+                            outlinePaint.color = 0xFF1FA97A.toInt()
+                        },
+                    )
                 }
-                ?: fallbackCenter
 
-            map.overlays.removeAll { it is Polyline || it is Marker }
-
-            if (track.size >= 2) {
                 map.overlays.add(
-                    Polyline().apply {
-                        setPoints(track)
-                        outlinePaint.strokeWidth = 14f
-                        outlinePaint.color = 0xFF1FA97A.toInt()
+                    Marker(map).apply {
+                        position = currentPoint
+                        setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                        icon = android.graphics.drawable.BitmapDrawable(context.resources, arrowBitmap)
+                        setFlat(true)
+                        rotation = headingDegrees ?: 0f
+                        title = "Вы"
                     },
                 )
-            }
-
-            map.overlays.add(
-                Marker(map).apply {
-                    position = last
-                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
-                    icon = android.graphics.drawable.BitmapDrawable(context.resources, arrowBitmap)
-                    setFlat(true)
-                    rotation = headingDegrees ?: 0f
-                    title = "Вы"
-                },
-            )
-            if (followUser) {
-                map.controller.setCenter(last)
-            }
-            map.invalidate()
-        },
-    )
+                if (followUser) {
+                    map.controller.setCenter(currentPoint)
+                }
+                map.invalidate()
+            },
+        )
+        WorkoutMapCaption("© OpenStreetMap contributors, © CARTO", Modifier.align(Alignment.TopCenter))
+    }
 }
 
 private fun ensureOsmConfig(context: Context) {
@@ -165,40 +166,6 @@ private fun ensureOsmConfig(context: Context) {
     cfg.osmdroidTileCache = context.cacheDir.resolve("osmdroid/tiles")
     cfg.tileDownloadThreads = 4
     cfg.tileDownloadMaxQueueSize = 40
-    // Сбрасываем кэш без ключа / старые Esri-тайлы, чтобы не залипал водяной знак.
-    runCatching {
-        val tiles = context.cacheDir.resolve("osmdroid/tiles")
-        tiles.listFiles()?.forEach { dir ->
-            if (!dir.isDirectory) return@forEach
-            val name = dir.name
-            val drop = name.contains("Esri", ignoreCase = true) ||
-                name.contains("OSM", ignoreCase = true) ||
-                (name.contains("Carto", ignoreCase = true) &&
-                    BuildConfig.CARTO_API_KEY.isNotBlank() &&
-                    !name.contains("Keyed", ignoreCase = true))
-            if (drop) dir.deleteRecursively()
-        }
-    }
-}
-
-private fun lastKnownGeoPoint(context: Context): GeoPoint? {
-    val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-    val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
-    if (fine != PackageManager.PERMISSION_GRANTED && coarse != PackageManager.PERMISSION_GRANTED) {
-        return null
-    }
-    val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-    val providers = listOf(
-        LocationManager.GPS_PROVIDER,
-        LocationManager.NETWORK_PROVIDER,
-        LocationManager.PASSIVE_PROVIDER,
-    )
-    var best: android.location.Location? = null
-    for (provider in providers) {
-        val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
-        if (best == null || loc.time > best.time) best = loc
-    }
-    return best?.let { GeoPoint(it.latitude, it.longitude) }
 }
 
 private fun createHeadingArrowBitmap(): Bitmap {

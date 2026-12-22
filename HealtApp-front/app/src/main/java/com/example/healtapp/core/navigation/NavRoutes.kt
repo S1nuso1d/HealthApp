@@ -34,6 +34,7 @@ sealed class NavRoute(val route: String) {
     data object AiAssistant : NavRoute("ai_assistant")
     data object Achievements : NavRoute("achievements")
     data object Friends : NavRoute("friends")
+    data object OwnSocialProfile : NavRoute("own_social_profile")
     data object FriendProfile : NavRoute("friend_profile/{userId}") {
         fun route(userId: Int) = "friend_profile/$userId"
     }
@@ -89,6 +90,7 @@ object NavRoutes {
     val Achievements = NavRoute.Achievements
     val Friends = NavRoute.Friends
     val FriendProfile = NavRoute.FriendProfile
+    val OwnSocialProfile = NavRoute.OwnSocialProfile
     val Cycle = NavRoute.Cycle
     val Pills = NavRoute.Pills
     val Fasting = NavRoute.Fasting

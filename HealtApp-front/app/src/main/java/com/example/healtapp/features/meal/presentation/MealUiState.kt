@@ -31,6 +31,8 @@ data class MealUiState(
 
     val todayMeal: MealDto? = null,
     val mealHistory: List<MealDto> = emptyList(),
+    val mealHistoryLoaded: Boolean = false,
+    val mealHistoryLoadError: String? = null,
     val savedDishes: List<SavedDishDto> = emptyList(),
 
     val caloriesTarget: Int = defaultTargets.calories,

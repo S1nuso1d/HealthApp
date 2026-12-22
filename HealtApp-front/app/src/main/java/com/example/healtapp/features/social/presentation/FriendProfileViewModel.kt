@@ -4,6 +4,8 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.UserFacingMessages
+import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.data.preferences.TokenStorage
 import com.example.healtapp.data.network.dto.social.FriendAchievementDto
 import com.example.healtapp.data.network.dto.social.FriendActivityDto
@@ -14,8 +16,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import javax.inject.Inject
 import retrofit2.HttpException
 
@@ -36,7 +42,11 @@ class FriendProfileViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: SocialRepository,
     private val tokenStorage: TokenStorage,
+    private val replayGate: OfflineReplayGate,
 ) : ViewModel() {
+
+    private val ownProfile = !savedStateHandle.contains("userId")
+    private var loadJob: Job? = null
 
     private val userId: Int =
         savedStateHandle.get<Int>("userId")
@@ -47,20 +57,47 @@ class FriendProfileViewModel @Inject constructor(
     val uiState: StateFlow<FriendProfileUiState> = _uiState.asStateFlow()
 
     init {
-        load()
+        if (ownProfile) {
+            viewModelScope.launch {
+                tokenStorage.tokenFlow().map { replayGate.currentScope() }.distinctUntilChanged().collect { scope ->
+                    val owner = scope?.userId
+                    if (_uiState.value.user?.user_id != owner) _uiState.value = FriendProfileUiState()
+                    load()
+                }
+            }
+            viewModelScope.launch { AppRefreshBus.events.collect { load() } }
+        } else {
+            load()
+        }
     }
 
     fun load() {
-        viewModelScope.launch {
-            if (userId <= 0) {
-                _uiState.update {
-                    it.copy(isLoading = false, error = "Некорректный профиль")
-                }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val scope = if (ownProfile) replayGate.currentScope() else null
+            val target = if (ownProfile) scope?.userId ?: 0 else userId
+            if (target <= 0) {
+                val error = if (ownProfile) "Войдите в HealthApp, чтобы открыть свой профиль." else "Некорректный профиль"
+                _uiState.value = FriendProfileUiState(isLoading = false, error = error)
                 return@launch
             }
-            _uiState.update { it.copy(isLoading = true, error = null) }
-            repository.getUserProfile(userId)
+            _uiState.update {
+                if (ownProfile && it.user?.user_id != target) FriendProfileUiState()
+                else it.copy(isLoading = true, error = null)
+            }
+            val result = repository.getUserProfile(target)
+            val sameSession = !ownProfile || replayGate.currentScope() == scope
+            ensureActive()
+            if (!sameSession) {
+                _uiState.value = FriendProfileUiState(isLoading = false, error = "Аккаунт изменился. Повторите загрузку.")
+                return@launch
+            }
+            result
                 .onSuccess { dto ->
+                    if (ownProfile && (!dto.user.is_self || dto.user.user_id != target)) {
+                        _uiState.value = FriendProfileUiState(isLoading = false, error = "Не удалось подтвердить текущий аккаунт. Повторите загрузку.")
+                        return@onSuccess
+                    }
                     _uiState.value = FriendProfileUiState(
                         isLoading = false,
                         user = dto.user,
@@ -72,6 +109,7 @@ class FriendProfileViewModel @Inject constructor(
                     )
                 }
                 .onFailure { e ->
+                    ensureActive()
                     _uiState.update {
                         it.copy(
                             isLoading = false,

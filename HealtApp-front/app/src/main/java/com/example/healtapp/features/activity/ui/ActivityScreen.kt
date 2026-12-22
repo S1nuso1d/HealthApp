@@ -216,7 +216,6 @@ private fun ActivityScreenBody(
         ) {
             AppScreen(
                 title = "Активность",
-                subtitle = "Шаги, неделя и тренировки",
                 headerLeading = {
                     Box {
                         IconButton(

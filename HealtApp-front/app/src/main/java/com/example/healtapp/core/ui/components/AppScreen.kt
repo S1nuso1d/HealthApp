@@ -45,6 +45,7 @@ fun AppScreen(
     /** Доп. отступ в конце прокручиваемого контента (например под FAB). */
     extraBottomPadding: Dp = 0.dp,
     onScrollOffsetChanged: ((Int) -> Unit)? = null,
+    centerTitle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val floatingNavPadding = LocalFloatingNavPadding.current
@@ -87,6 +88,7 @@ fun AppScreen(
                     leadingContent = headerLeading,
                     onLeadingClick = onHeaderLeadingClick,
                     onBackClick = onNavigateBack,
+                    centerTitle = centerTitle,
                 )
             }
             content()

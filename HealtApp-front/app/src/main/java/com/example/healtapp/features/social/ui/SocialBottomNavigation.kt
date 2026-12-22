@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DynamicFeed
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -26,6 +27,7 @@ private val socialBottomNavItems = listOf(
     BottomNavItem(NavRoutes.Timeline.route, "Лента", Icons.Filled.DynamicFeed),
     BottomNavItem(NavRoutes.Friends.route, "Друзья", Icons.Filled.Group),
     BottomNavItem(NavRoutes.Clubs.route, "Каналы", Icons.Filled.Forum),
+    BottomNavItem(NavRoutes.OwnSocialProfile.route, "Профиль", Icons.Filled.Person),
 )
 
 @Composable

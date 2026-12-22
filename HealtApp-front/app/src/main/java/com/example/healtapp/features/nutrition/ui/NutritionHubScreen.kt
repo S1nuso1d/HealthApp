@@ -84,7 +84,7 @@ fun NutritionHubScreen(
     }
 
     val (title, subtitle, icon) = when (tab) {
-        0 -> Triple("Питание", "КБЖУ и приёмы пищи", Icons.Filled.Restaurant)
+        0 -> Triple("Питание", null, Icons.Filled.Restaurant)
         1 -> Triple("Мои блюда", "Собрать блюдо из продуктов", Icons.Filled.MenuBook)
         2 -> Triple("Вода", "Гидратация за сегодня", Icons.Filled.WaterDrop)
         else -> Triple("Голодание", "Интервалы 16/8, 18/6, 20/4", Icons.Filled.Timer)

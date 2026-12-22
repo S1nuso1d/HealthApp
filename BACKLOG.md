@@ -117,3 +117,6 @@
 - [x] Iteration 18: channel and friend detail UI plus social navigation and stack policy regression tests.
 
 - [x] Iteration 19: channel members/settings routes, single-row friend tabs, safe new-channel form and alphabetic avatar fallback.
+
+- [x] Iteration 20: dashboard layout, own social profile, dated food/water UI, haptic selectors and honest map fallback.
+- [ ] Configure a valid CARTO key or explicitly choose another tile provider with compliant license, attribution, privacy and production capacity; live map acceptance remains open.

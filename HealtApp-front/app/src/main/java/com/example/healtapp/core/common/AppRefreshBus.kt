@@ -16,6 +16,15 @@ object AppRefreshBus {
 
     val events: SharedFlow<Unit> = _events
 
+    // Separate avatar cache revision; ordinary diary refreshes must not invalidate images.
+    private val _avatarRevision = MutableStateFlow(System.currentTimeMillis())
+    val avatarRevision: StateFlow<Long> = _avatarRevision
+
+    fun notifyAvatarChanged() {
+        _avatarRevision.value = maxOf(System.currentTimeMillis(), _avatarRevision.value + 1)
+        notifyDataChanged()
+    }
+
     private val _sessionExpired = MutableSharedFlow<Unit>(
         replay = 0,
         extraBufferCapacity = 1,

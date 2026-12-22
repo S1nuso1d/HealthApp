@@ -246,6 +246,7 @@ class ProfileEditViewModel @Inject constructor(
                     success = "Фото профиля обновлено",
                     error = null,
                 )
+                    AppRefreshBus.notifyAvatarChanged()
             }.onFailure { t ->
                 _uiState.value = _uiState.value.copy(
                     isUploadingAvatar = false,
@@ -269,6 +270,7 @@ class ProfileEditViewModel @Inject constructor(
                     success = "Фото профиля удалено",
                     error = null,
                 )
+                    AppRefreshBus.notifyAvatarChanged()
             }.onFailure { t ->
                 _uiState.value = _uiState.value.copy(
                     isUploadingAvatar = false,

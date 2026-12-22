@@ -69,7 +69,7 @@ val termsOfServiceUrl = localProperties.getProperty(
     "https://healthapp.app/legal/terms",
 )
 val sentryDsn = localProperties.getProperty("SENTRY_DSN", "")
-/** Бесплатный ключ: https://carto.com/basemaps/apikey/ — без него Carto рисует водяной знак. */
+/** Optional CARTO key. Without it workouts display a local GPS route instead of requesting map tiles. */
 val cartoApiKey = localProperties.getProperty("CARTO_API_KEY", "")
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")

@@ -1,6 +1,19 @@
 package com.example.healtapp.features.meal.ui
 
 import android.Manifest
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.stringResource
+import com.example.healtapp.R
+import com.example.healtapp.core.common.LocaleRu
+import com.example.healtapp.data.preferences.GentleMode
+import com.example.healtapp.features.hydration.ui.components.NutritionDiaryWater
+import com.example.healtapp.features.nutrition.presentation.nutritionHistoryMayBeIncomplete
+import com.example.healtapp.features.nutrition.presentation.nutritionMetricTotal
+import com.example.healtapp.features.nutrition.presentation.nutritionRecordDate
+import com.example.healtapp.features.nutrition.presentation.nutritionRecordTime
+import java.time.format.DateTimeFormatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -121,7 +134,32 @@ private fun MealTabContentBody(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val today = LocalDate.now()
+    var diaryDateKey by rememberSaveable { mutableStateOf(today.toString()) }
+    var expandedDay by rememberSaveable { mutableStateOf(false) }
+    var expansionRevision by rememberSaveable { mutableStateOf(0) }
+    val diaryDate = LocalDate.parse(diaryDateKey).coerceAtMost(today)
+    val todaySelected = diaryDate == today
+    val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
+    val showDatedWater = !todaySelected || expandedDay
+
+    fun selectDiaryDate(date: LocalDate, expand: Boolean = false) {
+        if (date.isAfter(today) || (date == diaryDate && !expand && !expandedDay)) return
+        diaryDateKey = date.toString()
+        expandedDay = expand
+        expansionRevision++
+    }
     var showSearchSheet by remember { mutableStateOf(false) }
+    var writeMealDate by remember { mutableStateOf(diaryDate) }
+    var writeWaterDate by remember { mutableStateOf<LocalDate?>(null) }
+    var pendingDatedWater by remember(diaryDate) { mutableStateOf(0) }
+    LaunchedEffect(showDatedWater) {
+        if (showDatedWater) water.loadDiaryHistory()
+    }
+    LaunchedEffect(diaryDate, showDatedWater, hydration.pendingWater, hydration.diaryPendingRevision) {
+        if (showDatedWater) pendingDatedWater = water.pendingDiaryWater(diaryDate)
+    }
+
     var activeSlotLabel by remember { mutableStateOf("Завтрак") }
     var showBarcodeScanner by remember { mutableStateOf(false) }
     var showTargetsSheet by remember { mutableStateOf(false) }
@@ -146,6 +184,7 @@ private fun MealTabContentBody(
         showBarcodeScanner = true
     }
     var coverPhotoTargetApi by remember { mutableStateOf<String?>(null) }
+    var coverPhotoTargetDate by remember { mutableStateOf<String?>(null) }
     var coverPhotosTick by remember { mutableStateOf(0) }
     var pendingCoverCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showCoverSourceDialog by remember { mutableStateOf(false) }
@@ -153,9 +192,11 @@ private fun MealTabContentBody(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
         val api = coverPhotoTargetApi
+        val date = coverPhotoTargetDate
         coverPhotoTargetApi = null
-        if (uri != null && api != null) {
-            MealSlotPhotoStore.persistFromUri(context, LocalDate.now().toString(), api, uri)
+        coverPhotoTargetDate = null
+        if (uri != null && api != null && date != null) {
+            MealSlotPhotoStore.persistFromUri(context, date, api, uri)
             coverPhotosTick++
         }
     }
@@ -163,11 +204,13 @@ private fun MealTabContentBody(
         ActivityResultContracts.TakePicture(),
     ) { ok ->
         val api = coverPhotoTargetApi
+        val date = coverPhotoTargetDate
         val uri = pendingCoverCameraUri
         coverPhotoTargetApi = null
+        coverPhotoTargetDate = null
         pendingCoverCameraUri = null
-        if (ok && uri != null && api != null) {
-            MealSlotPhotoStore.persistFromUri(context, LocalDate.now().toString(), api, uri)
+        if (ok && uri != null && api != null && date != null) {
+            MealSlotPhotoStore.persistFromUri(context, date, api, uri)
             coverPhotosTick++
         }
     }
@@ -177,6 +220,8 @@ private fun MealTabContentBody(
         if (openFoodCamera && !launchedFoodCamera) {
             launchedFoodCamera = true
             requestFoodPhoto = true
+            writeMealDate = today
+            selectDiaryDate(today)
             activeSlotLabel = "Перекус"
             mealViewModel.focusMealSlot("Перекус")
             showSearchSheet = true
@@ -190,11 +235,18 @@ private fun MealTabContentBody(
         }
     }
 
-    val todayKey = LocalDate.now().toString()
-    val todayMeals = remember(mealUiState.mealHistory) {
-        mealUiState.mealHistory
-            .filter { it.meal_time.take(10) == todayKey }
-            .sortedBy { it.meal_time }
+    BackHandler(
+        enabled = (!todaySelected || expandedDay) && !showSearchSheet && !hydration.showAmountWheel &&
+            mealToEdit == null && mealToDelete == null && !showTargetsSheet && !showCoverSourceDialog,
+    ) { selectDiaryDate(today) }
+
+    val selectedMeals = remember(mealUiState.mealHistory, diaryDate) {
+        mealUiState.mealHistory.filter { nutritionRecordDate(it.meal_time) == diaryDate }
+            .sortedBy { nutritionRecordTime(it.meal_time) }
+    }
+    fun openWaterForDay() {
+        writeWaterDate = diaryDate
+        water.setAmountWheelVisible(true)
     }
     val editMeal: (MealDto) -> Unit = { meal ->
         mealToEdit = meal
@@ -258,11 +310,33 @@ private fun MealTabContentBody(
         MealDiaryCalendar(
             meals = mealUiState.mealHistory,
             photoTick = coverPhotosTick,
-            target = mealUiState.caloriesTarget,
-            onEdit = editMeal,
-            onDelete = { mealToDelete = it },
+            target = if (gentle) 0 else mealUiState.caloriesTarget,
+            selectedDate = diaryDate,
+            onSelectDate = { selectDiaryDate(it) },
+            onEditDate = { selectDiaryDate(it, expand = true) },
         )
-        MealNutritionSummaryCard(
+        if (!todaySelected || expandedDay) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(
+                    diaryDate.format(DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                TextButton(onClick = { selectDiaryDate(today) }) {
+                    Text(if (todaySelected) "Готово" else "Сегодня")
+                }
+            }
+        }
+        if (!todaySelected) {
+            Text("Новые записи: завтрак — 08:00, обед — 13:00, перекус — 16:00, ужин — 19:00. Вода — по текущему времени на выбранную дату.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            val incomplete = remember(mealUiState.mealHistory, diaryDate) {
+                nutritionHistoryMayBeIncomplete(diaryDate, mealUiState.mealHistory.map { it.meal_time })
+            }
+            HistoricalMealSummary(selectedMeals, mealUiState.isLoading, mealUiState.mealHistoryLoaded,
+                incomplete, mealUiState.mealHistoryLoadError, gentle)
+        }
+        if (todaySelected) MealNutritionSummaryCard(
             caloriesConsumed = mealUiState.dayCaloriesTotal,
             caloriesTarget = mealUiState.caloriesTarget,
             proteinConsumed = mealUiState.dayProteinTotal,
@@ -284,18 +358,32 @@ private fun MealTabContentBody(
             },
         )
 
-        com.example.healtapp.features.hydration.ui.components.NutritionWaterCard(
-            state = hydration,
-            onChoose = { water.setAmountWheelVisible(true) },
-        )
+        if (showDatedWater) {
+            NutritionDiaryWater(
+                date = diaryDate,
+                today = today,
+                state = hydration,
+                pendingMl = pendingDatedWater,
+                onAdd = ::openWaterForDay,
+                onRetry = { water.loadDiaryHistory(force = true) },
+                onEdit = { record, amount, onSuccess ->
+                    water.saveDiaryWaterRecord(record, diaryDate, amount, onSuccess)
+                },
+                onClearError = water::clearDiaryWaterError,
+            )
+        } else {
+            com.example.healtapp.features.hydration.ui.components.NutritionWaterCard(
+                state = hydration, onChoose = ::openWaterForDay,
+            )
+        }
         com.example.healtapp.features.hydration.ui.components.WaterAmountWheelSheet(
             visible = hydration.showAmountWheel,
             saving = hydration.savingWater,
             error = hydration.waterSaveError,
             onDismiss = { water.setAmountWheelVisible(false) },
-            onConfirm = water::addWater,
+            onConfirm = { amount -> writeWaterDate?.let { water.addWaterForDiaryDate(amount, it) } },
         )
-        AppCard(onClick = onOpenPlanner) {
+        if (todaySelected && !expandedDay) AppCard(onClick = onOpenPlanner) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
@@ -318,26 +406,29 @@ private fun MealTabContentBody(
         }
 
         SectionHeader(title = "Дневник питания")
-        mealTypeOrder.forEach { (apiType, titleRu) ->
-                val block = todayMeals.filter { it.meal_type.equals(apiType, ignoreCase = true) }
-                val coverUri = remember(todayKey, apiType, coverPhotosTick) {
-                    MealSlotPhotoStore.get(context, todayKey, apiType)
+        key(diaryDate, expansionRevision) {
+            mealTypeOrder.forEach { (apiType, titleRu) ->
+                val block = selectedMeals.filter { it.meal_type.equals(apiType, ignoreCase = true) }
+                val coverUri = remember(diaryDate, apiType, coverPhotosTick) {
+                    MealSlotPhotoStore.get(context, diaryDate.toString(), apiType)
                 }
                 MealSlotSection(
                     titleRu = titleRu,
                     meals = block,
                     timeHint = slotTimeHint(apiType, block),
-                    initiallyExpanded = false,
+                    initiallyExpanded = expandedDay || (!todaySelected && block.isNotEmpty()),
                     coverPhotoUri = coverUri,
                     onPickCoverPhoto = {
                         coverPhotoTargetApi = apiType
+                        coverPhotoTargetDate = diaryDate.toString()
                         showCoverSourceDialog = true
                     },
                     onClearCoverPhoto = {
-                        MealSlotPhotoStore.clear(context, todayKey, apiType)
+                        MealSlotPhotoStore.clear(context, diaryDate.toString(), apiType)
                         coverPhotosTick++
                     },
                     onAdd = {
+                        writeMealDate = diaryDate
                         activeSlotLabel = titleRu
                         mealViewModel.focusMealSlot(titleRu)
                         showSearchSheet = true
@@ -347,15 +438,16 @@ private fun MealTabContentBody(
                 )
             }
 
-            val otherToday = todayMeals.filter { meal ->
+            val otherMeals = selectedMeals.filter { meal ->
                 meal.meal_type.lowercase() !in diarySlotApiTypes
             }
-            if (otherToday.isNotEmpty()) {
+            if (otherMeals.isNotEmpty()) {
                 MealSlotSection(
                     titleRu = "Прочее",
-                    meals = otherToday,
-                    initiallyExpanded = false,
+                    meals = otherMeals,
+                    initiallyExpanded = expandedDay || !todaySelected,
                     onAdd = {
+                        writeMealDate = diaryDate
                         activeSlotLabel = "Перекус"
                         mealViewModel.focusMealSlot("Перекус")
                         showSearchSheet = true
@@ -365,6 +457,7 @@ private fun MealTabContentBody(
                 )
             }
 
+        }
     }
 
     val matchingSavedDishes = remember(mealUiState.foodSearchQuery, mealUiState.savedDishes) {
@@ -411,7 +504,7 @@ private fun MealTabContentBody(
         onSelectServing = mealViewModel::selectServing,
         onMultiplierChange = mealViewModel::updatePortionMultiplier,
         onAddToDiary = {
-            mealViewModel.addSelectedFoodToDiary {
+            mealViewModel.addSelectedFoodToDiary(writeMealDate) {
                 showSearchSheet = false
             }
         },
@@ -441,6 +534,7 @@ private fun MealTabContentBody(
             onDismissRequest = {
                 showCoverSourceDialog = false
                 coverPhotoTargetApi = null
+                coverPhotoTargetDate = null
             },
             title = { Text("Фото приёма пищи") },
             text = { Text("Добавьте обложку к завтраку, обеду или ужину — как к тренировке.") },
@@ -574,12 +668,51 @@ private fun MealTabContentBody(
                 mealSlotLabel = activeSlotLabel,
                 onDismiss = { savedDishToApply = null },
                 onConfirm = { adjusted, _ ->
-                    mealViewModel.addSavedDishToDiaryFromIngredients(dish.name, activeSlotLabel, adjusted) {
+                    mealViewModel.addSavedDishToDiaryFromIngredients(dish.name, activeSlotLabel, adjusted, date = writeMealDate) {
                         savedDishToApply = null
                         showSearchSheet = false
                     }
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun HistoricalMealSummary(
+    meals: List<MealDto>,
+    loading: Boolean,
+    loaded: Boolean,
+    incomplete: Boolean,
+    loadError: String?,
+    gentle: Boolean,
+) {
+    AppCard {
+        Text("КБЖУ за день", style = MaterialTheme.typography.titleMedium)
+        if (gentle) {
+            Text(stringResource(R.string.gentle_meals_hidden), style = MaterialTheme.typography.bodySmall)
+        } else if (incomplete || !loaded || meals.isEmpty()) {
+            Text(
+                when {
+                    incomplete -> "За эту дату загружена не вся история. Итоги недоступны."
+                    loadError != null -> loadError
+                    loading || !loaded -> "Загружаем записи…"
+                    else -> "Записей нет"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            fun total(values: List<Float?>): String =
+                nutritionMetricTotal(values)?.let { "%.0f".format(it) } ?: "—"
+
+            Text("${total(meals.map { it.calories })} ккал", style = MaterialTheme.typography.titleLarge)
+            Text("Б ${total(meals.map { it.protein_g })} · Ж ${total(meals.map { it.fat_g })} · У ${total(meals.map { it.carbs_g })} г",
+                style = MaterialTheme.typography.bodyMedium)
+            if (meals.any { it.calories == null || it.protein_g == null || it.fat_g == null || it.carbs_g == null }) {
+                Text("Некоторые показатели не заполнены; для них сумма недоступна.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
