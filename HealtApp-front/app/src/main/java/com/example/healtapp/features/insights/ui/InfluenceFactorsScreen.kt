@@ -38,6 +38,7 @@ import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.EmptyStateCard
 import com.example.healtapp.core.ui.components.ErrorStateView
 import com.example.healtapp.core.ui.components.FeatureScreenShell
+import com.example.healtapp.core.ui.components.FeatureSectionTitle
 import com.example.healtapp.core.ui.components.LoadingView
 import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
@@ -55,8 +56,8 @@ fun InfluenceFactorsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     FeatureScreenShell(
-        title = "Что на тебя влияет",
-        subtitle = "Закономерности из дневника за две недели",
+        title = "Связи в записях",
+        subtitle = "Наблюдения из дневника, не медицинский вывод",
         icon = Icons.Filled.Insights,
         onBack = onBack,
         scrollStateKey = "influence_factors",
@@ -92,6 +93,9 @@ fun InfluenceFactorsScreen(
                 }
             }
         }
+        if (uiState.data != null) {
+            FeatureSectionTitle(title = "Наблюдения", subtitle = "Совпадение не доказывает причину")
+        }
         HoursBeforeSleepCard(buckets = uiState.circadian?.hoursBeforeSleep.orEmpty())
         RecentExperimentsCard(items = uiState.recentExperiments)
         when {
@@ -102,7 +106,7 @@ fun InfluenceFactorsScreen(
             uiState.data?.hasEnoughData != true -> EmptyStateCard(
                 title = "Пока мало записей",
                 text = uiState.data?.message
-                    ?: "Нужно хотя бы две недели записей сна, еды и воды.",
+                    ?: "Нужно больше записей сна, еды и воды, чтобы увидеть возможные связи.",
                 icon = Icons.Filled.Insights,
             )
             uiState.data?.factors.isNullOrEmpty() -> EmptyStateCard(
@@ -155,23 +159,28 @@ private fun InfluenceFactorCard(
                 )
             }
             Text(
-                text = stringResource(R.string.influence_affects, factor.affectsMetricTitle ?: "самочувствие"),
+                text = "Связано с показателем: ${factor.affectsMetricTitle ?: "самочувствие"}",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Уверенность словами, а не «87,3%»: честнее и понятнее
-            val level = ConfidenceWords.level(factor.confidence)
-            ConfidenceMeter(
-                level = level,
-                caption = stringResource(
-                    when (level) {
-                        1 -> R.string.confidence_1
-                        2 -> R.string.confidence_2
-                        3 -> R.string.confidence_3
-                        else -> R.string.confidence_4
-                    },
-                ),
-            )
+            val certainty = factor.confidence?.takeIf { it.isFinite() && it in 0.0..1.0 }
+            if (certainty == null) {
+                Text("Уверенность не оценена", style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val level = ConfidenceWords.level(certainty)
+                ConfidenceMeter(
+                    level = level,
+                    caption = stringResource(
+                        when (level) {
+                            1 -> R.string.confidence_1
+                            2 -> R.string.confidence_2
+                            3 -> R.string.confidence_3
+                            else -> R.string.confidence_4
+                        },
+                    ),
+                )
+            }
             if (comparison != null) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -215,7 +224,7 @@ private fun InfluenceFactorCard(
     }
 }
 
-/** «Как мы это узнали»: сколько дней сравнили, насколько это похоже на случайность, разброс разницы. */
+/** Основание наблюдения: объём групп и разброс разницы. */
 @Composable
 private fun EvidenceDetails(comparison: InfluenceComparisonDto) {
     val ru = Locale.forLanguageTag("ru")
@@ -226,15 +235,12 @@ private fun EvidenceDetails(comparison: InfluenceComparisonDto) {
         modifier = Modifier.animateContentSize(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        ConfidenceWords.luckChance(comparison.pValue)?.let { chance ->
-            Text(stringResource(R.string.evidence_luck, chance), style = MaterialTheme.typography.bodyMedium)
-        }
-        val withValue = comparison.withFactorValue
-        val withoutValue = comparison.withoutFactorValue
+        val withValue = comparison.withFactorValue?.takeIf { it.isFinite() }
+        val withoutValue = comparison.withoutFactorValue?.takeIf { it.isFinite() }
         if (withValue != null && withoutValue != null) {
             val diff = withValue - withoutValue
-            val low = comparison.ciLow
-            val high = comparison.ciHigh
+            val low = comparison.ciLow?.takeIf { it.isFinite() }
+            val high = comparison.ciHigh?.takeIf { it.isFinite() }
             Text(
                 text = if (low != null && high != null) {
                     stringResource(R.string.evidence_shift, fmt(diff), fmt(low), fmt(high))
@@ -267,7 +273,7 @@ private fun ComparisonCell(
 ) {
     Column(modifier = modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        val formatted = value?.let { v ->
+        val formatted = value?.takeIf { it.isFinite() }?.let { v ->
             val number = if (v % 1.0 == 0.0) v.toInt().toString() else "%.1f".format(v)
             if (unit.isNullOrBlank()) number else "$number $unit"
         } ?: "—"

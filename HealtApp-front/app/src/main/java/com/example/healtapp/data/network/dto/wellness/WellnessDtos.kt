@@ -133,7 +133,28 @@ data class AnalyticsTrendsDto(
     @SerializedName("steps_delta_vs_prev") val stepsDeltaVsPrev: Float? = null,
     @SerializedName("goals_met_days") val goalsMetDays: Int = 0,
     @SerializedName("days_with_data") val daysWithData: Int = 0,
+    val coverage: AnalyticsCoverageDto? = null,
 )
+
+data class AnalyticsCoverageDto(
+    @SerializedName("current_start_date") val currentStartDate: String? = null,
+    @SerializedName("current_end_date") val currentEndDate: String? = null,
+    @SerializedName("previous_start_date") val previousStartDate: String? = null,
+    @SerializedName("previous_end_date") val previousEndDate: String? = null,
+    @SerializedName("period_days") val periodDays: Int? = null,
+    @SerializedName("min_recorded_days") val minRecordedDays: Int? = null,
+    val metrics: List<AnalyticsCoverageMetricDto>? = null,
+)
+
+data class AnalyticsCoverageMetricDto(
+    val metric: String? = null,
+    @SerializedName("current_recorded_days") val currentRecordedDays: Int? = null,
+    @SerializedName("previous_recorded_days") val previousRecordedDays: Int? = null,
+    @SerializedName("current_average") val currentAverage: Double? = null,
+    @SerializedName("previous_average") val previousAverage: Double? = null,
+    val delta: Double? = null,
+)
+
 
 data class AnalyticsResponseDto(
     val meta: AnalyticsMetaDto,
