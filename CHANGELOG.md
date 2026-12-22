@@ -53,3 +53,9 @@
 - Weekly real trends and zero observed steps; stable analytics run ordering; reject reversed cycle, invalid pills, duplicate polls and blank saved dishes; delete only own feed-post related rows with parent.
 - Secure 422 without raw input/exception context; clear 503 for disabled AI, sanitized FatSecret failures and validated inputs, no third-party secrets in responses.
 - Expanded HTTP matrix and verified QA APK/server (350 backend, 99 Android; 172/172 HTTP routes; 169 also rejection). No production changes.
+
+## Unreleased — approved UX/PROD iteration 5
+- Stable nutrition search/retry/scroll and per-field inputs; sleep interval dates; system notification permission, recoverable profile drafts and truthful weight observation labels.
+- Shared reduced motion and error/loading accessibility, safe sheets; no Home reorganization.
+- Deterministic owner-scoped recommendation evidence/refusal; optional consented 4-field aggregate wording with only approved A/B choices and fallback.
+- M04 default-off integration and explicit owner confirmation/revocation; actual versioned recipe, portion preview and complete-data-only atomic diary import. No unknown-as-zero, no real HealthApp data sent to Receptoria, no production deployment.

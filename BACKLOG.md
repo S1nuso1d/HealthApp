@@ -56,3 +56,12 @@
 - [ ] Remaining physical acceptance: each route and field (full positive/negative, journal reread, offline reconnect, empty/large font/dark/TalkBack, local-only camera/barcode/pills/fasting; actual provider, device permissions). Live BLE visibility/authorized sync, actual HC-source account consent. See explicit NOT_RUN entries in ITERATION_4_DEVICE_QA.md.
 - [ ] Historical FK orphans still block real DB upgrade; new feed deletion no longer creates dependent orphans. Activity/hydration row/receipt atomicity, production PostgreSQL concurrency and measured data validation still separate. Retain backup/migration approval gate.
 - [ ] Review 15 small UX and 15 strategic suggestions; prioritize data integrity/trust, then evidence-first user insights. Do not silently change agreed Home or M04 contract.
+
+## Iteration 5 — approved eleven items
+- [x] UX-04,05,07,09,12,13,14 implemented and Android automated regression.
+- [x] PROD-05 deterministic recommendation evidence and refusal; separate confirmation for optional AI wording, restricted preapproved variants, mock tests.
+- [x] PROD-14 focused common visual/accessibility/reduced-motion slice; normal motion/main layout unchanged.
+- [x] PROD-11/12 local implementation M04 contract, owner/consent/revoke/read-only/portion preview, verified synthetic complete-nutrition idempotent diary path; actual cross peer no sockets.
+- [ ] Physical acceptance for selected UX and secondary styles with dark/light, reduced motion, narrow width, enlarged font, keyboard; update QA only after user approval.
+- [ ] Separate M04.1 staging acceptance (real Telegram, verified HTTPS App Links, actual fresh sign-in and revoke) before enabling integration; R16 provenance/complete nutrition before M04.3 enable. No real recipe import from today’s unknown macros.
+- [ ] Existing privacy, HC/physical Band 8, offline water and working DB orphans/migration release blockers unchanged.
