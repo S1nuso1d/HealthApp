@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.healtapp.core.common.AppPendingSyncBus
 import com.google.gson.Gson
 import com.example.healtapp.data.network.offline.OfflineScope
+import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import java.util.UUID
 import kotlinx.coroutines.flow.first
 
@@ -31,6 +32,7 @@ data class PendingMealOp(
     val mealTime: String,
     val scope: OfflineScope? = null,
     val id: String? = UUID.randomUUID().toString(),
+    val originalRequest: MealCreateRequestDto? = null,
 )
 
 data class PendingSyncQueue(

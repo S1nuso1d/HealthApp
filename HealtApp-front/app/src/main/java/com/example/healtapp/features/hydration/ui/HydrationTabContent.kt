@@ -200,6 +200,7 @@ fun HydrationTabContent() {
     }
 
     recordToEdit?.let { rec ->
+        val validAmount = editAmount.trim().toIntOrNull()?.takeIf { it > 0 }
         AlertDialog(
             onDismissRequest = { recordToEdit = null },
             title = { Text("Изменить объём") },
@@ -213,12 +214,12 @@ fun HydrationTabContent() {
             },
             confirmButton = {
                 TextButton(
+                    enabled = validAmount != null,
                     onClick = {
-                        val ml = editAmount.toIntOrNull()
-                        if (ml != null && ml > 0) {
+                        validAmount?.let { ml ->
                             viewModel.updateRecord(rec.id, ml, rec.record_time)
+                            recordToEdit = null
                         }
-                        recordToEdit = null
                     },
                 ) { Text("Сохранить") }
             },

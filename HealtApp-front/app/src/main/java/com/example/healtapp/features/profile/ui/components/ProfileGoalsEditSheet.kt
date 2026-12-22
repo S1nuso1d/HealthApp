@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppButton
+import com.example.healtapp.core.ui.components.AppMessageBanner
+import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.NumericRingField
 import com.example.healtapp.core.ui.theme.areaMoveColor
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
@@ -41,6 +43,7 @@ fun ProfileGoalsEditSheet(
     targetWater: String,
     targetSteps: String,
     isSaving: Boolean,
+    error: String? = null,
     onDismiss: () -> Unit,
     onSleepChange: (String) -> Unit,
     onWaterChange: (String) -> Unit,
@@ -102,6 +105,7 @@ fun ProfileGoalsEditSheet(
             )
 
             additionalFields()
+            error?.let { AppMessageBanner(text = it, type = AppMessageType.Error) }
 
             AppButton(
                 text = if (isSaving) "Сохраняем…" else "Сохранить цели",

@@ -1,6 +1,7 @@
 package com.example.healtapp.features.onboarding.presentation
 
 import androidx.lifecycle.ViewModel
+import com.example.healtapp.core.common.UserFacingMessages
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.common.NutritionTargetsCalculator
@@ -75,6 +76,7 @@ class OnboardingViewModel @Inject constructor(
 
     private fun advanceStep() {
         val state = _uiState.value
+        if (state.isLoading) return
         val err = validateStep(state.step, state)
         if (err != null) {
             _uiState.value = state.copy(error = err)
@@ -131,6 +133,7 @@ class OnboardingViewModel @Inject constructor(
 
     private fun submit() {
         val state = _uiState.value
+        if (state.isLoading) return
         val err = validateStep(2, state) ?: validateStep(1, state)
         if (err != null) {
             _uiState.value = state.copy(error = err)
@@ -188,7 +191,7 @@ class OnboardingViewModel @Inject constructor(
                 }
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    error = throwable.message ?: "Не удалось сохранить профиль",
+                    error = UserFacingMessages.fromThrowable(throwable, "Не удалось сохранить профиль"),
                 )
             }
         }

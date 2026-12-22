@@ -18,8 +18,8 @@ object AuthRegistrationMapper {
             age = age,
             birth_date = state.birthDate.trim().take(10).ifBlank { null },
             sex = state.sex,
-            height_cm = state.height.trim().replace(',', '.').toFloatOrNull(),
-            weight_kg = state.weight.trim().replace(',', '.').toFloatOrNull(),
+            height_cm = parseRegistrationMeasurement(state.height, 100f..250f),
+            weight_kg = parseRegistrationMeasurement(state.weight, 30f..300f),
             goal = state.goal,
             activity_level = Constants.ActivityLevel.MEDIUM,
             is_vegetarian = state.isVegetarian ||

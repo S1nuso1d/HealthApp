@@ -148,6 +148,7 @@ class AuthViewModel @Inject constructor(
 
     private fun login() {
         val state = _uiState.value
+        if (state.isLoading) return
         if (state.email.isBlank() || state.password.isBlank()) {
             _uiState.value = state.copy(error = "Заполни email и пароль")
             return
@@ -170,6 +171,7 @@ class AuthViewModel @Inject constructor(
 
     private fun advanceRegisterStep(skipValidation: Boolean = false) {
         val state = _uiState.value
+        if (state.isLoading) return
         when (state.registerStep) {
             RegisterStep.Credentials -> sendRegistrationCode()
             RegisterStep.Verify -> {
@@ -236,12 +238,12 @@ class AuthViewModel @Inject constructor(
         if (state.lastName.isBlank()) {
             return "Укажите фамилию"
         }
-        val height = state.height.trim().replace(',', '.').toFloatOrNull()
-        if (height == null || height < 100f || height > 250f) {
+        val height = parseRegistrationMeasurement(state.height, 100f..250f)
+        if (height == null) {
             return "Укажите рост от 100 до 250 см"
         }
-        val weight = state.weight.trim().replace(',', '.').toFloatOrNull()
-        if (weight == null || weight < 30f || weight > 300f) {
+        val weight = parseRegistrationMeasurement(state.weight, 30f..300f)
+        if (weight == null) {
             return "Укажите вес от 30 до 300 кг"
         }
         if (state.birthDate.isNotBlank() && AgeUtils.ageFromBirthDate(state.birthDate) == null) {
@@ -272,6 +274,7 @@ class AuthViewModel @Inject constructor(
 
     private fun sendRegistrationCode() {
         val state = _uiState.value
+        if (state.isLoading) return
         if (state.email.isBlank() || state.password.isBlank() || state.repeatPassword.isBlank()) {
             _uiState.value = state.copy(error = "Заполни email и пароль")
             return
@@ -280,8 +283,8 @@ class AuthViewModel @Inject constructor(
             _uiState.value = state.copy(error = "Пароли не совпадают")
             return
         }
-        if (state.password.length < 6) {
-            _uiState.value = state.copy(error = "Пароль должен быть не менее 6 символов")
+        newPasswordValidationError(state.password)?.let { error ->
+            _uiState.value = state.copy(error = error)
             return
         }
 
@@ -308,6 +311,7 @@ class AuthViewModel @Inject constructor(
 
     private fun confirmRegistration() {
         val state = _uiState.value
+        if (state.isLoading) return
         if (state.verificationCode.length < 6) {
             _uiState.value = state.copy(error = "Введи 6-значный код из письма")
             return

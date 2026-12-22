@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.features.meal.DishIngredient
 import com.example.healtapp.features.meal.DishIngredientsPayload
+import com.example.healtapp.features.meal.parseDishPortionGrams
 
 @Composable
 fun SavedDishApplyDialog(
@@ -30,16 +31,18 @@ fun SavedDishApplyDialog(
     onDismiss: () -> Unit,
     onConfirm: (List<DishIngredient>, String) -> Unit,
 ) {
-    var ingredients by remember(dishName, initialIngredients) {
-        mutableStateOf(
-            initialIngredients.map { ing ->
-                if (ing.isTemplate) ing.copy(grams = if (ing.grams > 0f) ing.grams else 100f)
-                else ing.copy(grams = if (ing.grams > 0f) ing.grams else 100f)
-            },
-        )
+    var rawGrams by remember(dishName, initialIngredients) {
+        mutableStateOf(initialIngredients.map { ingredient ->
+            ingredient.grams.takeIf { it.isFinite() && it > 0f }?.toString()?.removeSuffix(".0") ?: "100"
+        })
     }
 
-    val totals = remember(ingredients) { DishIngredientsPayload(ingredients).totals() }
+    val ingredients = initialIngredients.zip(rawGrams).map { (ingredient, raw) ->
+        parseDishPortionGrams(raw)?.let { ingredient.copy(grams = it) }
+    }
+    val complete = ingredients.isNotEmpty() &&
+        ingredients.all { it != null && it.name.isNotBlank() }
+    val totals = if (complete) DishIngredientsPayload(ingredients.filterNotNull()).totals() else null
     val hasTemplates = initialIngredients.any { it.isTemplate }
 
     AlertDialog(
@@ -67,17 +70,22 @@ fun SavedDishApplyDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = "Итого: ${totals.calories.toInt()} ккал · Б ${"%.0f".format(totals.protein)} · Ж ${"%.0f".format(totals.fat)} · У ${"%.0f".format(totals.carbs)}",
+                    text = if (totals == null) {
+                        "Укажите положительный вес каждого ингредиента"
+                    } else {
+                        "Итого: ${totals.calories.toInt()} ккал · Б ${"%.0f".format(totals.protein)} · Ж ${"%.0f".format(totals.fat)} · У ${"%.0f".format(totals.carbs)}"
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                ingredients.forEachIndexed { index, ing ->
+                initialIngredients.forEachIndexed { index, ing ->
                     PortionEditBlock(
                         ingredient = ing,
                         showPer100gHint = ing.isTemplate,
+                        gramsInput = rawGrams[index],
                         onChange = { updated ->
-                            ingredients = ingredients.toMutableList().also { it[index] = updated }
+                            rawGrams = rawGrams.toMutableList().also { it[index] = updated }
                         },
                     )
                 }
@@ -85,10 +93,8 @@ fun SavedDishApplyDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = {
-                    val cleaned = ingredients.filter { it.name.isNotBlank() && it.grams > 0f }
-                    if (cleaned.isNotEmpty()) onConfirm(cleaned, mealSlotLabel)
-                },
+                enabled = complete,
+                onClick = { if (complete) onConfirm(ingredients.filterNotNull(), mealSlotLabel) },
             ) { Text("Добавить в дневник") }
         },
         dismissButton = {
@@ -101,7 +107,8 @@ fun SavedDishApplyDialog(
 private fun PortionEditBlock(
     ingredient: DishIngredient,
     showPer100gHint: Boolean,
-    onChange: (DishIngredient) -> Unit,
+    gramsInput: String,
+    onChange: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
@@ -118,11 +125,8 @@ private fun PortionEditBlock(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AppTextField(
-                value = if (ingredient.grams == 0f) "" else {
-                    if (ingredient.grams % 1f == 0f) ingredient.grams.toInt().toString()
-                    else "%.0f".format(ingredient.grams)
-                },
-                onValueChange = { onChange(ingredient.copy(grams = it.toFloatOrNull() ?: 0f)) },
+                value = gramsInput,
+                onValueChange = onChange,
                 label = "Граммы",
                 modifier = Modifier.fillMaxWidth(),
             )

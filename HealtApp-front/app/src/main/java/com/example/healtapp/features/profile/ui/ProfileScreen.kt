@@ -434,7 +434,8 @@ fun ProfileScreen(
             targetWater = uiState.targetWater,
             targetSteps = uiState.targetSteps,
             isSaving = uiState.isSaving,
-            onDismiss = { showGoalsSheet = false },
+            error = uiState.error.takeIf { goalsSavePending },
+            onDismiss = { showGoalsSheet = false; goalsSavePending = false },
             onSleepChange = viewModel::updateTargetSleep,
             onWaterChange = viewModel::updateTargetWater,
             onStepsChange = viewModel::updateTargetSteps,
@@ -448,7 +449,8 @@ fun ProfileScreen(
             visible = showProfileDataSheet,
             title = "Основные данные",
             limitHeight = true,
-            onDismiss = { showProfileDataSheet = false },
+            submitError = uiState.error.takeIf { pendingFormSheet },
+            onDismiss = { showProfileDataSheet = false; pendingFormSheet = false },
         ) {
             ProfilePersonalDataFields(
                 uiState = uiState,
@@ -472,7 +474,8 @@ fun ProfileScreen(
         ProfileFormSheet(
             visible = showDietSheet,
             title = "Пищевые предпочтения",
-            onDismiss = { showDietSheet = false },
+            submitError = uiState.error.takeIf { pendingFormSheet },
+            onDismiss = { showDietSheet = false; pendingFormSheet = false },
         ) {
             com.example.healtapp.features.profile.ui.components.ProfileDietFields(
                 uiState = uiState,
@@ -516,8 +519,8 @@ fun ProfileScreen(
                 confirmPassword = uiState.confirmPassword,
                 isChanging = uiState.isChangingPassword,
                 enabled = !uiState.isLoading && !uiState.isSaving,
-                error = null,
-                success = null,
+                error = uiState.error,
+                success = uiState.success?.takeIf { it == "Пароль обновлён" },
                 onCurrentChange = viewModel::updateCurrentPassword,
                 onNewChange = viewModel::updateNewPassword,
                 onConfirmChange = viewModel::updateConfirmPassword,

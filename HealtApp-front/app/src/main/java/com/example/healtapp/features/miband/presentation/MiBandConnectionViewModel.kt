@@ -92,15 +92,28 @@ class MiBandConnectionViewModel @Inject constructor(
         _uiState.update { it.copy(selectedAddress = address, error = null) }
     }
 
-    fun startScan() {
-        if (!repository.isBluetoothReady()) {
-            _uiState.update { it.copy(error = "Включите Bluetooth на телефоне") }
-            return
-        }
+    private fun ensureBluetoothReady(): Boolean {
+        refreshPermissions()
         if (!_uiState.value.permissionsOk) {
             _uiState.update { it.copy(error = "Нужны разрешения Bluetooth и (на части устройств) геолокация") }
-            return
+            return false
         }
+        val bluetoothReady = try {
+            repository.isBluetoothReady()
+        } catch (_: SecurityException) {
+            refreshPermissions()
+            _uiState.update { it.copy(error = "Разрешение Bluetooth отозвано") }
+            return false
+        }
+        if (!bluetoothReady) {
+            _uiState.update { it.copy(error = "Включите Bluetooth на телефоне") }
+            return false
+        }
+        return true
+    }
+
+    fun startScan() {
+        if (!ensureBluetoothReady()) return
         val phase = repository.discoveryPhase.value
         if (phase != MiBandConnectionPhase.Idle && phase != MiBandConnectionPhase.Error) return
         _uiState.update { it.copy(scanCompleted = false, error = null, message = null) }
@@ -130,6 +143,7 @@ class MiBandConnectionViewModel @Inject constructor(
     }
 
     fun connectSelected() {
+        if (!ensureBluetoothReady()) return
         val s = _uiState.value
         val address = s.selectedAddress
         val name = s.scanned.find { it.address == address }?.name ?: s.device?.name ?: "Mi Band"
@@ -160,6 +174,7 @@ class MiBandConnectionViewModel @Inject constructor(
     }
 
     fun reconnectSaved() {
+        if (!ensureBluetoothReady()) return
         val dev = _uiState.value.device ?: return
         val key = _uiState.value.draftAuthKey.trim().ifBlank { dev.authKeyHex }
         if (key.length < 32) {
@@ -176,9 +191,9 @@ class MiBandConnectionViewModel @Inject constructor(
     }
 
     fun syncNow() {
-        val address = _uiState.value.device?.address ?: _uiState.value.selectedAddress
-        if (address.isNullOrBlank()) {
-            _uiState.update { it.copy(error = "Сначала подключите браслет") }
+        if (!ensureBluetoothReady()) return
+        if (_uiState.value.device == null || repository.discoveryPhase.value != MiBandConnectionPhase.Ready) {
+            _uiState.update { it.copy(error = "Сначала установите Bluetooth-связь с браслетом") }
             return
         }
         viewModelScope.launch {
@@ -188,9 +203,14 @@ class MiBandConnectionViewModel @Inject constructor(
                 repository.liveStats.filterNotNull().first()
             }
             if (stats != null && stats.steps > 0) {
-                repository.pushLiveStatsToBackend(stats, address)
-                    .onSuccess {
-                        _uiState.update { it.copy(message = "На сервер: ${stats.steps} шагов, пульс ${stats.heartRate}") }
+                repository.pushLiveStatsToBackend(stats)
+                    .onSuccess { res ->
+                        val message = when {
+                            res.errors.isNotEmpty() -> "Не все данные приняты сервером. Проверьте записи в дневнике."
+                            res.activities_created > 0 || res.health_samples_created > 0 -> "Данные приняты сервером."
+                            else -> "Сервер не добавил новых записей."
+                        }
+                        _uiState.update { it.copy(message = message) }
                     }
                     .onFailure { e ->
                         _uiState.update { it.copy(error = e.message ?: "Ошибка импорта на сервер") }

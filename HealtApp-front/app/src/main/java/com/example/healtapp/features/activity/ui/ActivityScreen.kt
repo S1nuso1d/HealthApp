@@ -534,6 +534,13 @@ private fun ActivityScreenBody(
             }
 
             activityToEdit?.let { act ->
+                val validDuration = editDuration.trim().toIntOrNull()?.takeIf { it in 1..1440 }
+                val normalizedCalories = editCal.trim().replace(',', '.')
+                val normalizedDistance = editDist.trim().replace(',', '.')
+                val validCalories = normalizedCalories.isEmpty() ||
+                    normalizedCalories.toFloatOrNull()?.let { it in 0f..20000f } == true
+                val validDistance = normalizedDistance.isEmpty() ||
+                    normalizedDistance.toFloatOrNull()?.let { it in 0f..1000f } == true
                 AlertDialog(
                     onDismissRequest = { activityToEdit = null },
                     title = { Text("Редактировать") },
@@ -548,19 +555,20 @@ private fun ActivityScreenBody(
                     },
                     confirmButton = {
                         TextButton(
+                            enabled = validDuration != null && validCalories && validDistance,
                             onClick = {
-                                val duration = editDuration.toIntOrNull()?.takeIf { it > 0 }
-                                if (duration != null) {
+                                val duration = validDuration
+                                if (duration != null && validCalories && validDistance) {
                                     viewModel.updateTrainingRecord(
                                         activity = act,
                                         durationMinutes = duration,
-                                        calories = editCal,
-                                        distanceKm = editDist,
+                                        calories = normalizedCalories,
+                                        distanceKm = normalizedDistance,
                                         intensity = editIntensity,
                                         activityType = editType,
                                     )
+                                    activityToEdit = null
                                 }
-                                activityToEdit = null
                             },
                         ) { Text("Сохранить") }
                     },

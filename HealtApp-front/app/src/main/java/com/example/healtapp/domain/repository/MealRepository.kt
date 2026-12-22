@@ -14,7 +14,7 @@ interface MealRepository {
     suspend fun myFoods(): Result<List<FoodCatalogItemDto>>
     suspend fun getTodayMeal(): Result<MealDto?>
     suspend fun getMealHistory(): Result<List<MealDto>>
-    suspend fun createMeal(request: MealCreateRequestDto): Result<MealDto>
+    suspend fun createMeal(request: MealCreateRequestDto, idempotencyKey: String? = null): Result<MealDto>
     suspend fun updateMeal(id: Int, request: MealCreateRequestDto): Result<MealDto>
     suspend fun deleteMeal(id: Int): Result<Unit>
 

@@ -59,6 +59,7 @@ class ForgotPasswordViewModel @Inject constructor(
 
     /** Шаг 1: отправить код на почту. Пароль при этом не меняется. */
     fun sendCode() {
+        if (_uiState.value.isLoading) return
         val email = _uiState.value.email.trim()
         if (email.isBlank()) {
             _uiState.value = _uiState.value.copy(error = "Введи email")
@@ -89,17 +90,13 @@ class ForgotPasswordViewModel @Inject constructor(
     /** Шаг 2: проверить код и задать новый пароль. */
     fun resetPassword() {
         val state = _uiState.value
+        if (state.isLoading) return
         if (state.code.length != 6) {
             _uiState.value = state.copy(error = "Введи 6-значный код из письма")
             return
         }
-        if (state.newPassword.length < 6) {
-            _uiState.value = state.copy(error = "Пароль должен быть не короче 6 символов")
-            return
-        }
-        // bcrypt принимает не более 72 байт (кириллица — по 2 байта на символ)
-        if (state.newPassword.toByteArray(Charsets.UTF_8).size > 72) {
-            _uiState.value = state.copy(error = "Пароль слишком длинный (не более 72 байт)")
+        newPasswordValidationError(state.newPassword)?.let { error ->
+            _uiState.value = state.copy(error = error)
             return
         }
 

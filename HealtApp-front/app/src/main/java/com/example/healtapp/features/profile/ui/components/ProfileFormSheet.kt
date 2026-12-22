@@ -41,6 +41,7 @@ fun ProfileFormSheet(
     subtitle: String? = null,
     onDismiss: () -> Unit,
     limitHeight: Boolean = false,
+    submitError: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!visible) return
@@ -86,6 +87,12 @@ fun ProfileFormSheet(
                 }
             }
             content()
+            submitError?.let {
+                com.example.healtapp.core.ui.components.AppMessageBanner(
+                    text = it,
+                    type = com.example.healtapp.core.ui.components.AppMessageType.Error,
+                )
+            }
         }
     }
 }

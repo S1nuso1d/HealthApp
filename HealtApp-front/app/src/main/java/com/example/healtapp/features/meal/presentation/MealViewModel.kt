@@ -716,7 +716,8 @@ class MealViewModel @Inject constructor(
             val formatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME
             val request = buildCreateRequest(LocalDateTime.now().format(formatter))
             _uiState.update { it.copy(isSaving = true, error = null) }
-            repository.createMeal(request)
+            val operationId = java.util.UUID.randomUUID().toString()
+            repository.createMeal(request, operationId)
                 .onSuccess {
                     _uiState.update {
                         it.copy(
@@ -743,17 +744,7 @@ class MealViewModel @Inject constructor(
                     AppRefreshBus.notifyDataChanged()
                     onSuccess()
                 }
-                .onFailure { e ->
-                    val pending = enqueueMealOffline(request, scope)
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            error = offlineMealError(e, pending),
-                            pendingSyncCount = pending,
-                            snackMessage = "Сохранено офлайн — отправим при появлении сети",
-                        )
-                    }
-                }
+                .onFailure { handleMealCreateFailure(it, request, scope, operationId) }
         }
     }
 
@@ -863,7 +854,8 @@ class MealViewModel @Inject constructor(
                 notes = DishIngredientsJson.encode(scaled),
             )
             _uiState.update { it.copy(isSaving = true, error = null) }
-            repository.createMeal(request)
+            val operationId = java.util.UUID.randomUUID().toString()
+            repository.createMeal(request, operationId)
                 .onSuccess {
                     _uiState.update {
                         it.copy(isSaving = false, snackMessage = "«$dishName» добавлено")
@@ -872,17 +864,7 @@ class MealViewModel @Inject constructor(
                     AppRefreshBus.notifyDataChanged()
                     onSuccess()
                 }
-                .onFailure { e ->
-                    val pending = enqueueMealOffline(request, scope)
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            error = offlineMealError(e, pending),
-                            pendingSyncCount = pending,
-                            snackMessage = "Сохранено офлайн — отправим при появлении сети",
-                        )
-                    }
-                }
+                .onFailure { handleMealCreateFailure(it, request, scope, operationId) }
         }
     }
 
@@ -908,7 +890,8 @@ class MealViewModel @Inject constructor(
                 source = "saved_dish",
             )
             _uiState.update { it.copy(isSaving = true, error = null) }
-            repository.createMeal(request)
+            val operationId = java.util.UUID.randomUUID().toString()
+            repository.createMeal(request, operationId)
                 .onSuccess {
                     _uiState.update {
                         it.copy(isSaving = false, snackMessage = "«${dish.name}» добавлено")
@@ -917,17 +900,7 @@ class MealViewModel @Inject constructor(
                     AppRefreshBus.notifyDataChanged()
                     onSuccess()
                 }
-                .onFailure { e ->
-                    val pending = enqueueMealOffline(request, scope)
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            error = offlineMealError(e, pending),
-                            pendingSyncCount = pending,
-                            snackMessage = "Сохранено офлайн — отправим при появлении сети",
-                        )
-                    }
-                }
+                .onFailure { handleMealCreateFailure(it, request, scope, operationId) }
         }
     }
 
@@ -1227,7 +1200,8 @@ class MealViewModel @Inject constructor(
 
             _uiState.update { state.copy(isSaving = true, error = null) }
 
-            repository.createMeal(request)
+            val operationId = java.util.UUID.randomUUID().toString()
+            repository.createMeal(request, operationId)
                 .onSuccess {
                     _uiState.update {
                         it.copy(
@@ -1252,43 +1226,61 @@ class MealViewModel @Inject constructor(
                     loadMeals()
                     AppRefreshBus.notifyDataChanged()
                 }
-                .onFailure { throwable ->
-                    val pending = enqueueMealOffline(request, scope)
-                    _uiState.update {
-                        it.copy(
-                            isSaving = false,
-                            error = offlineMealError(throwable, pending),
-                            pendingSyncCount = pending,
-                            snackMessage = "Сохранено офлайн — отправим при появлении сети",
-                        )
-                    }
-                }
+                .onFailure { handleMealCreateFailure(it, request, scope, operationId) }
         }
     }
 
-    private suspend fun enqueueMealOffline(
-        request: MealCreateRequestDto, scope: com.example.healtapp.data.network.offline.OfflineScope?,
-    ): Int {
-        pendingSyncStore.enqueueMeal(
-            PendingMealOp(
-                mealType = request.meal_type,
-                name = request.name,
-                calories = request.calories,
-                proteinG = request.protein_g,
-                fatG = request.fat_g,
-                carbsG = request.carbs_g,
-                caffeineMg = request.caffeine_mg,
-                mealTime = request.meal_time,
-                scope = scope,
-            ),
-        )
-        val q = pendingSyncStore.load()
-        return q.hydration.size + q.meals.size
+    private suspend fun handleMealCreateFailure(
+        cause: Throwable,
+        request: MealCreateRequestDto,
+        scope: com.example.healtapp.data.network.offline.OfflineScope?,
+        operationId: String,
+    ) {
+        if (cause is kotlinx.coroutines.CancellationException) throw cause
+        val canQueue = scope != null &&
+            (cause is java.net.UnknownHostException || cause is java.net.ConnectException)
+        val pending = if (canQueue) {
+            try {
+                pendingSyncStore.enqueueMeal(
+                    PendingMealOp(
+                        mealType = request.meal_type,
+                        name = request.name,
+                        calories = request.calories,
+                        proteinG = request.protein_g,
+                        fatG = request.fat_g,
+                        carbsG = request.carbs_g,
+                        caffeineMg = request.caffeine_mg,
+                        mealTime = request.meal_time,
+                        scope = scope,
+                        id = operationId,
+                        originalRequest = request,
+                    ),
+                )
+                pendingSyncStore.pendingCount()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+        _uiState.update {
+            it.copy(
+                isSaving = false,
+                error = when {
+                    pending != null -> null
+                    canQueue -> "Не удалось записать блюдо в локальную очередь"
+                    cause is retrofit2.HttpException && cause.code() == 422 ->
+                        "Сервер отклонил данные блюда. Проверьте поля и повторите попытку."
+                    cause is java.io.IOException ->
+                        "Сохранение не подтверждено. Проверьте дневник перед повторной отправкой."
+                    else -> "Не удалось сохранить блюдо."
+                },
+                pendingSyncCount = pending ?: it.pendingSyncCount,
+                snackMessage = if (pending != null) "Сохранено офлайн — отправим при появлении сети" else null,
+            )
+        }
     }
 
-    private fun offlineMealError(cause: Throwable, pendingCount: Int): String =
-        cause.message?.takeIf { it.isNotBlank() }
-            ?: "Нет сети — в очереди $pendingCount"
 
     fun updateMealRecord(id: Int, request: MealCreateRequestDto, onSaved: () -> Unit = {}) {
         if (_uiState.value.isSaving) return

@@ -84,10 +84,7 @@ class MiBandRepository @Inject constructor(
         bleClient.syncToday()
     }
 
-    suspend fun pushLiveStatsToBackend(
-        stats: MiBandLiveStats,
-        address: String,
-    ): Result<ImportBatchResponseDto> {
+    suspend fun pushLiveStatsToBackend(stats: MiBandLiveStats): Result<ImportBatchResponseDto> {
         val now = Instant.now()
         val zone = ZoneId.systemDefault()
         val start = now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant()
@@ -104,7 +101,7 @@ class MiBandRepository @Inject constructor(
                     steps = stats.steps,
                     calories_burned = stats.calories.toFloat(),
                     source = "miband_ble",
-                    notes = "Mi Band BLE ($address)",
+                    notes = "Mi Band BLE",
                 ),
             ),
             health_samples = if (stats.heartRate > 0) {
@@ -122,9 +119,11 @@ class MiBandRepository @Inject constructor(
         )
 
         return importRepository.importBatch(batch).also { result ->
-            result.onSuccess {
-                preferences.updateLastSync(stats.steps, stats.heartRate, stats.calories)
-                AppRefreshBus.notifyDataChanged()
+            result.onSuccess { response ->
+                if (response.activities_created > 0 || response.health_samples_created > 0) {
+                    preferences.updateLastSync(stats.steps, stats.heartRate, stats.calories)
+                    AppRefreshBus.notifyDataChanged()
+                }
             }
         }
     }

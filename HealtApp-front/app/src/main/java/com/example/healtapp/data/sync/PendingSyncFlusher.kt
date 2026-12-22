@@ -43,7 +43,7 @@ class PendingSyncFlusher @Inject constructor(
         for (op in queue.meals) {
             val id = op.id ?: continue
             if (!canReplayOffline(op.scope, active)) continue
-            val request = MealCreateRequestDto(
+            val request = op.originalRequest ?: MealCreateRequestDto(
                 meal_type = op.mealType,
                 name = op.name,
                 calories = op.calories,

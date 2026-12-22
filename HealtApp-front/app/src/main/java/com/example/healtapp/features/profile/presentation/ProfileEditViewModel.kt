@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import com.example.healtapp.features.auth.presentation.newPasswordValidationError
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AvatarJpegBytes
 import com.example.healtapp.core.common.AgeUtils
@@ -328,6 +329,21 @@ class ProfileEditViewModel @Inject constructor(
         val personal = section == ProfileEditSection.Personal
         val goals = section == ProfileEditSection.Goals
         val diet = section == ProfileEditSection.Diet
+        val sleepTarget = state.targetSleep.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 0.25f..24f }
+        val waterTarget = state.targetWater.trim().replace(',', '.').toFloatOrNull()?.takeIf { it in 50f..10_000f }
+        val stepsTarget = state.targetSteps.trim().toIntOrNull()?.takeIf { it in 1000..100_000 }
+        if (goals) {
+            val error = when {
+                stepsTarget == null -> "Укажите от 1 000 до 100 000 шагов"
+                sleepTarget == null -> "Укажите от 15 минут до 24 часов сна"
+                waterTarget == null -> "Укажите от 50 до 10 000 мл воды"
+                else -> null
+            }
+            if (error != null) {
+                _uiState.value = state.copy(error = error, success = null)
+                return
+            }
+        }
         viewModelScope.launch {
             _uiState.value = state.copy(isSaving = true, error = null, success = null)
 
@@ -359,9 +375,9 @@ class ProfileEditViewModel @Inject constructor(
                 sex = state.sex.takeIf { personal && it != (previous?.sex ?: Constants.Sex.MALE) },
                 heightCm = state.height.toFloatOrNull()?.takeIf { personal && it != previous?.height_cm },
                 weightKg = weightKg,
-                targetSleepHours = state.targetSleep.toFloatOrNull()?.takeIf { goals },
-                targetWaterMl = state.targetWater.toFloatOrNull()?.takeIf { goals },
-                targetSteps = state.targetSteps.toIntOrNull()?.takeIf { goals && it >= 1000 },
+                targetSleepHours = sleepTarget.takeIf { goals },
+                targetWaterMl = waterTarget.takeIf { goals },
+                targetSteps = stepsTarget.takeIf { goals },
                 isVegetarian = state.isVegetarian.takeIf { diet },
                 hasAllergies = state.hasAllergies.takeIf { diet },
                 allergiesText = state.allergiesText.trim().take(500)
@@ -406,12 +422,13 @@ class ProfileEditViewModel @Inject constructor(
 
     fun changeAccountPassword() {
         val state = _uiState.value
+        if (state.isChangingPassword || state.isLoading || state.isSaving) return
         if (state.currentPassword.isBlank()) {
             update { copy(error = "Введите текущий пароль") }
             return
         }
-        if (state.newPassword.length < 6) {
-            update { copy(error = "Новый пароль — не короче 6 символов") }
+        newPasswordValidationError(state.newPassword)?.let { error ->
+            update { copy(error = error, success = null) }
             return
         }
         if (state.newPassword != state.confirmPassword) {

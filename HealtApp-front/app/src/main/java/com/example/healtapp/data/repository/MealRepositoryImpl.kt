@@ -34,9 +34,10 @@ class MealRepositoryImpl @Inject constructor(
 
     override suspend fun createMeal(
         request: MealCreateRequestDto,
+        idempotencyKey: String?,
     ): Result<MealDto> {
         return runCatching {
-            api.createMeal(request)
+            api.createMeal(request, idempotencyKey)
         }
     }
 
