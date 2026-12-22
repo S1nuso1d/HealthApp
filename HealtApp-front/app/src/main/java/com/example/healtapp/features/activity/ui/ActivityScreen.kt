@@ -176,9 +176,11 @@ private fun ActivityScreenBody(
     }
 
     val todayKey = remember { LocalDate.now().toString() }
-    val weeklyStepsForChart = remember(uiState.weeklySteps, uiState.stepsToday, todayKey) {
+    val weeklyStepsForChart = remember(uiState.weeklySteps, uiState.stepsToday, uiState.healthConnectStepsToday, todayKey) {
         uiState.weeklySteps.map { day ->
-            if (day.dateKey == todayKey) day.copy(steps = uiState.stepsToday) else day
+            if (day.dateKey == todayKey) {
+                day.copy(steps = uiState.stepsToday, recorded = day.recorded || uiState.healthConnectStepsToday != null)
+            } else day
         }
     }
 
@@ -260,11 +262,7 @@ private fun ActivityScreenBody(
                         trainingMinutesToday = uiState.trainingMinutesToday,
                         trainingCaloriesToday = uiState.trainingCaloriesToday,
                         healthConnectSteps = uiState.healthConnectStepsToday,
-                        isSaving = uiState.isSaving,
                         celebrateToken = uiState.progressCelebrateToken,
-                        onSyncHealthConnect = viewModel::syncStepsFromHealthConnect,
-                        onSyncWorkoutsFromHealthConnect = viewModel::syncWorkoutsFromHealthConnect,
-                        onEditGoalInProfile = onOpenProfile,
                     )
 
                     WeeklyStepsBarChart(
@@ -272,6 +270,8 @@ private fun ActivityScreenBody(
                         history = uiState.activityHistory,
                         goal = uiState.stepsGoal,
                         onEditGoal = onOpenProfile,
+                        onSyncSteps = viewModel::syncStepsFromHealthConnect,
+                        syncEnabled = !uiState.isSaving,
                         onEditActivity = { activity ->
                             activityToEdit = activity
                             editDuration = activity.duration_minutes.toString()

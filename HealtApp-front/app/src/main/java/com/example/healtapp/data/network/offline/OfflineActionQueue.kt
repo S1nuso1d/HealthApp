@@ -28,9 +28,15 @@ class OfflineActionQueue @Inject constructor(
     private val prefs: SharedPreferences = context.getSharedPreferences("offline_actions", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun enqueue(path: String, method: String, body: String, scope: OfflineScope? = null) {
+    fun enqueue(
+        path: String,
+        method: String,
+        body: String,
+        scope: OfflineScope? = null,
+        id: String = UUID.randomUUID().toString(),
+    ) {
         val actions = getActions().toMutableList()
-        actions.add(OfflineAction(path = path, method = method, body = body, scope = scope))
+        actions.add(OfflineAction(id = id, path = path, method = method, body = body, scope = scope))
         saveActions(actions)
         com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
     }

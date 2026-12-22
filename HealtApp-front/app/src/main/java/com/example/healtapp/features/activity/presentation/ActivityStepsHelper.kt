@@ -50,6 +50,9 @@ object ActivityStepsHelper {
         return dayActivities.maxOfOrNull { it.steps ?: 0 } ?: 0
     }
 
+    internal fun chartDays(legacy: Map<String, DaySteps>, resolvedDays: List<DaySteps>): Map<String, DaySteps> =
+        (legacy + resolvedDays.associateBy { it.dateKey }).filterValues { it.recorded || it.steps > 0 }
+
     fun stepsToday(activities: List<ActivityDto>): Int =
         sumStepsForDate(activities, LocalDate.now().toString())
 

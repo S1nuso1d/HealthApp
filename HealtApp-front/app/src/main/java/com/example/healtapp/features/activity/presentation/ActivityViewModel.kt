@@ -558,6 +558,7 @@ class ActivityViewModel @Inject constructor(
                 is_evening_activity = activity.is_evening_activity,
                 notes = notes,
                 source = activity.source,
+                avg_power_w = activity.avg_power_w,
                 avg_speed_m_s = activity.avg_speed_m_s,
             )
             _uiState.update { it.copy(isSaving = true, error = null) }

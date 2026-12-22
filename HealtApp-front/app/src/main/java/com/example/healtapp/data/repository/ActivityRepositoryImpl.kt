@@ -8,6 +8,7 @@ import com.example.healtapp.data.network.offline.OfflineActionQueue
 import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.example.healtapp.domain.repository.ActivityRepository
 import com.google.gson.Gson
+import java.util.UUID
 import javax.inject.Inject
 
 class ActivityRepositoryImpl @Inject constructor(
@@ -31,8 +32,9 @@ class ActivityRepositoryImpl @Inject constructor(
         request: ActivityCreateRequestDto
     ): Result<ActivityDto> {
         val offlineScope = replayGate.currentScope()
+        val idempotencyKey = UUID.randomUUID().toString()
         return runCatching {
-            api.createActivity(request)
+            api.createActivity(request, idempotencyKey)
         }.recoverCatching { e ->
             if (e.isOfflineLike()) {
                 offlineActionQueue.enqueue(
@@ -40,6 +42,7 @@ class ActivityRepositoryImpl @Inject constructor(
                     path = "activity/",
                     method = "POST",
                     body = gson.toJson(request),
+                    id = idempotencyKey,
                 )
                 ActivityDto(
                     id = -1,

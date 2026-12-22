@@ -19,6 +19,22 @@ from app.services.smart_trigger_service import generate_smart_triggers_and_remin
 router = APIRouter(prefix="/activity", tags=["Activity"])
 
 
+def _validate_activity_times(data: ActivityCreate) -> None:
+    start, end = data.start_time, data.end_time
+    if (start.utcoffset() is None) != (end.utcoffset() is None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Часовой пояс должен быть указан для обеих границ тренировки или ни для одной",
+        )
+    if end < start:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Конец тренировки не может быть раньше начала",
+        )
+    ensure_datetime_not_future(start)
+    ensure_datetime_not_future(end)
+
+
 @router.post("/", response_model=ActivityOut)
 def create_activity(
     data: ActivityCreate,
@@ -27,9 +43,7 @@ def create_activity(
     current_user: User = Depends(get_current_user),
     guard: IdempotencyGuard = Depends(),
 ):
-    ensure_datetime_not_future(data.start_time)
-    if data.end_time is not None:
-        ensure_datetime_not_future(data.end_time)
+    _validate_activity_times(data)
     activity = ActivityRecord(
         user_id=current_user.id,
         activity_type=data.activity_type,
@@ -142,9 +156,7 @@ def update_activity(
     if not activity:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Запись активности не найдена")
 
-    ensure_datetime_not_future(data.start_time)
-    if data.end_time is not None:
-        ensure_datetime_not_future(data.end_time)
+    _validate_activity_times(data)
 
     activity.activity_type = data.activity_type
     activity.start_time = data.start_time

@@ -47,7 +47,6 @@ import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -106,11 +105,7 @@ fun ActivityStepsHeroCard(
     trainingMinutesToday: Int,
     trainingCaloriesToday: Int,
     healthConnectSteps: Int?,
-    isSaving: Boolean,
     celebrateToken: Int = 0,
-    onSyncHealthConnect: () -> Unit,
-    onSyncWorkoutsFromHealthConnect: () -> Unit,
-    onEditGoalInProfile: () -> Unit,
 ) {
     val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
     val remaining = (stepsGoal - stepsToday).coerceAtLeast(0)
@@ -148,14 +143,6 @@ fun ActivityStepsHeroCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-        }
-
-        TextButton(onClick = onSyncHealthConnect, enabled = !isSaving) {
-            Icon(Icons.Filled.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
-            Text("Синхронизировать шаги", modifier = Modifier.padding(start = 8.dp))
-        }
-        TextButton(onClick = onSyncWorkoutsFromHealthConnect, enabled = !isSaving) {
-            Text("Импортировать тренировки")
         }
 
         healthConnectSteps?.let { hc ->
@@ -265,6 +252,8 @@ fun WeeklyStepsBarChart(
     history: List<ActivityDto>,
     goal: Int,
     onEditGoal: () -> Unit,
+    onSyncSteps: () -> Unit,
+    syncEnabled: Boolean,
     onEditActivity: (ActivityDto) -> Unit,
     onDeleteActivity: (ActivityDto) -> Unit,
     modifier: Modifier = Modifier,
@@ -273,8 +262,10 @@ fun WeeklyStepsBarChart(
     val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
     val stored = remember(history, days) {
         val grouped = history.filter { it.steps != null }.groupBy { ActivityStepsHelper.activityDateKey(it.start_time) }
-        grouped.mapValues { (date, rows) -> DaySteps(date, "", ActivityStepsHelper.sumStepsForDate(rows, date), true) } +
-            days.filter { it.recorded || it.steps > 0 }.associateBy { it.dateKey }
+        ActivityStepsHelper.chartDays(
+            legacy = grouped.mapValues { (date, rows) -> DaySteps(date, "", ActivityStepsHelper.sumStepsForDate(rows, date), true) },
+            resolvedDays = days,
+        )
     }
     val earliest = (stored.keys + history.filter { !ActivityStepsHelper.isDailySteps(it) && it.duration_minutes > 0 }.map { ActivityStepsHelper.activityDateKey(it.start_time) }).mapNotNull { runCatching { LocalDate.parse(it) }.getOrNull() }.minOrNull() ?: today
     val firstMonday = earliest.minusDays((earliest.dayOfWeek.value - 1).toLong())
@@ -292,6 +283,14 @@ fun WeeklyStepsBarChart(
     WeeklyChart(ChartMetric.STEPS, pointsForPage(pager.currentPage), goal.toFloat(), modifier,
         sleepPagerState = pager, sleepPagePoints = ::pointsForPage,
         headerAction = {
+            IconButton(onClick = onSyncSteps, enabled = syncEnabled) {
+                Icon(
+                    imageVector = Icons.Filled.Sync,
+                    contentDescription = "Синхронизировать шаги",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (syncEnabled) areaMoveColor() else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+                )
+            }
             IconButton(onClick = { calendarOpen = true }) {
                 Icon(Icons.Outlined.DateRange, "Выбрать неделю", modifier = Modifier.size(18.dp), tint = areaMoveColor())
             }

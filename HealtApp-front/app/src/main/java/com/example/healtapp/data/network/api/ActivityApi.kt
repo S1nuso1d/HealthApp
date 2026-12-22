@@ -5,6 +5,7 @@ import com.example.healtapp.data.network.dto.activity.ActivityDto
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -24,7 +25,8 @@ interface ActivityApi {
 
     @POST("activity/")
     suspend fun createActivity(
-        @Body request: ActivityCreateRequestDto
+        @Body request: ActivityCreateRequestDto,
+        @Header("Idempotency-Key") idempotencyKey: String,
     ): ActivityDto
 
     @PUT("activity/{id}")

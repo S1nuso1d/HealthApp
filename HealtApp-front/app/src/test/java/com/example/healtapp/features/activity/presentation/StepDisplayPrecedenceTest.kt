@@ -24,6 +24,18 @@ class StepDisplayPrecedenceTest {
     }
 
     @Test
+    fun activityChartDoesNotResurrectLegacyForAnUnrecordedResolvedDay() {
+        val missing = DaySteps("2026-03-23", "", 0, recorded = false)
+        val measuredZero = DaySteps("2026-03-24", "", 0, recorded = true)
+        val older = DaySteps("2026-03-12", "", 890, recorded = true)
+        val legacy = listOf(missing.copy(steps = 5000, recorded = true), older).associateBy { it.dateKey }
+
+        val chart = ActivityStepsHelper.chartDays(legacy, listOf(missing, measuredZero))
+
+        assertEquals(mapOf(older.dateKey to older, measuredZero.dateKey to measuredZero), chart)
+    }
+
+    @Test
     fun dashboardWeekCountsMeasuredZeroButNotDeletedLegacySteps() {
         val today = java.time.LocalDate.parse("2026-03-24")
         val zero = GoalsCalendarDayDto("2026-03-24", steps = 0, steps_observed = true, steps_recorded = true)
