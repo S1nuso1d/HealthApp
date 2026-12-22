@@ -5,14 +5,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -45,13 +53,17 @@ import com.example.healtapp.features.meal.DishIngredientsJson
 import com.example.healtapp.features.meal.DishIngredientsPayload
 import com.example.healtapp.features.meal.presentation.MealViewModel
 import com.example.healtapp.features.meal.ui.components.DishBuilderSheet
+import com.example.healtapp.features.meal.ui.components.MealSheetHeader
+import com.example.healtapp.features.meal.ui.components.MealLibraryRow
+import java.time.LocalDate
 import com.example.healtapp.features.meal.ui.components.SavedDishApplyDialog
 
 @Composable
 fun MyDishesTab(
     snackbarHostState: SnackbarHostState,
-    openBuilderRequest: Boolean = false,
-    onBuilderRequestConsumed: () -> Unit = {},
+    diaryDate: LocalDate,
+    mealSlotLabel: String,
+    onBack: () -> Unit,
 ) {
     val viewModel: MealViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -61,6 +73,7 @@ fun MyDishesTab(
     var dishName by remember { mutableStateOf("") }
     var builderIngredients by remember { mutableStateOf<List<DishIngredient>>(emptyList()) }
     var savedDishToApply by remember { mutableStateOf<SavedDishDto?>(null) }
+    var dishToDelete by remember { mutableStateOf<SavedDishDto?>(null) }
 
     LaunchedEffect(uiState.snackMessage) {
         uiState.snackMessage?.let { msg ->
@@ -69,90 +82,60 @@ fun MyDishesTab(
         }
     }
 
-    LaunchedEffect(openBuilderRequest) {
-        if (openBuilderRequest) {
-            dishName = ""
-            builderIngredients = emptyList()
-            editingDishId = null
-            viewModel.clearMealSearchSelection()
-            viewModel.updateFoodSearchQuery("")
-            showBuilder = true
-            onBuilderRequestConsumed()
-        }
+    fun openBuilder(dish: SavedDishDto? = null) {
+        dishName = dish?.name.orEmpty()
+        builderIngredients = DishIngredientsJson.decode(dish?.notes)
+        editingDishId = dish?.id
+        viewModel.clearMealSearchSelection()
+        viewModel.updateFoodSearchQuery("")
+        showBuilder = true
     }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(Dimens.RadiusXl))
-                .background(Brush.linearGradient(heroBlockGradient()))
-                .padding(20.dp),
-        ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Filled.Restaurant,
-                        contentDescription = null,
-                        tint = heroContentColor(),
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = if (uiState.savedDishes.isEmpty()) "Свои блюда" else "${uiState.savedDishes.size} блюд",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = heroContentColor(),
-                    )
-                    Text(
-                        text = "Соберите рецепт из каталога и добавляйте в дневник одним тапом",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = heroContentColor().copy(alpha = 0.9f),
-                    )
-                }
-            }
-        }
-
+        MealSheetHeader(
+            title = "Мои блюда",
+            onDismiss = onBack,
+            trailing = { IconButton(onClick = { openBuilder() }) {
+                Icon(Icons.Filled.Add, contentDescription = "Новое блюдо")
+            } },
+        )
         if (uiState.savedDishes.isEmpty()) {
-            EmptyStateCard(
-                title = "Пока нет своих блюд",
-                text = "Нажмите + внизу, чтобы собрать блюдо из каталога продуктов или по штрихкоду",
-                icon = Icons.Filled.MenuBook,
+            Text(
+                if (uiState.isLoading) "Загружаем блюда…" else "Здесь появятся ваши блюда.",
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else {
-            SectionHeader(title = "Библиотека")
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                uiState.savedDishes.forEach { dish ->
+            AppCard(animateEnter = false, quiet = true, contentPadding = PaddingValues(0.dp)) {
+                uiState.savedDishes.forEachIndexed { index, dish ->
+                    if (index > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
                     SavedDishListCard(
                         dish = dish,
                         onAddToDiary = { savedDishToApply = dish },
-                        onEdit = {
-                            dishName = dish.name
-                            builderIngredients = DishIngredientsJson.decode(dish.notes)
-                            editingDishId = dish.id
-                            viewModel.clearMealSearchSelection()
-                            viewModel.updateFoodSearchQuery("")
-                            showBuilder = true
-                        },
+                        onEdit = { openBuilder(dish) },
                         onDuplicate = { viewModel.duplicateSavedDish(dish) },
-                        onDelete = { viewModel.deleteSavedDish(dish.id) },
+                        onDelete = { dishToDelete = dish },
                     )
                 }
             }
         }
+    }
+
+    dishToDelete?.let { dish ->
+        AlertDialog(
+            onDismissRequest = { dishToDelete = null },
+            title = { Text("Удалить блюдо?") },
+            text = { Text(dish.name) },
+            dismissButton = { TextButton(onClick = { dishToDelete = null }) { Text("Отмена") } },
+            confirmButton = { TextButton(onClick = {
+                dishToDelete = null
+                viewModel.deleteSavedDish(dish.id)
+            }) { Text("Удалить", color = MaterialTheme.colorScheme.error) } },
+        )
     }
 
     savedDishToApply?.let { dish ->
@@ -160,11 +143,12 @@ fun MyDishesTab(
         SavedDishApplyDialog(
             dishName = dish.name,
             initialIngredients = ings,
-            mealSlotLabel = "Обед",
+            mealSlotLabel = mealSlotLabel,
             onDismiss = { savedDishToApply = null },
             onConfirm = { cleaned, slot ->
-                viewModel.addSavedDishToDiaryFromIngredients(dish.name, slot, cleaned)
-                savedDishToApply = null
+                viewModel.addSavedDishToDiaryFromIngredients(dish.name, slot, cleaned, date = diaryDate) {
+                    savedDishToApply = null
+                }
             },
         )
     }
@@ -210,78 +194,42 @@ private fun SavedDishListCard(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    val ings = DishIngredientsJson.decode(dish.notes)
-    val ref = if (ings.any { it.isTemplate }) {
-        DishIngredientsPayload(ings).referencePer100g()
-    } else {
-        DishIngredientsPayload(ings).totals()
-    }
-    val subtitle = when {
-        ings.isEmpty() -> "Без состава"
-        ings.any { it.isTemplate } -> "${ings.size} продукт(ов) · эталон на 100 г"
-        else -> "${ings.size} продукт(ов)"
-    }
-
-    AppCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.Top,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(heroBlockGradient())),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Filled.MenuBook,
-                        contentDescription = null,
-                        tint = heroContentColor(),
-                    )
+    val ingredients = remember(dish.notes) { DishIngredientsJson.decode(dish.notes) }
+    val per100 = ingredients.any { it.isTemplate }
+    val ref = if (per100) DishIngredientsPayload(ingredients).referencePer100g()
+        else DishIngredientsPayload(ingredients).totals()
+    val kcal = ref.calories.takeIf { it > 0f } ?: dish.calories.takeUnless { per100 }
+    val protein = ref.protein.takeIf { it > 0f } ?: dish.protein_g.takeUnless { per100 }
+    val fat = ref.fat.takeIf { it > 0f } ?: dish.fat_g.takeUnless { per100 }
+    val carbs = ref.carbs.takeIf { it > 0f } ?: dish.carbs_g.takeUnless { per100 }
+    val subtitle = if (listOf(kcal, protein, fat, carbs).any { it != null }) {
+        val scope = if (per100) " / 100 г" else ""
+        "${kcal?.toInt() ?: "—"} ккал$scope · Б ${protein?.toInt() ?: "—"} · Ж ${fat?.toInt() ?: "—"} · У ${carbs?.toInt() ?: "—"}"
+    } else if (ingredients.isEmpty()) "Без состава" else "${ingredients.size} в составе"
+    var menuOpen by remember { mutableStateOf(false) }
+    MealLibraryRow(
+        title = dish.name,
+        subtitle = subtitle,
+        icon = Icons.Filled.MenuBook,
+        onClick = if (ingredients.isNotEmpty()) onAddToDiary else onEdit,
+        trailing = {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Действия с блюдом")
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        dish.name,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = contentPrimaryColor(),
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (ingredients.isNotEmpty()) DropdownMenuItem(
+                        text = { Text("В дневник") },
+                        onClick = { menuOpen = false; onAddToDiary() },
                     )
-                    Text(
-                        text = "${ref.calories.toInt()} ккал · Б ${ref.protein.toInt()} · Ж ${ref.fat.toInt()} · У ${ref.carbs.toInt()}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                    DropdownMenuItem(text = { Text("Изменить") }, onClick = { menuOpen = false; onEdit() })
+                    DropdownMenuItem(text = { Text("Копия") }, onClick = { menuOpen = false; onDuplicate() })
+                    DropdownMenuItem(
+                        text = { Text("Удалить", color = MaterialTheme.colorScheme.error) },
+                        onClick = { menuOpen = false; onDelete() },
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    ings.take(3).forEach { ing ->
-                        Text(
-                            text = "· ${ing.name}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (ings.size > 3) {
-                        Text("… ещё ${ings.size - 3}", style = MaterialTheme.typography.labelSmall)
-                    }
                 }
             }
-            AppButton(text = "В дневник", onClick = onAddToDiary)
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(onClick = onEdit) { Text("Изменить") }
-                TextButton(onClick = onDuplicate) { Text("Копия") }
-                TextButton(onClick = onDelete) {
-                    Text("Удалить", color = MaterialTheme.colorScheme.error)
-                }
-            }
-        }
-    }
+        },
+    )
 }

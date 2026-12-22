@@ -47,6 +47,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +85,15 @@ import com.example.healtapp.features.activity.presentation.activityApiSlug
 import com.example.healtapp.features.activity.presentation.estimateTrainingCalories
 import com.example.healtapp.features.activity.ui.components.LiveWorkoutMap
 import com.example.healtapp.features.activity.ui.components.WorkoutMapModeButton
+import com.example.healtapp.features.activity.ui.components.WorkoutMapConsentPrompt
+import com.example.healtapp.features.activity.ui.components.WorkoutMapConsentState
+import com.example.healtapp.features.activity.ui.components.WorkoutMapConsentStore
+import com.example.healtapp.features.activity.ui.components.WorkoutMapFooter
+import com.example.healtapp.features.activity.ui.components.validWorkoutPosition
+import com.example.healtapp.features.activity.ui.components.workoutMapMode
+import com.example.healtapp.di.ApiServerConfigEntryPoint
+import com.example.healtapp.di.ReminderEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import com.example.healtapp.features.activity.ui.components.trainingIconForSlug
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -128,8 +139,49 @@ fun RunWorkoutScreen(
     var countdown by remember { mutableIntStateOf(3) }
     var goalHandled by remember { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf(false) }
-    var onlineMapEnabled by remember { mutableStateOf(false) }
-    var onlineMapFailed by remember { mutableStateOf(false) }
+    val mapConsent = remember(context.applicationContext) {
+        val app = context.applicationContext
+        WorkoutMapConsentStore(
+            app,
+            EntryPointAccessors.fromApplication(app, ReminderEntryPoint::class.java).tokenStorage(),
+            EntryPointAccessors.fromApplication(app, ApiServerConfigEntryPoint::class.java).apiServerConfig(),
+        )
+    }
+    val consentState by mapConsent.state.collectAsState(WorkoutMapConsentState())
+    val mapScope = consentState.scope
+    var mapChoice by remember(mapScope, consentState.ready) { mutableStateOf<Boolean?>(null) }
+    var onlineMapFailed by remember(mapScope) { mutableStateOf(false) }
+    var mapChoiceSaving by remember(mapScope) { mutableStateOf(false) }
+    var mapChoiceSaveFailed by remember(mapScope) { mutableStateOf(false) }
+    val onlineMapEnabled = consentState.ready && (mapChoice ?: consentState.enabled) == true
+    val mapCoroutine = rememberCoroutineScope()
+    val onMapChoice: (Boolean) -> Unit = { enabled ->
+        if (consentState.ready && !mapChoiceSaving) {
+            mapChoice = enabled
+            onlineMapFailed = false
+            mapChoiceSaveFailed = false
+            if (mapScope != null) {
+                if (!enabled) mapConsent.suppressRevokedDecision(mapScope)
+                mapChoiceSaving = true
+                mapCoroutine.launch {
+                    try {
+                        mapChoiceSaveFailed = !mapConsent.save(mapScope, enabled)
+                    } finally {
+                        mapChoiceSaving = false
+                    }
+                }
+            }
+        }
+    }
+
+    var hasWorkoutLocationPermission by remember(context) {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+                PackageManager.PERMISSION_GRANTED,
+        )
+    }
 
     val permissions = remember {
         buildList {
@@ -145,9 +197,11 @@ fun RunWorkoutScreen(
     ) { result ->
         val granted = result[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
             result[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        hasWorkoutLocationPermission = granted
         permissionDenied = !granted
-        if (granted && pendingStart) {
-            pendingStart = false
+        val shouldStart = pendingStart
+        pendingStart = false
+        if (granted && shouldStart) {
             countdown = 3
             phase = RunPhase.Countdown
         }
@@ -186,9 +240,12 @@ fun RunWorkoutScreen(
         LiveWorkoutService.start(context, activityTitleRu)
     }
 
-    LaunchedEffect(Unit) {
-        if (!hasLocationPermission()) {
-            permissionLauncher.launch(permissions)
+    // Already-granted GPS remains local even when online maps are declined.
+    // Ask for a new permission only on explicit online opt-in or Start below,
+    // never on top of the one-time disclosure.
+    LaunchedEffect(onlineMapEnabled) {
+        if (onlineMapEnabled && phase == RunPhase.Prep && !hasLocationPermission()) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
 
@@ -203,7 +260,7 @@ fun RunWorkoutScreen(
         startLiveService()
     }
 
-    DisposableEffect(phase) {
+    DisposableEffect(phase, hasWorkoutLocationPermission) {
         if (phase != RunPhase.Prep) {
             onDispose { }
         } else {
@@ -211,8 +268,9 @@ fun RunWorkoutScreen(
             if (!hasLocationPermission()) {
                 onDispose { }
             } else {
+                var observing = true
                 fused.lastLocation.addOnSuccessListener { loc ->
-                    if (loc != null) {
+                    if (observing && loc != null) {
                         previewLat = loc.latitude
                         previewLon = loc.longitude
                         if (loc.hasBearing()) previewHeading = loc.bearing
@@ -220,6 +278,7 @@ fun RunWorkoutScreen(
                 }
                 val callback = object : LocationCallback() {
                     override fun onLocationResult(result: LocationResult) {
+                        if (!observing) return
                         val loc = result.lastLocation ?: return
                         previewLat = loc.latitude
                         previewLon = loc.longitude
@@ -233,6 +292,7 @@ fun RunWorkoutScreen(
                     fused.requestLocationUpdates(request, callback, Looper.getMainLooper())
                 }
                 onDispose {
+                    observing = false
                     runCatching { fused.removeLocationUpdates(callback) }
                 }
             }
@@ -256,12 +316,19 @@ fun RunWorkoutScreen(
         }
     }
 
+    val mapPoints = if (phase == RunPhase.Active) snapshot.points else emptyList()
+    val mapLatitude = if (phase == RunPhase.Active) snapshot.lastLat else previewLat
+    val mapLongitude = if (phase == RunPhase.Active) snapshot.lastLon else previewLon
+    val mapPosition = mapPoints.lastOrNull { validWorkoutPosition(it.lat, it.lon) != null }
+        ?.let { validWorkoutPosition(it.lat, it.lon) } ?: validWorkoutPosition(mapLatitude, mapLongitude)
+    val mapMode = workoutMapMode(onlineMapEnabled, onlineMapFailed, mapPosition)
+
     Box(modifier = Modifier.fillMaxSize()) {
         LiveWorkoutMap(
-            points = if (phase == RunPhase.Active) snapshot.points else emptyList(),
+            points = mapPoints,
             headingDegrees = if (phase == RunPhase.Active) snapshot.headingDegrees else previewHeading,
-            previewLat = if (phase == RunPhase.Active) snapshot.lastLat else previewLat,
-            previewLon = if (phase == RunPhase.Active) snapshot.lastLon else previewLon,
+            previewLat = mapLatitude,
+            previewLon = mapLongitude,
             followUser = true,
             onlineEnabled = onlineMapEnabled,
             mapFailed = onlineMapFailed,
@@ -311,13 +378,14 @@ fun RunWorkoutScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
             }
-            WorkoutMapModeButton(
-                onlineEnabled = onlineMapEnabled,
-                onOnlineChange = { enabled ->
-                    onlineMapEnabled = enabled
-                    onlineMapFailed = false
-                },
-            )
+            key(mapScope) {
+                WorkoutMapModeButton(
+                    onlineEnabled = onlineMapEnabled,
+                    onOnlineChange = onMapChoice,
+                    canRememberDecision = mapScope != null,
+                    enabled = consentState.ready && !mapChoiceSaving,
+                )
+            }
         }
 
         if (phase == RunPhase.Countdown) {
@@ -329,56 +397,75 @@ fun RunWorkoutScreen(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(12.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            when (phase) {
-                RunPhase.Prep -> PrepPanel(
-                    selectedGoal = selectedGoal,
-                    distanceWhole = distanceWhole,
-                    distanceFrac = distanceFrac,
-                    caloriesValue = caloriesValue,
-                    pauseOnGoal = pauseOnGoal,
-                    previousRuns = previousRuns,
-                    bedtimeWarning = bedtimeWarning,
-                    permissionDenied = permissionDenied,
-                    onSelectGoal = { selectedGoal = it },
-                    onDistanceWhole = { distanceWhole = it },
-                    onDistanceFrac = { distanceFrac = it },
-                    onCalories = { caloriesValue = it },
-                    onPauseOnGoal = { pauseOnGoal = it },
-                    onStart = { beginCountdown() },
-                )
-                RunPhase.Countdown -> {
-                    Text(
-                        text = "Готовимся…",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Text(
-                        text = "Цель: ${resolveGoal().titleRu()}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                RunPhase.Active -> ActivePanel(
-                    snapshot = snapshot,
-                    selectedGoal = selectedGoal,
-                    calories = calories,
-                    onPauseToggle = {
-                        if (snapshot.isPaused) LiveWorkoutService.resume(context)
-                        else LiveWorkoutService.pause(context)
-                    },
-                    onFinish = {
-                        val done = session.stop()
-                        LiveWorkoutService.stop(context)
-                        onFinished(done)
-                    },
+            if (consentState.ready && mapChoice == null && consentState.enabled == null) {
+                WorkoutMapConsentPrompt(
+                    canRememberDecision = mapScope != null,
+                    onChoice = onMapChoice,
                 )
             }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when (phase) {
+                    RunPhase.Prep -> PrepPanel(
+                        selectedGoal = selectedGoal,
+                        distanceWhole = distanceWhole,
+                        distanceFrac = distanceFrac,
+                        caloriesValue = caloriesValue,
+                        pauseOnGoal = pauseOnGoal,
+                        previousRuns = previousRuns,
+                        bedtimeWarning = bedtimeWarning,
+                        permissionDenied = permissionDenied,
+                        onSelectGoal = { selectedGoal = it },
+                        onDistanceWhole = { distanceWhole = it },
+                        onDistanceFrac = { distanceFrac = it },
+                        onCalories = { caloriesValue = it },
+                        onPauseOnGoal = { pauseOnGoal = it },
+                        onStart = { beginCountdown() },
+                    )
+                    RunPhase.Countdown -> {
+                        Text(
+                            text = "Готовимся…",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = "Цель: ${resolveGoal().titleRu()}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    RunPhase.Active -> ActivePanel(
+                        snapshot = snapshot,
+                        selectedGoal = selectedGoal,
+                        calories = calories,
+                        onPauseToggle = {
+                            if (snapshot.isPaused) LiveWorkoutService.resume(context)
+                            else LiveWorkoutService.pause(context)
+                        },
+                        onFinish = {
+                            val done = session.stop()
+                            LiveWorkoutService.stop(context)
+                            onFinished(done)
+                        },
+                    )
+                }
+            }
+            WorkoutMapFooter(
+                mode = mapMode,
+                hasPosition = mapPosition != null,
+                failedChoice = mapChoice.takeIf { mapChoiceSaveFailed },
+                onRetrySave = { mapChoice?.let(onMapChoice) },
+            )
         }
     }
 }

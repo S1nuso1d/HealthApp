@@ -47,6 +47,7 @@ import com.example.healtapp.features.meal.ui.components.FoodMacroCompletionSheet
 import com.example.healtapp.features.meal.ui.components.MealFoodCatalogHitRow
 import com.example.healtapp.features.meal.ui.components.MealServingPicker
 import com.example.healtapp.features.meal.ui.components.MealSheetHeader
+import com.example.healtapp.features.meal.ui.components.MealLibraryRow
 import java.io.File
 import kotlinx.coroutines.delay
 
@@ -140,6 +141,7 @@ fun MealSearchSheet(
                 searching = false
                 viewModel.clearFoodSearch()
             }
+            libraryTab >= 0 -> libraryTab = -1
             else -> onDismiss()
         }
     }
@@ -165,13 +167,16 @@ fun MealSearchSheet(
             .all(::isValidOptionalMealNumber)
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = ::back) { Icon(Icons.Filled.Close, "Назад") }
-                    Text(
-                        if (searching && !selected) "Поиск продуктов" else "Добавить в $slot",
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                }
+                MealSheetHeader(
+                    title = when {
+                        selected -> "Добавить в $slot"
+                        searching -> "Поиск продуктов"
+                        libraryTab in tabs.indices -> tabs[libraryTab]
+                        else -> "Добавить в $slot"
+                    },
+                    onDismiss = ::back,
+                    backEnabled = !uiState.isSaving,
+                )
                 if (!selected && searching) {
                     AppTextField(
                         value = uiState.foodSearchQuery,
@@ -305,19 +310,21 @@ fun MealSearchSheet(
                             )
                         }
                         if (items.isNotEmpty()) {
-                            SectionHeader(when {
-                                !searching -> tabs[libraryTab]
-                                uiState.foodSearchRemoteStatus == "local_only" -> "В локальном каталоге: ${items.size}"
-                                else -> "Результаты поиска"
-                            })
+                            if (searching) SectionHeader(
+                                if (uiState.foodSearchRemoteStatus == "local_only") "В локальном каталоге: ${items.size}"
+                                else "Результаты поиска",
+                            )
                             if (searching && uiState.foodSearchRemoteStatus == "local_only") {
                                 Text("Чтобы искать среди большего числа продуктов, откройте внешний каталог.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        items.forEach { item ->
-                            MealFoodCatalogHitRow(item) { onSelectFood(item) }
+                        if (items.isNotEmpty()) AppCard(animateEnter = false, quiet = true, contentPadding = PaddingValues(0.dp)) {
+                            items.forEachIndexed { index, item ->
+                                if (index > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                                MealFoodCatalogHitRow(item) { focus.clearFocus(); onSelectFood(item) }
+                            }
                         }
                         if (searching && !providerUnavailable && uiState.foodSearchNextOffset != null) {
                             TextButton(
@@ -328,31 +335,34 @@ fun MealSearchSheet(
                             }
                         }
                         if (items.isEmpty() && !searching && libraryTab in 0..1 &&
-                            !uiState.loadingLibrary && !uiState.isFoodSearchLoading) {
+                            !uiState.loadingLibrary && !uiState.isFoodSearchLoading && uiState.libraryError == null) {
                             Text(if (libraryTab == 0) "Избранное пока пусто" else "Своих продуктов пока нет")
                         }
                         if (!searching && libraryTab == -1) {
                             val recent = uiState.mealHistory.distinctBy { it.name.lowercase() }.take(8)
                             if (recent.isNotEmpty()) SectionHeader("Недавние продукты")
-                            recent.forEach { meal ->
-                                AppCard(onClick = { viewModel.selectRecentMeal(meal) }) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(meal.name, style = MaterialTheme.typography.titleSmall)
-                                            Text(meal.calories?.let { "${it.toInt()} ккал за порцию" } ?: "Калорийность не указана",
-                                                style = MaterialTheme.typography.bodySmall)
-                                        }
-                                        Icon(Icons.Filled.Add, "Выбрать")
-                                    }
+                            if (recent.isNotEmpty()) AppCard(animateEnter = false, quiet = true, contentPadding = PaddingValues(0.dp)) {
+                                recent.forEachIndexed { index, meal ->
+                                    if (index > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                                    MealLibraryRow(
+                                        title = meal.name,
+                                        subtitle = meal.calories?.let { "${it.toInt()} ккал за порцию" } ?: "Калорийность не указана",
+                                        icon = Icons.Filled.Restaurant,
+                                        onClick = { viewModel.selectRecentMeal(meal) },
+                                    )
                                 }
                             }
                         }
                         if (!searching && libraryTab == 2) {
-                            if (savedDishes.isNotEmpty()) SectionHeader("Мои блюда")
-                            savedDishes.forEach { dish ->
-                                AppCard(onClick = { onSelectSavedDish(dish) }) { Text(dish.name) }
+                            if (savedDishes.isEmpty()) {
+                                Text("Своих блюд пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            } else AppCard(animateEnter = false, quiet = true, contentPadding = PaddingValues(0.dp)) {
+                                savedDishes.forEachIndexed { index, dish ->
+                                    if (index > 0) HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
+                                    MealLibraryRow(dish.name, null, Icons.Filled.MenuBook, { onSelectSavedDish(dish) })
+                                }
                             }
-                            AppButton("Создать или изменить блюдо", onManageDishes, isSecondary = true)
+                            TextButton(onClick = onManageDishes) { Text("Управлять блюдами") }
                         } else {
                             AppButton("Создать продукт", onOpenAddCustomFood, isSecondary = true)
                             TextButton(onClick = { viewModel.clearFoodSearch(); manual = true }) { Text("Ввести калории вручную") }
@@ -436,8 +446,8 @@ private fun FoodEntryMethods(
     val iconBackground = if (enabled) accentContainerOr(scheme.surfaceVariant) else scheme.surfaceVariant
     val iconColor = if (enabled) onAccentContainerOr(scheme.onSurfaceVariant)
         else scheme.onSurface.copy(alpha = 0.38f)
-    AppCard(modifier = Modifier.fillMaxWidth(), animateEnter = false, quiet = true) {
-        Text("Выберите способ записи еды", style = MaterialTheme.typography.titleSmall)
+    AppCard(modifier = Modifier.fillMaxWidth(), animateEnter = false, quiet = true,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             methods.forEach { (title, icon, action) ->
                 TextButton(

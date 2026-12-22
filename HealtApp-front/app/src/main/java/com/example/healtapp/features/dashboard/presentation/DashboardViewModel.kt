@@ -54,6 +54,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
@@ -151,6 +153,7 @@ class DashboardViewModel @Inject constructor(
     private var cachedHydrationHistory: List<HydrationDto> = emptyList()
     private var cachedMealHistory: List<com.example.healtapp.data.network.dto.meal.MealDto> = emptyList()
 
+    private var dashboardLoadJob: kotlinx.coroutines.Job? = null
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
 
@@ -406,7 +409,9 @@ class DashboardViewModel @Inject constructor(
     private fun lifestyleSteps(base: Int): Int = recoveryModePrefs.stepsGoal(base)
 
     fun loadDashboard(showFullLoading: Boolean = false) {
-        viewModelScope.launch {
+        dashboardLoadJob?.cancel()
+        dashboardLoadJob = viewModelScope.launch {
+            var reachability = DashboardReachability.Unknown
             val showSkeleton = (showFullLoading || !_uiState.value.hasLoadedOnce) && !_uiState.value.isOfflineCache
             _uiState.update {
                 it.copy(
@@ -421,10 +426,9 @@ class DashboardViewModel @Inject constructor(
                 val currentMonth = YearMonth.from(today)
                 val phase1 = coroutineScope {
                     val calendarDeferred = async {
-                        listOf(YearMonth.from(today.minusDays(6)), currentMonth).distinct().mapNotNull { month ->
+                        listOf(YearMonth.from(today.minusDays(6)), currentMonth).distinct().map { month ->
                             runCatching { dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue).days }
-                                .getOrNull()
-                        }.flatten()
+                        }
 
                     }
                     val profileDeferred = async { profileRepository.getMyProfile() }
@@ -436,23 +440,20 @@ class DashboardViewModel @Inject constructor(
                         hydrationResult = hydrationTodayDeferred.await(),
                         activityResult = activityDeferred.await(),
                         mealResult = mealDeferred.await(),
-                        stepCalendar = calendarDeferred.await(),
+                        calendarRequests = calendarDeferred.await(),
                     )
                 }
 
-                val failures = listOf(
-                    phase1.profileResult,
-                    phase1.hydrationResult,
-                    phase1.activityResult,
-                    phase1.mealResult,
-                ).filter { it.isFailure }
-
-                if (failures.size == 4) {
-                    throw failures.first().exceptionOrNull()
-                        ?: IllegalStateException("Не удалось загрузить сводку")
+                ensureActive()
+                val diaryReads = listOf(phase1.hydrationResult, phase1.activityResult, phase1.mealResult)
+                reachability = dashboardReachability(diaryReads + phase1.calendarRequests)
+                if (diaryReads.none { it.isSuccess }) {
+                    // Profile may report cached success. Keep the existing dashboard instead
+                    // of replacing it with zeros from failed diary calls.
+                    throw diaryReads.firstNotNullOf { it.exceptionOrNull() }
                 }
 
-                applyPhase1(phase1, failures)
+                applyPhase1(phase1, diaryReads.any { it.isFailure }, reachability)
 
                 launch { loadDashboardHome() }
                 launch { loadAiRecommendations() }
@@ -465,11 +466,14 @@ class DashboardViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                ensureActive()
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isRefreshing = false,
-                        error = e.message ?: "Не удалось загрузить сводку",
+                        reachability = if (reachability == DashboardReachability.Unknown)
+                            DashboardReachability.LoadError else reachability,
+                        error = UserFacingMessages.fromThrowable(e, "Не удалось загрузить сводку"),
                     )
                 }
             }
@@ -480,6 +484,7 @@ class DashboardViewModel @Inject constructor(
         val home = dashboardCache.load() ?: return false
         val profile = profileCache.load()
         val widget = widgetSnapshotStore.load()
+        if (_uiState.value.hasLoadedOnce || dashboardLoadJob?.isActive == true) return false
         val summary = home.analytics.summary
         val waterTarget = profile?.target_water_ml?.toInt() ?: widget?.waterGoalMl ?: 2500
         val stepsGoal = profile?.target_steps?.takeIf { it > 0 } ?: widget?.stepsGoal ?: 10_000
@@ -496,7 +501,7 @@ class DashboardViewModel @Inject constructor(
         _uiState.value = DashboardUiState(
             isLoading = false,
             hasLoadedOnce = true,
-            isOfflineCache = true,
+            reachability = DashboardReachability.Unknown,
             greetingText = DashboardGreeting.forNow(),
             headerSubtitle = "Сводка за сегодня",
             waterMl = widget?.waterMl ?: 0,
@@ -525,19 +530,26 @@ class DashboardViewModel @Inject constructor(
         return true
     }
 
-    private suspend fun applyPhase1(phase1: Phase1Results, failures: List<Result<*>>) {
+    private suspend fun applyPhase1(
+        phase1: Phase1Results,
+        hasPartialDiaryFailure: Boolean,
+        reachability: DashboardReachability,
+    ) {
         val previous = _uiState.value
         val profile = phase1.profileResult.getOrNull()
         val hydration = phase1.hydrationResult.getOrNull()
-        val activityHistory = phase1.activityResult.getOrNull().orEmpty()
+        val activityHistory = phase1.activityResult.getOrElse { cachedActivityHistory }
         cachedActivityHistory = activityHistory
         val meal = phase1.mealResult.getOrNull()
+        val waterToday = hydration?.total_ml ?: previous.waterMl
+        val caloriesToday = if (phase1.mealResult.isSuccess) (meal?.calories ?: 0f).toInt() else previous.caloriesToday
         val todayKey = LocalDate.now().toString()
         val todayActivities = activityHistory.filter {
             ActivityStepsHelper.activityDateKey(it.start_time) == todayKey
         }
         val stepsFromRecords = ActivityStepsHelper.sumStepsForDate(activityHistory, todayKey)
         val (hcSteps, grant) = readConsentedSteps()
+        currentCoroutineContext().ensureActive()
         if (phase1.stepCalendar.isNotEmpty()) {
             serverStepDays = phase1.stepCalendar.associateBy { it.date }
         }
@@ -558,7 +570,7 @@ class DashboardViewModel @Inject constructor(
         val caloriesBurned = CalorieBurnCalculator.totalBurnedToday(todayActivities, stepsToday)
         val plan = ActionPlanAutoComplete.apply(
             items = previous.actionPlanItems,
-            waterMl = hydration?.total_ml ?: 0,
+            waterMl = waterToday,
             waterTargetMl = waterTarget,
             stepsToday = stepsToday,
             stepsGoal = stepsGoal,
@@ -566,7 +578,7 @@ class DashboardViewModel @Inject constructor(
             caloriesBurnGoal = burnGoal,
             sleepHours = _uiState.value.sleepHours,
             sleepTargetHours = profile?.target_sleep_hours?.takeIf { it > 0f } ?: 8f,
-            caloriesToday = (meal?.calories ?: 0f).toInt(),
+            caloriesToday = caloriesToday,
             caloriesTarget = caloriesTarget,
             mealCount = 0,
             activityMinutesToday = todayActivities
@@ -586,22 +598,22 @@ class DashboardViewModel @Inject constructor(
             isLoading = false,
             isRefreshing = false,
             hasLoadedOnce = true,
-            error = failures.singleOrNull()?.exceptionOrNull()?.message?.takeIf { failures.size >= 3 },
-            isOfflineCache = previous.isOfflineCache,
+            error = if (hasPartialDiaryFailure) "Не удалось обновить часть дневника. Потяните экран вниз, чтобы повторить." else null,
+            reachability = reachability,
             greetingText = DashboardGreeting.forNow(),
             headerSubtitle = "Сводка за сегодня",
             currentStreak = profile?.current_streak ?: 0,
             sleepHours = previous.sleepHours,
             sleepTargetHours = sleepTarget,
             sleepQuality = previous.sleepQuality,
-            waterMl = hydration?.total_ml ?: 0,
+            waterMl = waterToday,
             waterTargetMl = waterTarget,
-            caloriesToday = (meal?.calories ?: 0f).toInt(),
+            caloriesToday = caloriesToday,
             caloriesTarget = caloriesTarget,
-            proteinToday = meal?.protein_g,
-            fatToday = meal?.fat_g,
-            carbsToday = meal?.carbs_g,
-            caffeineToday = meal?.caffeine_mg ?: 0f,
+            proteinToday = if (phase1.mealResult.isSuccess) meal?.protein_g else previous.proteinToday,
+            fatToday = if (phase1.mealResult.isSuccess) meal?.fat_g else previous.fatToday,
+            carbsToday = if (phase1.mealResult.isSuccess) meal?.carbs_g else previous.carbsToday,
+            caffeineToday = if (phase1.mealResult.isSuccess) meal?.caffeine_mg ?: 0f else previous.caffeineToday,
             stepsToday = stepsToday,
             stepsTodayRecorded = stepReading.recorded,
             stepsGoal = stepsGoal,
@@ -615,9 +627,9 @@ class DashboardViewModel @Inject constructor(
                 home = null,
                 sleepHours = previous.sleepHours,
                 sleepTargetHours = sleepTarget,
-                waterMl = hydration?.total_ml ?: 0,
+                waterMl = waterToday,
                 waterTargetMl = waterTarget,
-                caloriesToday = (meal?.calories ?: 0f).toInt(),
+                caloriesToday = caloriesToday,
                 caloriesTarget = caloriesTarget,
                 stepsToday = stepsToday,
                 stepsGoal = stepsGoal,
@@ -747,6 +759,7 @@ class DashboardViewModel @Inject constructor(
 
     private suspend fun loadDashboardHome() {
         val result = wellnessRepository.getDashboardHome(7)
+        currentCoroutineContext().ensureActive()
         result.onSuccess { home ->
             val summary = home.analytics.summary
             val insights = home.analytics.insights.take(3).map {
@@ -785,7 +798,6 @@ class DashboardViewModel @Inject constructor(
                     moodSavedToday = current.moodCheckIn.savedToday,
                 )
                 current.copy(
-                    isOfflineCache = false,
                     scores = ScoreBreakdownUi(
                         healthScore = summary.healthScore,
                         sleepScore = summary.sleepScore,
@@ -919,7 +931,6 @@ class DashboardViewModel @Inject constructor(
         _uiState.update { current ->
             applyLiveDashboardPatches(
                 current.copy(
-                    isOfflineCache = false,
                     recommendations = filterAchievedRecommendations(current.recommendations),
                     sleepHours = latestSleep?.duration_hours ?: current.sleepHours,
                     sleepQuality = latestSleep?.quality_score?.toString() ?: current.sleepQuality,
@@ -1039,8 +1050,11 @@ class DashboardViewModel @Inject constructor(
         val hydrationResult: Result<com.example.healtapp.data.network.dto.hydration.HydrationSummaryDto>,
         val activityResult: Result<List<ActivityDto>>,
         val mealResult: Result<com.example.healtapp.data.network.dto.meal.MealDto?>,
-        val stepCalendar: List<GoalsCalendarDayDto>,
-    )
+        val calendarRequests: List<Result<List<GoalsCalendarDayDto>>>,
+    ) {
+        val stepCalendar: List<GoalsCalendarDayDto>
+            get() = calendarRequests.flatMap { it.getOrNull().orEmpty() }
+    }
 
     private data class ExtrasResults(
         val sleepList: List<com.example.healtapp.data.network.dto.sleep.SleepDto>,

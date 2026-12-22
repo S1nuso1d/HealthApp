@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.features.meal.ui.components.MealSheetHeader
+import com.example.healtapp.features.meal.ui.components.mealSheetTopInsets
 import com.google.mlkit.vision.barcode.BarcodeScannerOptions
 import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
@@ -132,6 +133,7 @@ fun BarcodeScannerSheet(
     }
 
     ModalBottomSheet(
+        modifier = Modifier.mealSheetTopInsets(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
@@ -143,7 +145,6 @@ fun BarcodeScannerSheet(
             MealSheetHeader(
                 title = "Сканирование",
                 subtitle = "Наведите камеру на штрихкод продукта",
-                icon = Icons.Filled.QrCodeScanner,
                 onDismiss = onDismiss,
             )
             Spacer(Modifier.height(12.dp))
@@ -161,7 +162,7 @@ fun BarcodeScannerSheet(
             }
             Spacer(Modifier.height(12.dp))
             AppButton(
-                text = "Закрыть",
+                text = "Назад",
                 onClick = onDismiss,
                 isSecondary = true,
             )

@@ -71,6 +71,7 @@ import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.MealDto
 import com.example.healtapp.features.meal.presentation.MealViewModel
 import com.example.healtapp.features.meal.ui.components.MealDiaryCalendar
+import com.example.healtapp.features.meal.ui.components.MealSheetHeader
 import com.example.healtapp.features.meal.ui.components.MealNutritionSummaryCard
 import com.example.healtapp.features.meal.ui.components.MealNutritionTargetsSheet
 import com.example.healtapp.data.preferences.MealSlotPhotoStore
@@ -95,7 +96,7 @@ fun MealTabContent(
     snackbarHostState: SnackbarHostState,
     onOpenPlanner: () -> Unit = {},
     openFoodCamera: Boolean = false,
-    onManageDishes: () -> Unit,
+    onManageDishes: (LocalDate, String) -> Unit,
 ) {
     val accent = com.example.healtapp.core.ui.theme.areaFoodColor()
     val scheme = MaterialTheme.colorScheme
@@ -123,7 +124,7 @@ private fun MealTabContentBody(
     snackbarHostState: SnackbarHostState,
     onOpenPlanner: () -> Unit,
     openFoodCamera: Boolean,
-    onManageDishes: () -> Unit,
+    onManageDishes: (LocalDate, String) -> Unit,
 ) {
     val water: com.example.healtapp.features.hydration.presentation.HydrationViewModel = hiltViewModel()
     val hydration by water.uiState.collectAsStateWithLifecycle()
@@ -478,7 +479,7 @@ private fun MealTabContentBody(
         onManageDishes = {
             showSearchSheet = false
             mealViewModel.clearFoodSearch()
-            onManageDishes()
+            onManageDishes(writeMealDate, activeSlotLabel)
         },
         uiState = mealUiState,
         savedDishes = matchingSavedDishes,
@@ -598,8 +599,7 @@ private fun MealTabContentBody(
         ) {
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 16.dp)) {
-                    Text("Редактировать приём пищи", style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(vertical = 12.dp))
+                    MealSheetHeader("Редактирование еды", onDismiss = dismissEdit, backEnabled = !saving)
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),

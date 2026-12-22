@@ -3,11 +3,9 @@ package com.example.healtapp.features.activity.ui.components
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -186,16 +184,7 @@ internal fun OpenFreeWorkoutMap(
         }
     }
 
-    Box(modifier.fillMaxSize()) {
-        key(view) { AndroidView(factory = { view }, modifier = Modifier.fillMaxSize()) }
-        val caption = if (session.rendered) {
-            "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors"
-        } else {
-            "Загружаем карту OpenFreeMap…"
-        }
-        WorkoutMapCaption(caption, Modifier.align(Alignment.TopCenter),
-            attributionUrl = if (session.rendered) "https://openfreemap.org/#attribution" else null)
-    }
+    key(view) { AndroidView(factory = { view }, modifier = modifier.fillMaxSize()) }
 }
 
 private data class WorkoutMapSources(val map: MapLibreMap, val route: GeoJsonSource, val marker: GeoJsonSource)

@@ -10,7 +10,7 @@ data class DashboardUiState(
     val isRefreshing: Boolean = false,
     val hasLoadedOnce: Boolean = false,
     val error: String? = null,
-    val isOfflineCache: Boolean = false,
+    val reachability: DashboardReachability = DashboardReachability.Unknown,
 
     val greetingText: String = "Добро пожаловать",
     val headerSubtitle: String = "Сводка сна, питания, воды и активности",
@@ -73,4 +73,6 @@ data class DashboardUiState(
     val experimentCheckedToday: Boolean? = null,
     val experimentKeptCount: Int = 0,
     val cyclePhaseTitle: String? = null,
-)
+) {
+    val isOfflineCache: Boolean get() = reachability.showOfflineCache(hasLoadedOnce)
+}

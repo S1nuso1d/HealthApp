@@ -51,3 +51,5 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 - Iteration 8: legacy overview today-inclusive, comparison separately two completed equal UTC windows, threshold max(2,ceil(days/2)). Only owner observed records count, no empty summary or partial calories as daily total. Mini App read-only cooking status; bot remains sole writer for timer controls.
 
 - Iteration 22: one private owner profile editor across app and community, only existing personal-save payload; no second account store or public demographic fields. Historical Nutrition reuses today design, compares only against explicitly identified current goals, keeps selected-date record totals and unknown coverage distinct.
+
+- Iteration 24: map choice persisted per login generation, owner and API origin with explicit consent and local fallback; no blanket grant or shared provider data. Cached initial dashboard isn't connectivity evidence; distinguish unknown, reachable, offline and other load errors.

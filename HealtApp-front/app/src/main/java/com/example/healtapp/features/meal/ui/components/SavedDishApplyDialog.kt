@@ -48,7 +48,7 @@ fun SavedDishApplyDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("«$dishName»") },
+        title = { MealSheetHeader(title = dishName, onDismiss = onDismiss) },
         text = {
             Column(
                 modifier = Modifier

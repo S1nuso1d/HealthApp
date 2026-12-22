@@ -116,6 +116,7 @@ fun DishBuilderSheet(
     }
 
     ModalBottomSheet(
+        modifier = Modifier.mealSheetTopInsets(),
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
@@ -127,44 +128,10 @@ fun DishBuilderSheet(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(Brush.linearGradient(heroBlockGradient()))
-                    .padding(18.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.2f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Filled.Restaurant, null, tint = heroContentColor())
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            if (isEditing) "Изменение блюда" else "Новое блюдо",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = heroContentColor(),
-                        )
-                        Text(
-                            "Соберите состав из каталога — можно добавлять и удалять продукты",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = heroContentColor().copy(alpha = 0.9f),
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Filled.Close, "Закрыть", tint = heroContentColor())
-                    }
-                }
-            }
+            MealSheetHeader(
+                title = if (isEditing) "Изменить блюдо" else "Новое блюдо",
+                onDismiss = onDismiss,
+            )
 
             AppTextField(
                 value = dishName,
@@ -282,8 +249,9 @@ fun DishBuilderSheet(
                 enter = fadeIn() + expandVertically(),
                 exit = fadeOut() + shrinkVertically(),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    uiState.foodSearchResults.forEach { hit ->
+                AppCard(animateEnter = false, quiet = true, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                    uiState.foodSearchResults.forEachIndexed { index, hit ->
+                        if (index > 0) androidx.compose.material3.HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp))
                         MealFoodCatalogHitRow(
                             hit = hit,
                             onClick = {

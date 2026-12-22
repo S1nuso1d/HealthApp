@@ -107,11 +107,6 @@ fun OwnSocialProfileEditScreen(onBack: () -> Unit) {
                         }
                     }
                 }
-                Text(
-                    "Пол, дата рождения, рост и вес нужны для настроек HealthApp. Эти поля не добавляются в профиль сообщества.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
                 AppCard {
                     ProfilePersonalDataFields(
                         uiState = state.copy(isSaving = isBusy),

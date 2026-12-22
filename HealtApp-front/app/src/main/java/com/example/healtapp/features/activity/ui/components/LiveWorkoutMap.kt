@@ -21,7 +21,7 @@ internal fun workoutMapMode(onlineEnabled: Boolean, failed: Boolean, position: W
     else -> WorkoutMapMode.Online
 }
 
-/** Never instantiate a network map unless the user enabled it in this workout and we have a fix. */
+/** Never instantiate a network map unless the user opted in and we have a fix. */
 @Composable
 fun LiveWorkoutMap(
     points: List<GpsPoint>,
@@ -49,16 +49,10 @@ fun LiveWorkoutMap(
             modifier = modifier,
         )
     } else {
-        val status = when (mode) {
-            WorkoutMapMode.WaitingForGps -> "Онлайн-карта появится после определения GPS"
-            WorkoutMapMode.Unavailable -> "Карта недоступна · GPS-схема"
-            else -> null
-        }
         OfflineWorkoutRoute(
             points = track,
             hasPosition = position != null,
             headingDegrees = headingDegrees,
-            statusOverride = status,
             modifier = modifier,
         )
     }

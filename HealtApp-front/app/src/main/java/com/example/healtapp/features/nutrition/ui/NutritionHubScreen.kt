@@ -1,6 +1,9 @@
 package com.example.healtapp.features.nutrition.ui
 
 import androidx.compose.foundation.layout.size
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import java.time.LocalDate
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
@@ -63,7 +66,10 @@ fun NutritionHubScreen(
 ) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab.coerceIn(0, 3)) }
     val snackbarHostState = remember { SnackbarHostState() }
-    var openDishBuilder by remember { mutableStateOf(false) }
+    val diaryState = rememberSaveableStateHolder()
+    var dishesDate by rememberSaveable { mutableStateOf<String?>(null) }
+    var dishesSlot by rememberSaveable { mutableStateOf("Обед") }
+    BackHandler(enabled = tab == 1) { tab = 0 }
     val mealViewModel: MealViewModel = hiltViewModel()
     val hydrationViewModel: HydrationViewModel = hiltViewModel()
     val mealUiState by mealViewModel.uiState.collectAsStateWithLifecycle()
@@ -85,7 +91,7 @@ fun NutritionHubScreen(
 
     val (title, subtitle, icon) = when (tab) {
         0 -> Triple("Питание", null, Icons.Filled.Restaurant)
-        1 -> Triple("Мои блюда", "Собрать блюдо из продуктов", Icons.Filled.MenuBook)
+        1 -> Triple(null, null, Icons.Filled.MenuBook)
         2 -> Triple("Вода", "Гидратация за сегодня", Icons.Filled.WaterDrop)
         else -> Triple("Голодание", "Интервалы 16/8, 18/6, 20/4", Icons.Filled.Timer)
     }
@@ -93,16 +99,6 @@ fun NutritionHubScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
-        floatingActionButton = {
-            if (tab == 1) {
-                FloatingActionButton(
-                    onClick = { openDishBuilder = true },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "Новое блюдо")
-                }
-            }
-        },
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             PullToRefreshContainer(
@@ -133,26 +129,30 @@ fun NutritionHubScreen(
                     },
                     scrollable = true,
                     scrollStateKey = "nutrition_hub_$tab",
-                    extraBottomPadding = if (tab == 1) 72.dp else 0.dp,
                 ) {
-                    if (tab != 0) {
+                    if (tab != 0 && tab != 1) {
                         TextButton(onClick = { tab = 0 }) { Text("К питанию") }
                     }
 
                     when (tab) {
-                        0 -> Column(Modifier.fillMaxWidth()) {
+                        0 -> diaryState.SaveableStateProvider("nutrition_diary") {
                             MealTabContent(
                                 snackbarHostState = snackbarHostState,
                                 onOpenPlanner = onOpenPlanner,
                                 openFoodCamera = openFoodCamera,
-                                onManageDishes = { tab = 1 },
+                                onManageDishes = { date, slot ->
+                                    dishesDate = date.toString()
+                                    dishesSlot = slot
+                                    tab = 1
+                                },
                             )
                         }
                         1 -> Column(Modifier.fillMaxWidth()) {
                             MyDishesTab(
                                 snackbarHostState = snackbarHostState,
-                                openBuilderRequest = openDishBuilder,
-                                onBuilderRequestConsumed = { openDishBuilder = false },
+                                diaryDate = dishesDate?.let(LocalDate::parse) ?: LocalDate.now(),
+                                mealSlotLabel = dishesSlot,
+                                onBack = { tab = 0 },
                             )
                         }
                         2 -> Column(Modifier.fillMaxWidth()) {

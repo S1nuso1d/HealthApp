@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,45 +65,12 @@ import java.io.File
 
 @Composable
 fun MealFoodCatalogHitRow(hit: FoodCatalogItemDto, onClick: () -> Unit) {
-    AppCard(onClick = onClick) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!hit.imageUrl.isNullOrBlank()) {
-                AsyncImage(
-                    model = hit.imageUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(RoundedCornerShape(10.dp)),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = hit.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = hit.macroSubtitle(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = "Выбрать",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+    val imageUrl = hit.imageUrl?.takeIf { it.isNotBlank() }
+    val thumbnail: (@Composable () -> Unit)? = if (imageUrl == null) null else {
+        { AsyncImage(model = imageUrl, contentDescription = null,
+            modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop) }
     }
+    MealLibraryRow(hit.name, hit.macroSubtitle(), Icons.Filled.Restaurant, onClick, thumbnail)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +88,7 @@ fun FoodMacroCompletionSheet(
     val item = uiState.selectedCatalogItem ?: return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(modifier = Modifier.mealSheetTopInsets(), onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -132,7 +100,6 @@ fun FoodMacroCompletionSheet(
             MealSheetHeader(
                 title = "Дополнить БЖУ",
                 subtitle = item.name,
-                icon = Icons.Filled.Edit,
                 onDismiss = onDismiss,
             )
             AppCard {
@@ -254,7 +221,7 @@ fun AddCustomFoodSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
+    ModalBottomSheet(modifier = Modifier.mealSheetTopInsets(), onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -265,8 +232,6 @@ fun AddCustomFoodSheet(
         ) {
             MealSheetHeader(
                 title = "Свой продукт",
-                subtitle = "Сохранится в каталоге — можно найти по штрихкоду",
-                icon = Icons.Filled.Restaurant,
                 onDismiss = onDismiss,
             )
 

@@ -141,7 +141,7 @@ fun DashboardClassicScreen(
                             onRetry = { dashboardViewModel.loadDashboard() },
                         )
                     } else {
-                        uiState.error?.let { warn ->
+                        uiState.error?.takeUnless { uiState.isOfflineCache }?.let { warn ->
                             AppMessageBanner(text = warn, type = AppMessageType.Error)
                         }
 
