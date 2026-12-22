@@ -1,0 +1,10 @@
+# Итерация 9 · праздничная персонализация и QA (22.12.2026)
+
+Пожелание пользователя: новогоднее оформление, шапочка/гирлянда с возможностью выключения, разноцветные/тёплые/холодные лампы, разные режимы свечения. MASTER выключен по умолчанию, локальные настройки сохраняются; можно отдельно включать шапочку и гирлянду. Profile → Персонализация → Праздничное оформление: переключатели, выбор палитры с образцами, постоянный свет / плавное мерцание / волна, живой предпросмотр. Главная: гирлянда в отдельной полосе 30 dp без перекрытия системной панели/карточек; собственный профиль: маленькая шапочка на аватаре, не перекрывает имя/кнопку. Отключение возвращает исходную компоновку, не меняет тему, графики или нижнюю навигацию. Нет изменений API/данных пользователя. При системном reduced motion статично, без резких вспышек; анимация только на переднем плане, preview при видимости. Декор не перехватывает касания.
+
+## QA
+
+- Backend QA на 192.168.31.198:18005 перезапущен с актуальным кодом итерации 8. Online backup проверен quick_check ok. Оригинальный работающий процесс 8001 PID26396 не изменён. Receptoria и LLM отключены; никаких реальных HC/BLE данных. Реальный smoke на синтетическом test@test.com: login, profile, history сна и активности, локальный поиск, recommendations без LLM 200; current/previous actual 7-day coverage 5 metrics и min 4; невалидные days, partial run и пропущенный q возвращают 422. QA healthz ok.
+- Build QA (UI_AUDIT true, SERVER_OVERRIDE_ENABLED false, private LAN 18005), testDebugUnitTest 128 passed/0 errors/failures/skips, 46 suites. Проверка палитр и master preferences, steady/motion gating, safety slow phases, narrow dimensions. APK SHA256 E4BEEA2EAAAFE937832F6F657BE0A5CCD887D229A82D179812C2FE0B06FD11A3. Local commit 394161b. No push.
+- Android actual installation attempt: ADB device 89e5be56 appeared, installation interrupted when USB disconnected. Device absent afterwards, no success claimed; no uninstall/data clear. Physical animation, settings persistence after relaunch, layout clipping/dark/large font, new permission gate and weekly screen remain pending until connection.
+- Lint: 0 errors, 184 warnings, 14 hints.

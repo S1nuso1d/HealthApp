@@ -117,3 +117,6 @@ Original checkout and working database are unchanged.
 ## Iteration 8 H12/H13 + R11/R12
 - Real per-metric coverage, adjacent completed UTC windows, explicit missing vs zero, no artificial empty-day counts. Historical comparison fixed recommendation crash and rejects incomplete/nonfinite/reversed input; Android week UI consumes actual coverage, correlation wording neutral. 377 backend PASS incl actual M04, 123 Android PASS, QA assemble/lint 0 errors; new APK built, no install.
 - Receptoria read-only actual cooking/timer view with saved state, private owner, server deadlines, no fake controls; 142 backend and 12 front tests PASS plus local signed synthetic browser. See docs/audit/product-quality/ITERATION_8_H12_H13_R11_R12_RU.md. No working DB/QA restart.
+
+## Iteration 9 seasonal appearance
+- User-approved optional festive palette/animation controls in Profile, local preferences and preview, decorative Home garland and profile hat. 128 Android JVM PASS, Wi-Fi QA assemble/lint 0 errors. QA backend restarted on new iteration8 API with verified backup; real smoke PASS. Device install interrupted due USB disconnect; physical acceptance pending. See docs/audit/product-quality/ITERATION_9_SEASONAL_QA_RU.md.

@@ -74,3 +74,6 @@
 - Actual diary coverage, completed equal windows and honest missing/zero; historical analytics compare validation.
 - Weekly Android measured comparisons, neutral factor wording; no Home redesign.
 - Receptoria cooking and timer read-only Mini App.
+
+## 2026-12-22 Iteration 9
+- Optional festive appearance, local palette/mode/decoration preferences, no default layout change.

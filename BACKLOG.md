@@ -85,3 +85,6 @@
 - [x] H12 measured diary coverage and equal-window comparisons; incomplete snapshots and input errors handled without 500/fake zero. Weekly UI and noncausal wording.
 - [x] R11/R12 read-only actual cooking steps/timers with server clock and visible refresh. Shared mutation/actual Telegram staging remain separate.
 - [ ] Physical analytics acceptance, timezone-personal boundaries, PostgreSQL, prior H07/H08/wearable/release blockers; legacy health scores and correlation evidence still separate.
+
+- [x] Iteration 9 seasonal customizable local decoration source and tests; QA backend updated + smoke.
+- [ ] Install QA SHA E4BEEA2E... on connected Android, physical visual/persistence/disable and HC gate smoke; no actual HC/BLE transfers.
