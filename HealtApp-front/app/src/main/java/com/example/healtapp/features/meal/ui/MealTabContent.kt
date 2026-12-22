@@ -43,7 +43,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.healtapp.core.common.LocaleRu
 import com.example.healtapp.core.common.UserFacingMessages
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
@@ -52,14 +51,12 @@ import com.example.healtapp.core.ui.components.AppTextField
 import com.example.healtapp.data.network.dto.meal.SavedDishDto
 import com.example.healtapp.features.meal.DishIngredientsJson
 import com.example.healtapp.features.meal.ui.components.SavedDishApplyDialog
-import com.example.healtapp.core.ui.components.CollapsibleAppCard
 import com.example.healtapp.core.ui.components.PendingSyncBadge
 import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
 import com.example.healtapp.data.network.dto.meal.MealDto
 import com.example.healtapp.features.meal.presentation.MealViewModel
 import com.example.healtapp.features.meal.ui.components.MealDiaryCalendar
-import com.example.healtapp.features.meal.ui.components.MealDiaryRowCompact
 import com.example.healtapp.features.meal.ui.components.MealNutritionSummaryCard
 import com.example.healtapp.features.meal.ui.components.MealNutritionTargetsSheet
 import com.example.healtapp.data.preferences.MealSlotPhotoStore
@@ -69,10 +66,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import android.net.Uri
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
-private val dateHeaderRu = DateTimeFormatter.ofPattern("d MMMM yyyy", LocaleRu)
 
 private val mealTypeOrder = listOf(
     "breakfast" to "Завтрак",
@@ -196,13 +190,15 @@ private fun MealTabContentBody(
             .filter { it.meal_time.take(10) == todayKey }
             .sortedBy { it.meal_time }
     }
-    val pastMeals = remember(mealUiState.mealHistory) {
-        mealUiState.mealHistory
-            .filter { it.meal_time.take(10) != todayKey }
-            .sortedByDescending { it.meal_time }
-    }
-    val pastByDate = remember(pastMeals) {
-        pastMeals.groupBy { it.meal_time.take(10) }.toList().sortedByDescending { it.first }
+    val editMeal: (MealDto) -> Unit = { meal ->
+        mealToEdit = meal
+        editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
+        editMealName = meal.name
+        editCal = formatMealNumber(meal.calories)
+        editProt = formatMealNumber(meal.protein_g)
+        editFat = formatMealNumber(meal.fat_g)
+        editCarb = formatMealNumber(meal.carbs_g)
+        editCaf = formatMealNumber(meal.caffeine_mg)
     }
 
     val kcalProgress =
@@ -257,6 +253,8 @@ private fun MealTabContentBody(
             meals = mealUiState.mealHistory,
             photoTick = coverPhotosTick,
             target = mealUiState.caloriesTarget,
+            onEdit = editMeal,
+            onDelete = { mealToDelete = it },
         )
         MealNutritionSummaryCard(
             caloriesConsumed = mealUiState.dayCaloriesTotal,
@@ -338,16 +336,7 @@ private fun MealTabContentBody(
                         mealViewModel.focusMealSlot(titleRu)
                         showSearchSheet = true
                     },
-                    onEdit = { meal ->
-                        mealToEdit = meal
-                        editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
-                        editMealName = meal.name
-                        editCal = formatMealNumber(meal.calories)
-                        editProt = formatMealNumber(meal.protein_g)
-                        editFat = formatMealNumber(meal.fat_g)
-                        editCarb = formatMealNumber(meal.carbs_g)
-                        editCaf = formatMealNumber(meal.caffeine_mg)
-                    },
+                    onEdit = editMeal,
                     onDelete = { mealToDelete = it },
                 )
             }
@@ -365,50 +354,11 @@ private fun MealTabContentBody(
                         mealViewModel.focusMealSlot("Перекус")
                         showSearchSheet = true
                     },
-                    onEdit = { meal ->
-                        mealToEdit = meal
-                        editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
-                        editMealName = meal.name
-                        editCal = formatMealNumber(meal.calories)
-                        editProt = formatMealNumber(meal.protein_g)
-                        editFat = formatMealNumber(meal.fat_g)
-                        editCarb = formatMealNumber(meal.carbs_g)
-                        editCaf = formatMealNumber(meal.caffeine_mg)
-                    },
+                    onEdit = editMeal,
                     onDelete = { mealToDelete = it },
                 )
             }
 
-        if (pastMeals.isNotEmpty()) {
-            CollapsibleAppCard(
-                title = "Ранее",
-                subtitle = "${pastMeals.size} записей",
-                initiallyExpanded = false,
-            ) {
-                pastByDate.forEach { (dateKey, meals) ->
-                    val header = runCatching {
-                        LocalDate.parse(dateKey).format(dateHeaderRu)
-                    }.getOrDefault(dateKey)
-                    SectionHeader(title = header)
-                    meals.forEach { meal ->
-                        MealDiaryRowCompact(
-                            meal = meal,
-                            onEdit = {
-                                mealToEdit = meal
-                                editMealType = MealViewModel.displayMealTypeFromApi(meal.meal_type)
-                                editMealName = meal.name
-                                editCal = formatMealNumber(meal.calories)
-                                editProt = formatMealNumber(meal.protein_g)
-                                editFat = formatMealNumber(meal.fat_g)
-                                editCarb = formatMealNumber(meal.carbs_g)
-                                editCaf = formatMealNumber(meal.caffeine_mg)
-                            },
-                            onDelete = { mealToDelete = meal },
-                        )
-                    }
-                }
-            }
-        }
     }
 
     val matchingSavedDishes = remember(mealUiState.foodSearchQuery, mealUiState.savedDishes) {

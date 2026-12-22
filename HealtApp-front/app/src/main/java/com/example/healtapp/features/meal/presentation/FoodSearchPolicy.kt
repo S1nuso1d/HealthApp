@@ -14,3 +14,8 @@ internal fun shouldRunLocalSearch(query: String, lastExplicitSearch: String?): B
 
 internal fun resolveSelectedFood(id: Int?, source: String, barcode: String?): Boolean =
     id == null && source == "openfoodfacts" && !barcode.isNullOrBlank()
+internal fun recordExplicitFoodQuery(query: String, recent: List<String>): List<String> {
+    val term = query.trim()
+    if (term.length < 2) return recent
+    return (listOf(term) + recent).distinctBy { foodSearchCacheKey(it, remote = true) }.take(6)
+}

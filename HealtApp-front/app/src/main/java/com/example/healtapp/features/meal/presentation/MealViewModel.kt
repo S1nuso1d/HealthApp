@@ -295,7 +295,7 @@ class MealViewModel @Inject constructor(
     fun updateFoodSearchQuery(value: String) {
         invalidateFoodSearch()
         _uiState.update { it.copy(foodSearchQuery = value, foodSearchError = null,
-            foodSearchResults = emptyList(), isFoodSearchLoading = false, foodSearchNextOffset = null) }
+            foodSearchResults = emptyList(), isFoodSearchLoading = false, foodSearchNextOffset = null, foodSearchRemoteStatus = null) }
     }
 
     fun clearFoodSearch() = updateFoodSearchQuery("")
@@ -339,8 +339,8 @@ class MealViewModel @Inject constructor(
 
     private suspend fun executeFoodSearch(q: String, remote: Boolean, offset: Int, generation: Long) {
         val key = foodSearchCacheKey(q, remote)
-        if (offset == 0) {
-            _uiState.update { it.copy(recentQueries = (listOf(q) + it.recentQueries).distinct().take(6)) }
+        if (remote && offset == 0) {
+            _uiState.update { it.copy(recentQueries = recordExplicitFoodQuery(q, it.recentQueries)) }
         }
         val cached = if (!remote && offset == 0) searchCache[key] else null
         val result = cached?.let { Result.success(it) }
@@ -357,6 +357,7 @@ class MealViewModel @Inject constructor(
                     isFoodSearchLoading = false,
                     foodSearchResults = page.items,
                     foodSearchNextOffset = page.nextOffset,
+                    foodSearchRemoteStatus = response.remote_status ?: if (remote) "success" else "local_only",
                     foodSearchError = when {
                         response.remote_status == "rate_limited" -> "Внешний каталог ограничил запросы. Попробуй позже."
                         response.remote_status == "unavailable" -> "Внешний каталог недоступен. Попробуй позже."

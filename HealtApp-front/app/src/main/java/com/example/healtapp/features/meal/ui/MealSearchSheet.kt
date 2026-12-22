@@ -29,6 +29,7 @@ import com.example.healtapp.features.meal.presentation.MealViewModel
 import com.example.healtapp.data.preferences.sameFood
 import com.example.healtapp.core.ui.components.AppButton
 import com.example.healtapp.core.ui.components.AppCard
+import com.example.healtapp.core.ui.components.BrandedFilterChipRow
 import com.example.healtapp.core.ui.components.AppMessageBanner
 import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.core.ui.components.AppTextField
@@ -152,7 +153,7 @@ fun MealSearchSheet(
                         modifier = Modifier.focusRequester(requester).padding(bottom = 8.dp),
                     )
                     AppButton(
-                        text = "Искать в каталоге",
+                        text = "Искать во внешнем каталоге",
                         onClick = { focus.clearFocus(); onSearchNow() },
                         enabled = uiState.foodSearchQuery.trim().length >= 2 && !uiState.isFoodSearchLoading,
                         isSecondary = true,
@@ -218,9 +219,28 @@ fun MealSearchSheet(
                         }
                         if (searching && query.isEmpty() && uiState.recentQueries.isNotEmpty()) {
                             SectionHeader("Недавние запросы")
-                            uiState.recentQueries.forEach { term -> TextButton(onClick = { onQueryChange(term) }) { Text(term) } }
+                            BrandedFilterChipRow(
+                                items = uiState.recentQueries,
+                                selected = "",
+                                onSelect = { term ->
+                                    onQueryChange(term)
+                                    focus.clearFocus()
+                                    onSearchNow()
+                                },
+                            )
                         }
-                        if (items.isNotEmpty()) SectionHeader(if (searching) "Результаты" else tabs[libraryTab])
+                        if (items.isNotEmpty()) {
+                            SectionHeader(when {
+                                !searching -> tabs[libraryTab]
+                                uiState.foodSearchRemoteStatus == "local_only" -> "В локальном каталоге: ${items.size}"
+                                else -> "Результаты поиска"
+                            })
+                            if (searching && uiState.foodSearchRemoteStatus == "local_only") {
+                                Text("Чтобы искать среди большего числа продуктов, откройте внешний каталог.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                         items.forEach { item ->
                             MealFoodCatalogHitRow(item) { onSelectFood(item) }
                         }

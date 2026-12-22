@@ -26,9 +26,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -458,10 +461,12 @@ fun MealDiaryRowCompact(
             val kcal = meal.calories?.let { "${it.toInt()} ккал" } ?: "— ккал"
             Text(text = kcal, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
         }
-        Column(horizontalAlignment = Alignment.End) {
-            TextButton(onClick = onEdit, modifier = Modifier.padding(0.dp)) { Text("Изм.") }
-            TextButton(onClick = onDelete, modifier = Modifier.padding(0.dp)) {
-                Text("Удал.", color = MaterialTheme.colorScheme.error)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onEdit) {
+                Icon(Icons.Outlined.Edit, contentDescription = "Редактировать")
+            }
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Удалить", tint = MaterialTheme.colorScheme.error)
             }
         }
     }

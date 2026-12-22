@@ -19,6 +19,7 @@ def test_normalization_keeps_zero_and_rejects_unspecified_basis():
 def test_off_search_caches_and_limits_outbound(monkeypatch):
     calls = []
     real_client = httpx.AsyncClient
+    monkeypatch.setitem(off._budgets, "search", type(off._budgets["search"])())
 
     def responder(request):
         calls.append(request)
@@ -77,7 +78,7 @@ def test_failed_off_reply_is_not_cached(monkeypatch):
 
     def responder(request):
         calls.append(request)
-        return httpx.Response(503) if len(calls) == 1 else httpx.Response(200, json={"products": []})
+        return httpx.Response(503) if len(calls) <= 2 else httpx.Response(200, json={"products": []})
 
     def client(**kwargs):
         return real_client(transport=httpx.MockTransport(responder), **kwargs)
@@ -87,7 +88,7 @@ def test_failed_off_reply_is_not_cached(monkeypatch):
     async def check():
         assert (await off.search_products("provider outage test")).status == "unavailable"
         assert (await off.search_products("provider outage test")).status == "success"
-        assert len(calls) == 2
+        assert len(calls) == 4
 
     asyncio.run(check())
 
@@ -109,7 +110,8 @@ def test_search_result_is_reused_by_barcode(monkeypatch):
 
     def responder(request):
         calls.append(request)
-        return httpx.Response(200, json={"products": [{"code": "4006381333931", "product_name": "Test item"}]})
+        return httpx.Response(200, json={"products": [{"code": "4006381333931", "product_name": "Test item"},
+                                                       {"code": "5901234123457", "product_name": "Other item"}]})
 
     def client(**kwargs):
         return real_client(transport=httpx.MockTransport(responder), **kwargs)
@@ -168,7 +170,7 @@ def test_off_does_not_invent_name_for_malformed_hit(monkeypatch):
         for _ in range(2):
             result = await off.search_products("missing product name")
             assert not result and result.status == "unavailable"
-        assert len(calls) == 2
+        assert len(calls) == 4
 
     asyncio.run(check())
 
@@ -205,3 +207,35 @@ def test_catalog_pages_are_disjoint_and_rank_exact_before_recent(client, auth_he
     assert first["has_more"] and not second["has_more"]
     assert {row["id"] for row in first["items"]}.isdisjoint(row["id"] for row in second["items"])
     assert page(20) == second
+
+
+
+def test_catalog_explicit_search_broadens_sparse_russian_results(client, auth_headers, db_session, monkeypatch):
+    from app.models.food_catalog import FoodCatalogItem
+
+    db_session.add(FoodCatalogItem(name="Молоко местное", barcode="4006381333931", source="user"))
+    db_session.commit()
+    calls = []
+    real_client = httpx.AsyncClient
+    monkeypatch.setitem(off._budgets, "search", type(off._budgets["search"])())
+
+    def responder(request):
+        calls.append(request.url.host)
+        product = {"code": "4006381333931", "product_name": "Молоко местное"}
+        products = [product] if request.url.host.startswith("ru.") else [
+            product, {"code": "5901234123457", "product_name": "Молоко второе"},
+            {"code": "3017620422003", "product_name": "Молоко третье"},
+        ]
+        return httpx.Response(200, json={"products": products})
+
+    def remote_client(**kwargs):
+        return real_client(transport=httpx.MockTransport(responder), **kwargs)
+
+    monkeypatch.setattr(off.httpx, "AsyncClient", remote_client)
+    endpoint = "/meal/foods/search"
+    local = client.get(endpoint, params={"q": "молоко", "remote": "false"}, headers=auth_headers).json()
+    assert len(local["items"]) == 1
+    assert calls == []
+    remote = client.get(endpoint, params={"q": "молоко", "remote": "true"}, headers=auth_headers).json()
+    assert [row["barcode"] for row in remote["items"]] == ["4006381333931", "5901234123457", "3017620422003"]
+    assert calls == ["ru.openfoodfacts.org", "world.openfoodfacts.org"]

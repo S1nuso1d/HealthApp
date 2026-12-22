@@ -19,6 +19,7 @@ USER_AGENT = "HealthApp/1.0 (nutrition; https://health-app.ru/)"
 OFF_RU_PRODUCT_URL = "https://ru.openfoodfacts.org/api/v2/product/{code}"
 OFF_WORLD_PRODUCT_URL = "https://world.openfoodfacts.org/api/v2/product/{code}"
 OFF_RU_SEARCH_URL = "https://ru.openfoodfacts.org/cgi/search.pl"
+OFF_WORLD_SEARCH_URL = "https://world.openfoodfacts.org/cgi/search.pl"
 OFF_FIELDS = "product_name,product_name_ru,brands,nutriments,image_front_url,code,countries_tags,nutrition_data_per,product_quantity_unit"
 
 
@@ -151,7 +152,39 @@ async def fetch_product_by_barcode(code: str) -> dict[str, Any] | None:
     return None
 
 
-async def search_products(query: str, page_size: int = 12) -> list[dict[str, Any]]:
+async def _search_region(
+    client: httpx.AsyncClient, url: str, params: dict[str, Any],
+) -> SearchResults:
+    if not _allow("search"):
+        return SearchResults(status="rate_limited")
+    try:
+        resp = await client.get(url, params=params)
+        resp.raise_for_status()
+        data = resp.json()
+        if not isinstance(data, dict) or not isinstance(data.get("products"), list):
+            return SearchResults(status="unavailable")
+    except httpx.HTTPStatusError as exc:
+        return SearchResults(status="rate_limited" if exc.response.status_code == 429 else "unavailable")
+    except (httpx.RequestError, ValueError):
+        return SearchResults(status="unavailable")
+
+    products = data["products"]
+    out = SearchResults()
+    seen: set[str] = set()
+    for product in products:
+        if not isinstance(product, dict):
+            continue
+        code = str(product.get("code") or "").strip()
+        if not code or code in seen:
+            continue
+        item = _normalize_product(product, code)
+        if item["name"]:
+            out.append(item)
+            seen.add(code)
+    return SearchResults(status="unavailable") if products and not out else out
+
+
+async def search_products(query: str, page_size: int = 20) -> list[dict[str, Any]]:
     q = " ".join(query.split())
     if len(q) < 2:
         return SearchResults()
@@ -159,8 +192,6 @@ async def search_products(query: str, page_size: int = 12) -> list[dict[str, Any
     found, cached = _cached(key)
     if found:
         return SearchResults(item.copy() for item in cached)
-    if not _allow("search"):
-        return SearchResults(status="rate_limited")
     headers = {"User-Agent": USER_AGENT}
     params = {
         "search_terms": q,
@@ -171,33 +202,26 @@ async def search_products(query: str, page_size: int = 12) -> list[dict[str, Any
         "lc": "ru",
         "fields": OFF_FIELDS,
     }
-    async with httpx.AsyncClient(timeout=6.0, headers=headers) as client:
-        try:
-            resp = await client.get(OFF_RU_SEARCH_URL, params=params)
-            resp.raise_for_status()
-            data = resp.json()
-            if not isinstance(data, dict) or not isinstance(data.get("products"), list):
-                return SearchResults(status="unavailable")
-        except httpx.HTTPStatusError as exc:
-            return SearchResults(status="rate_limited" if exc.response.status_code == 429 else "unavailable")
-        except (httpx.RequestError, ValueError):
-            return SearchResults(status="unavailable")
-    products = data.get("products") or []
-    out: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for product in products:
-        code = str(product.get("code") or "").strip()
-        if not code or code in seen:
-            continue
-        seen.add(code)
-        item = _normalize_product(product, code)
-        if item["name"]:
-            out.append(item)
-    if products and not out:
-        return SearchResults(status="unavailable")
-    for item in out:
+    async with httpx.AsyncClient(timeout=8.0, headers=headers) as client:
+        ru = await _search_region(client, OFF_RU_SEARCH_URL, params)
+        result = ru
+        cacheable = ru.status == "success"
+        if len(ru) <= 1 and ru.status != "rate_limited":
+            world = await _search_region(client, OFF_WORLD_SEARCH_URL, params)
+            cacheable = world.status == "success"
+            if world.status == "success":
+                unique = {item["barcode"]: item for item in world}
+                unique.update({item["barcode"]: item for item in ru})
+                # Preserve the priority of results from the Russian catalogue.
+                seen_ru = {item["barcode"] for item in ru}
+                result = SearchResults(list(ru) + [item for code, item in unique.items() if code not in seen_ru])
+            elif not ru:
+                result = world
+
+    for item in result:
         code = barcode_utils.clean_barcode(item["barcode"])
         if code:
             _remember(("barcode", barcode_utils.to_ean13(code)), item)
-    _remember(key, out)
-    return SearchResults(item.copy() for item in out)
+    if cacheable:
+        _remember(key, result)
+    return SearchResults((item.copy() for item in result), status=result.status)

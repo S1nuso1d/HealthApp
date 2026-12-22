@@ -57,6 +57,7 @@ data class MealUiState(
     val foodSearchResults: List<FoodCatalogItemDto> = emptyList(),
     val isFoodSearchLoading: Boolean = false,
     val foodSearchNextOffset: Int? = null,
+    val foodSearchRemoteStatus: String? = null,
     val foodSearchError: String? = null,
 
     val selectedCatalogItem: FoodCatalogItemDto? = null,

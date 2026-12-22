@@ -49,7 +49,6 @@ import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.components.SectionHeader
 import com.example.healtapp.data.network.dto.meal.MealDto
 import com.example.healtapp.data.preferences.MealSlotPhotoStore
-import com.example.healtapp.features.meal.presentation.MealViewModel
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
@@ -81,6 +80,8 @@ fun MealDiaryCalendar(
     meals: List<MealDto>,
     photoTick: Int,
     target: Int,
+    onEdit: (MealDto) -> Unit,
+    onDelete: (MealDto) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -181,7 +182,14 @@ fun MealDiaryCalendar(
                 shape = RoundedCornerShape(16.dp),
                 color = areaFoodColor().copy(alpha = .045f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, areaFoodColor().copy(alpha = .12f)),
-            ) { MealDayDetailSheet(date, byDate[date.toString()], photos) { detailDate = null } }
+            ) { MealDayDetailSheet(
+                    date = date,
+                    bucket = byDate[date.toString()],
+                    photos = photos,
+                    onEdit = { meal -> detailDate = null; onEdit(meal) },
+                    onDelete = { meal -> detailDate = null; onDelete(meal) },
+                    onClose = { detailDate = null },
+                ) }
         }
     }
 }
@@ -303,6 +311,8 @@ private fun MealDayDetailSheet(
     date: LocalDate,
     bucket: MealDayBucket?,
     photos: Map<String, String>,
+    onEdit: (MealDto) -> Unit,
+    onDelete: (MealDto) -> Unit,
     onClose: () -> Unit,
 ) {
     Column(
@@ -344,14 +354,7 @@ private fun MealDayDetailSheet(
                             )
                         }
                         slotMeals.forEach { meal ->
-                            Text(
-                                text = buildString {
-                                    append(meal.name)
-                                    meal.calories?.let { append(" · ${it.toInt()} ккал") }
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            MealDiaryRowCompact(meal, onEdit = { onEdit(meal) }, onDelete = { onDelete(meal) })
                         }
                     }
                 }
@@ -361,11 +364,7 @@ private fun MealDayDetailSheet(
                 if (other.isNotEmpty()) {
                     Text("Прочее", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                     other.forEach { meal ->
-                        Text(
-                            text = "${MealViewModel.displayMealTypeFromApi(meal.meal_type)} · ${meal.name}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        MealDiaryRowCompact(meal, onEdit = { onEdit(meal) }, onDelete = { onDelete(meal) })
                     }
                 }
             } else {
