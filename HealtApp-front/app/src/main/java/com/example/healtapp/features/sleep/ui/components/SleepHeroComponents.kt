@@ -65,6 +65,8 @@ import com.example.healtapp.core.ui.theme.chartSweepGradient
 import com.example.healtapp.core.ui.theme.themedCardLavender
 import com.example.healtapp.features.sleep.presentation.DaySleep
 import com.example.healtapp.features.sleep.presentation.SleepRecordUi
+import com.example.healtapp.features.sleep.presentation.intervalLabels
+import com.example.healtapp.features.sleep.presentation.sleepDurationLabel
 import com.example.healtapp.core.ui.components.WeeklyChart
 import com.example.healtapp.core.ui.components.WeeklyPoint
 import com.example.healtapp.data.preferences.ChartMetric
@@ -163,10 +165,11 @@ fun WeeklySleepBarChart(
             val nightly = recordsByDay[date].orEmpty()
             val hours = SleepHelper.hoursForNight(nightly, date).takeIf { it > 0f }
             val detail = if (hours == null) "Нет записи" else buildString {
-                append(SleepHelper.formatHours(hours)).append(" ч")
+                append(sleepDurationLabel((hours * 60).roundToInt()))
                 if (goalHours > 0f) append(" · ${(hours / goalHours * 100).toInt()}% цели")
                 nightly.forEach {
-                    append("\n${it.startTime} – ${it.endTime}")
+                    val interval = it.intervalLabels()
+                    append("\n${interval.start} – ${interval.wake}")
                     if (it.hasQuality) append(" · Качество ${it.qualityScore}/100")
                 }
             }

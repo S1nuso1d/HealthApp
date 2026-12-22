@@ -35,6 +35,8 @@ data class WeightEntry(
 
     val weightKg: Float,
 
+    val source: String? = null,
+
 )
 
 
@@ -59,7 +61,7 @@ class WeightHistoryStore(
 
 
 
-    suspend fun append(weightKg: Float, date: LocalDate = LocalDate.now()) {
+    suspend fun append(weightKg: Float, date: LocalDate = LocalDate.now(), source: String? = null) {
 
         if (weightKg <= 0f) return
 
@@ -71,7 +73,7 @@ class WeightHistoryStore(
 
         list.removeAll { it.date == key }
 
-        list.add(WeightEntry(key, weightKg))
+        list.add(WeightEntry(key, weightKg, source))
 
         val trimmed = list.sortedBy { it.date }.takeLast(56)
 

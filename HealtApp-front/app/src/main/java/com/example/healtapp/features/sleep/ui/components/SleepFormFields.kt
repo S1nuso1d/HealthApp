@@ -43,6 +43,7 @@ import com.example.healtapp.core.ui.theme.areaSleepColor
 import com.example.healtapp.features.sleep.presentation.parseSleepTime
 import com.example.healtapp.features.sleep.presentation.sleepInterval
 import com.example.healtapp.features.sleep.presentation.sleepWakeDate
+import com.example.healtapp.features.sleep.presentation.sleepIntervalLabels
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -214,6 +215,7 @@ internal fun SleepTimeDial(
     val from = start
     val until = end
     val duration = if (from != null && until != null) (until - from + 1440) % 1440 else 0
+    val interval = sleepIntervalLabels(sleepStart, sleepEnd, sleepDate, sleepWakeDate(sleepDate, sleepStart, sleepEnd))
     val sleep = areaSleepColor()
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
     val label = MaterialTheme.colorScheme.onSurfaceVariant
@@ -300,11 +302,11 @@ internal fun SleepTimeDial(
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(modifier = Modifier.clickable(enabled = enabled, onClickLabel = "Ввести время вручную") { editingStart = true }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Bedtime, contentDescription = "Засыпание", modifier = Modifier.size(18.dp), tint = label)
-                Text(sleepStart, style = MaterialTheme.typography.headlineSmall)
+                Text(interval.start, style = if (interval.start == sleepStart) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium)
             }
             Row(modifier = Modifier.clickable(enabled = enabled, onClickLabel = "Ввести время вручную") { editingStart = false }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Filled.Schedule, contentDescription = "Пробуждение", modifier = Modifier.size(18.dp), tint = label)
-                Text(sleepEnd, style = MaterialTheme.typography.headlineSmall)
+                Text(interval.wake, style = if (interval.wake == sleepEnd) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium)
             }
         }
         }

@@ -27,6 +27,9 @@ import com.example.healtapp.core.common.LocaleRu
 import com.example.healtapp.core.ui.theme.areaSleepColor
 import com.example.healtapp.features.sleep.presentation.SleepHelper
 import com.example.healtapp.features.sleep.presentation.SleepRecordUi
+import com.example.healtapp.features.sleep.presentation.intervalLabels
+import com.example.healtapp.features.sleep.presentation.durationLabel
+import com.example.healtapp.features.sleep.presentation.qualityLabel
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -107,16 +110,17 @@ internal fun SleepHistoryCalendar(records: List<SleepRecordUi>, goal: Float, ini
                             }
                         } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${SleepHelper.formatHours(SleepHelper.effectiveDurationHours(record))} ч",
+                            Text(record.durationLabel(),
                                 Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                             IconButton(onClick = { onEdit(record) }) { Icon(Icons.Filled.Edit, "Редактировать ночь", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                             IconButton(onClick = { pendingDelete = record }) { Icon(Icons.Filled.DeleteOutline, "Удалить ночь", modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         Text("Продолжительность сна", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         HorizontalDivider(color = accent.copy(alpha = .12f))
-                        SleepCalendarDetail("Засыпание", record.startTime)
-                        SleepCalendarDetail("Пробуждение", record.endTime)
-                        SleepCalendarDetail("Качество", if (record.hasQuality) "${record.qualityScore}%" else "—")
+                        val interval = record.intervalLabels()
+                        SleepCalendarDetail("Засыпание", interval.start)
+                        SleepCalendarDetail("Пробуждение", interval.wake)
+                        SleepCalendarDetail("Качество", record.qualityLabel() ?: "—")
                         }
                     }
                     }

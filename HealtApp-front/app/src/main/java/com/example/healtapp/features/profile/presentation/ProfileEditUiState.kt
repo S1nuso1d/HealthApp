@@ -9,6 +9,7 @@ data class ProfileEditUiState(
     val isSaving: Boolean = false,
     val isUploadingAvatar: Boolean = false,
     val error: String? = null,
+    val saveRetryAvailable: Boolean = false,
     val success: String? = null,
 
     val hasAvatar: Boolean = false,

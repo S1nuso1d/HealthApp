@@ -29,11 +29,12 @@ import com.example.healtapp.core.ui.components.AppCard
 import com.example.healtapp.core.ui.theme.brandingGradient
 import com.example.healtapp.core.ui.theme.cardHeaderGradient
 import com.example.healtapp.core.ui.theme.themedCardLavender
-import com.example.healtapp.features.sleep.presentation.SleepHelper
 import com.example.healtapp.features.sleep.presentation.SleepRecordUi
+import com.example.healtapp.features.sleep.presentation.intervalLabels
+import com.example.healtapp.features.sleep.presentation.durationLabel
+import com.example.healtapp.features.sleep.presentation.qualityLabel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 @Composable
 fun SleepHistoryRow(
@@ -47,9 +48,10 @@ fun SleepHistoryRow(
     }.getOrElse { record.date }
 
     val subtitle = buildString {
-        append("${record.startTime} → ${record.endTime}")
-        append(" · ${SleepHelper.formatHours(record.durationHours)} ч")
-        append(" · ${record.qualityScore}/100")
+        val interval = record.intervalLabels()
+        append("${interval.start} → ${interval.wake}")
+        append(" · ${record.durationLabel()}")
+        record.qualityLabel()?.let { append(" · $it") }
         if (record.note.isNotBlank()) append(" · ${record.note}")
     }
 

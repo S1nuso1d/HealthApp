@@ -295,22 +295,25 @@ class ProfileEditViewModel @Inject constructor(
     fun saveWeightMeasurement(value: String) {
         val weight = value.toFloatOrNull()?.takeIf { it.isFinite() && it in 20f..350f } ?: return
         if (_uiState.value.isSaving) return
-        _uiState.value = _uiState.value.copy(isSaving = true, error = null, success = null)
+        val measurementDate = java.time.LocalDate.now()
+        _uiState.value = _uiState.value.copy(isSaving = true, error = null, success = null, saveRetryAvailable = false)
         viewModelScope.launch {
             updateProfileUseCase(weightKg = weight).onSuccess { profile ->
                 cachedProfile = profile
                 savedWeightKg = weight
                 val historyResult = runCatching {
-                    weightHistoryStore.append(weight)
+                    weightHistoryStore.append(weight, date = measurementDate, source = "manual")
                     weightHistoryStore.loadEntries()
                 }
                 _uiState.value = _uiState.value.copy(isSaving = false, weight = value,
                     weightHistory = historyResult.getOrDefault(_uiState.value.weightHistory),
                     error = if (historyResult.isFailure) "Вес сохранён, но история недоступна" else null,
+                    saveRetryAvailable = historyResult.isFailure,
                     success = if (historyResult.isSuccess) PROFILE_SAVE_SUCCESS else null)
                 AppRefreshBus.notifyDataChanged()
             }.onFailure { t ->
-                _uiState.value = _uiState.value.copy(isSaving = false, error = UserFacingMessages.fromThrowable(t, "Не удалось сохранить вес"))
+                val recovery = profileSaveRecovery(t)
+                _uiState.value = _uiState.value.copy(isSaving = false, error = recovery.message, saveRetryAvailable = recovery.canRetry)
             }
         }
     }
@@ -340,12 +343,12 @@ class ProfileEditViewModel @Inject constructor(
                 else -> null
             }
             if (error != null) {
-                _uiState.value = state.copy(error = error, success = null)
+                _uiState.value = state.copy(error = error, success = null, saveRetryAvailable = false)
                 return
             }
         }
+        _uiState.value = state.copy(isSaving = true, error = null, success = null, saveRetryAvailable = false)
         viewModelScope.launch {
-            _uiState.value = state.copy(isSaving = true, error = null, success = null)
 
             if (personal && state.firstName.isBlank()) {
                 _uiState.value = state.copy(isSaving = false, error = "Укажите имя")
@@ -390,7 +393,7 @@ class ProfileEditViewModel @Inject constructor(
                 val newWeight = weightKg
                 val previousWeight = savedWeightKg
                 if (newWeight != null && (previousWeight == null || kotlin.math.abs(newWeight - previousWeight) > 0.05f)) {
-                    weightHistoryStore.append(newWeight)
+                    weightHistoryStore.append(newWeight, source = "manual")
                 }
                 savedWeightKg = newWeight ?: previousWeight
                 if (personal) weightHistoryStore.markWeeklyPromptShown()
@@ -412,9 +415,11 @@ class ProfileEditViewModel @Inject constructor(
                 )
                 AppRefreshBus.notifyDataChanged()
             }.onFailure { t ->
+                val recovery = profileSaveRecovery(t)
                 _uiState.value = _uiState.value.copy(
                     isSaving = false,
-                    error = UserFacingMessages.fromThrowable(t, "Не удалось сохранить профиль"),
+                    error = recovery.message,
+                    saveRetryAvailable = recovery.canRetry,
                 )
             }
         }

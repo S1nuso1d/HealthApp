@@ -123,6 +123,7 @@ fun ProfilePersonalDataFields(
                 text = when {
                     uiState.isSaving -> "Сохраняем..."
                     uiState.isLoading -> "Загрузка..."
+                    uiState.error != null && uiState.saveRetryAvailable -> "Повторить"
                     else -> "Сохранить данные"
                 },
                 enabled = !uiState.isSaving && !uiState.isLoading,
@@ -189,7 +190,7 @@ fun ProfileDietFields(
         }
         if (includeSave) {
             AppButton(
-                text = if (uiState.isSaving) "Сохраняем..." else "Сохранить",
+                text = if (uiState.isSaving) "Сохраняем…" else if (uiState.error != null && uiState.saveRetryAvailable) "Повторить" else "Сохранить",
                 enabled = !uiState.isSaving && !uiState.isLoading,
                 onClick = onSave,
             )

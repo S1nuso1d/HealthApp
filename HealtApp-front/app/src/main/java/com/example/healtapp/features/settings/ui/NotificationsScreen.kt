@@ -1,6 +1,9 @@
 package com.example.healtapp.features.settings.ui
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.TipsAndUpdates
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,30 +52,23 @@ fun NotificationsScreen(
     val viewModel: NotificationsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var pendingEnable: (() -> Unit)? by remember { mutableStateOf(null) }
     var canPost by remember(context) { mutableStateOf(HealthNotificationHelper.canPost(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { canPost = HealthNotificationHelper.canPost(context) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        canPost = HealthNotificationHelper.canPost(context)
-        if (granted) {
-            pendingEnable?.invoke()
-        }
-        pendingEnable = null
-    }
+    ) { canPost = HealthNotificationHelper.canPost(context) }
 
-    val requestAndRun: (() -> Unit) -> Unit = { action ->
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            HealthNotificationHelper.canPost(context)
+    fun setToggle(enabled: Boolean, update: (Boolean) -> Unit) {
+        update(enabled)
+        if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !HealthNotificationHelper.canPost(context)
         ) {
-            action()
-        } else {
-            pendingEnable = action
             permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+
+    var settingsLinkFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.message) {
         if (uiState.message != null) {
@@ -106,10 +103,20 @@ fun NotificationsScreen(
             }
         }
 
-        if (!canPost) {
-            FeatureInlineNotice(
-                text = "Android не разрешает уведомления. Включите их для HealthApp в настройках телефона.",
-            )
+        notificationDeliveryWarning(enabledCount, canPost)?.let { warning ->
+            FeatureInlineNotice(text = warning)
+            TextButton(onClick = {
+                val specific = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                    .setData(Uri.fromParts("package", context.packageName, null))
+                settingsLinkFailed = runCatching { context.startActivity(specific) }
+                    .recoverCatching { context.startActivity(details) }
+                    .isFailure
+            }) { Text("Открыть настройки Android") }
+            if (settingsLinkFailed) {
+                FeatureInlineNotice(text = "Откройте Настройки → Приложения → HealthApp → Уведомления.")
+            }
         }
 
         FeatureSectionTitle(
@@ -124,7 +131,7 @@ fun NotificationsScreen(
                 subtitle = "Каждые 3 часа с 8:00 до 22:00",
                 checked = uiState.settings.hydrationReminders,
                 onCheckedChange = { enabled ->
-                    requestAndRun { viewModel.setHydrationReminders(enabled) }
+                    setToggle(enabled, viewModel::setHydrationReminders)
                 },
             )
             FeatureCardDivider()
@@ -134,7 +141,7 @@ fun NotificationsScreen(
                 subtitle = "Завтрак 8:00 · обед 13:00 · ужин 19:00",
                 checked = uiState.settings.mealReminders,
                 onCheckedChange = { enabled ->
-                    requestAndRun { viewModel.setMealReminders(enabled) }
+                    setToggle(enabled, viewModel::setMealReminders)
                 },
             )
             FeatureCardDivider()
@@ -144,7 +151,7 @@ fun NotificationsScreen(
                 subtitle = "Если завтрак, обед или ужин не записан к 10:30 / 15:00 / 21:00",
                 checked = uiState.settings.missedMealChecks,
                 onCheckedChange = { enabled ->
-                    requestAndRun { viewModel.setMissedMealChecks(enabled) }
+                    setToggle(enabled, viewModel::setMissedMealChecks)
                 },
             )
             FeatureCardDivider()
@@ -154,7 +161,7 @@ fun NotificationsScreen(
                 subtitle = "Шаги и вода — когда дневная цель выполнена",
                 checked = uiState.settings.goalAchievementNotifications,
                 onCheckedChange = { enabled ->
-                    requestAndRun { viewModel.setGoalAchievementNotifications(enabled) }
+                    setToggle(enabled, viewModel::setGoalAchievementNotifications)
                 },
             )
             FeatureCardDivider()
@@ -168,7 +175,7 @@ fun NotificationsScreen(
                 },
                 checked = uiState.settings.recommendationReminders,
                 onCheckedChange = { enabled ->
-                    requestAndRun { viewModel.setRecommendationReminders(enabled) }
+                    setToggle(enabled, viewModel::setRecommendationReminders)
                 },
             )
 
@@ -181,7 +188,7 @@ fun NotificationsScreen(
                     hour = uiState.settings.recommendationHour,
                     minute = uiState.settings.recommendationMinute,
                     onTimeSelected = { h, m ->
-                        requestAndRun { viewModel.setRecommendationReminderTime(h, m) }
+                        viewModel.setRecommendationReminderTime(h, m)
                     },
                 )
             }
@@ -193,4 +200,11 @@ fun NotificationsScreen(
             color = contentSecondaryColor(),
         )
     }
+}
+
+
+internal fun notificationDeliveryWarning(enabledCount: Int, canPost: Boolean): String? = when {
+    canPost -> null
+    enabledCount > 0 -> "В приложении включено, Android запретил. Напоминания не появятся, пока вы не разрешите уведомления."
+    else -> "Android запретил уведомления HealthApp."
 }

@@ -44,6 +44,7 @@ fun ProfileGoalsEditSheet(
     targetSteps: String,
     isSaving: Boolean,
     error: String? = null,
+    canRetry: Boolean = false,
     onDismiss: () -> Unit,
     onSleepChange: (String) -> Unit,
     onWaterChange: (String) -> Unit,
@@ -108,7 +109,7 @@ fun ProfileGoalsEditSheet(
             error?.let { AppMessageBanner(text = it, type = AppMessageType.Error) }
 
             AppButton(
-                text = if (isSaving) "Сохраняем…" else "Сохранить цели",
+                text = if (isSaving) "Сохраняем…" else if (error != null && canRetry) "Повторить" else "Сохранить цели",
                 onClick = onSave,
                 enabled = !isSaving,
             )

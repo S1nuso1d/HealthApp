@@ -161,13 +161,13 @@ fun ProfileScreen(
     }
 
     var showAvatarSheet by remember { mutableStateOf(false) }
-    var showGoalsSheet by remember { mutableStateOf(false) }
-    var showProfileDataSheet by remember { mutableStateOf(false) }
-    var showDietSheet by remember { mutableStateOf(false) }
+    var showGoalsSheet by rememberSaveable { mutableStateOf(false) }
+    var showProfileDataSheet by rememberSaveable { mutableStateOf(false) }
+    var showDietSheet by rememberSaveable { mutableStateOf(false) }
     var showThemeSheet by remember { mutableStateOf(false) }
     var showPasswordSheet by remember { mutableStateOf(false) }
-    var goalsSavePending by remember { mutableStateOf(false) }
-    var pendingFormSheet by remember { mutableStateOf(false) }
+    var goalsSavePending by rememberSaveable { mutableStateOf(false) }
+    var pendingFormSheet by rememberSaveable { mutableStateOf(false) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showGuide by remember { mutableStateOf(false) }
     var showSaveSuccessAnim by remember { mutableStateOf(false) }
@@ -188,11 +188,11 @@ fun ProfileScreen(
     }
 
     LaunchedEffect(uiState.isSaving, uiState.success) {
-        if (goalsSavePending && !uiState.isSaving && uiState.success != null) {
+        if (goalsSavePending && !uiState.isSaving && uiState.success == PROFILE_SAVE_SUCCESS) {
             showGoalsSheet = false
             goalsSavePending = false
         }
-        if (pendingFormSheet && !uiState.isSaving && uiState.success != null) {
+        if (pendingFormSheet && !uiState.isSaving && uiState.success == PROFILE_SAVE_SUCCESS) {
             showProfileDataSheet = false
             showDietSheet = false
             pendingFormSheet = false
@@ -425,7 +425,14 @@ fun ProfileScreen(
         }
 
         if (page == "weight") {
-            ProfileWeightAddButton(uiState.weight, uiState.isSaving, viewModel::saveWeightMeasurement, Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(end = 20.dp, bottom = LocalFloatingNavPadding.current + 20.dp))
+            ProfileWeightAddButton(
+                uiState.weight, uiState.isSaving, viewModel::saveWeightMeasurement,
+                Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(end = 20.dp, bottom = LocalFloatingNavPadding.current + 20.dp),
+                saveConfirmed = uiState.success == PROFILE_SAVE_SUCCESS,
+                saveError = uiState.error,
+                canRetry = uiState.saveRetryAvailable,
+            )
         }
 
         ProfileGoalsEditSheet(
@@ -435,7 +442,8 @@ fun ProfileScreen(
             targetSteps = uiState.targetSteps,
             isSaving = uiState.isSaving,
             error = uiState.error.takeIf { goalsSavePending },
-            onDismiss = { showGoalsSheet = false; goalsSavePending = false },
+            canRetry = uiState.saveRetryAvailable,
+            onDismiss = { if (!uiState.isSaving) { showGoalsSheet = false; goalsSavePending = false } },
             onSleepChange = viewModel::updateTargetSleep,
             onWaterChange = viewModel::updateTargetWater,
             onStepsChange = viewModel::updateTargetSteps,
@@ -450,7 +458,7 @@ fun ProfileScreen(
             title = "Основные данные",
             limitHeight = true,
             submitError = uiState.error.takeIf { pendingFormSheet },
-            onDismiss = { showProfileDataSheet = false; pendingFormSheet = false },
+            onDismiss = { if (!uiState.isSaving) { showProfileDataSheet = false; pendingFormSheet = false } },
         ) {
             ProfilePersonalDataFields(
                 uiState = uiState,
@@ -475,7 +483,7 @@ fun ProfileScreen(
             visible = showDietSheet,
             title = "Пищевые предпочтения",
             submitError = uiState.error.takeIf { pendingFormSheet },
-            onDismiss = { showDietSheet = false; pendingFormSheet = false },
+            onDismiss = { if (!uiState.isSaving) { showDietSheet = false; pendingFormSheet = false } },
         ) {
             com.example.healtapp.features.profile.ui.components.ProfileDietFields(
                 uiState = uiState,

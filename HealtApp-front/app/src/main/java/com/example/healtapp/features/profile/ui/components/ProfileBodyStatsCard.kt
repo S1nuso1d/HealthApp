@@ -67,12 +67,11 @@ fun ProfileBodyStatsCard(
                 SectionHeader("Вес")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(weightKg.ifBlank { "—" } + " кг", style = MaterialTheme.typography.headlineMedium)
-                        Text(weightHistory.maxByOrNull { it.date }?.takeIf { it.weightKg == BmiHelper.parseMetric(weightKg) }?.date ?: "Текущий вес", style = MaterialTheme.typography.bodySmall)
+                        LatestWeightSummary(weightKg, weightHistory, MaterialTheme.typography.headlineMedium)
                     }
                     if (onOpenWeight != null) Text("›", style = MaterialTheme.typography.headlineMedium)
                 }
-                WeightSparkline(weightHistory.sortedBy { it.date }.takeLast(8), Modifier.fillMaxWidth().height(88.dp), BmiHelper.parseMetric(weightKg))
+                WeightSparkline(weightHistory, Modifier.fillMaxWidth().height(88.dp))
                 weightWeeklyReminder?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }
@@ -162,10 +161,10 @@ private fun MetricLine(label: String, value: String) {
 }
 
 @Composable
-private fun WeightSparkline(entries: List<WeightEntry>, modifier: Modifier, currentWeight: Float? = null) {
-    val valid = entries.filter { it.weightKg.isFinite() && it.weightKg > 0 && runCatching { LocalDate.parse(it.date) }.isSuccess }.sortedBy { it.date }
-    val recorded = valid.map { it.weightKg }
-    val values = recorded.ifEmpty { listOfNotNull(currentWeight?.takeIf { it.isFinite() && it > 0f }) }
+private fun WeightSparkline(entries: List<WeightEntry>, modifier: Modifier) {
+    val valid = validWeightMeasurements(entries).takeLast(8)
+    if (valid.isEmpty()) return
+    val values = valid.map { it.weightKg }
     val color = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.outlineVariant
     Column {
@@ -217,9 +216,8 @@ fun ProfileWeightDetail(weight: String, history: List<WeightEntry>, height: Stri
         return
     }
     AppCard {
-        Text(weight.ifBlank { "—" } + " кг", style = MaterialTheme.typography.displaySmall)
-        Text(history.maxByOrNull { it.date }?.takeIf { it.weightKg == BmiHelper.parseMetric(weight) }?.date ?: "Текущий вес")
-        WeightSparkline(history.sortedBy { it.date }.takeLast(8), Modifier.fillMaxWidth().height(100.dp), BmiHelper.parseMetric(weight))
+        LatestWeightSummary(weight, history, MaterialTheme.typography.displaySmall)
+        WeightSparkline(history, Modifier.fillMaxWidth().height(100.dp))
     }
     val bmi = BmiHelper.calculate(height, weight)
     val adult = (age.toIntOrNull() ?: 0) >= 20
@@ -261,7 +259,8 @@ private fun WeightTrends(history: List<WeightEntry>, period: Int) {
         listOf("Начальный вес" to entries.firstOrNull(), "Последний вес" to entries.lastOrNull()).forEach { (label, entry) ->
             Column(Modifier.weight(1f)) {
                 Text(entry?.let { format(it.weightKg) + " кг" } ?: "—", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
-                Text(label, style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(label, style = MaterialTheme.typography.bodyMedium, color = muted)
+                entry?.let { Text(weightMeasurementDetails(it), style = MaterialTheme.typography.bodyMedium, color = muted) }
             }
         }
     }
@@ -334,18 +333,92 @@ internal fun meaningfulWeightTrendDelta(entries: List<WeightEntry>): Float? {
     return delta.toFloat().takeIf { it.isFinite() && delta.abs() >= "0.05".toBigDecimal() }
 }
 
+private val weightDateFormatter = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.forLanguageTag("ru-RU"))
+
+internal fun validWeightMeasurements(history: List<WeightEntry>): List<WeightEntry> =
+    history.filter { it.weightKg.isFinite() && it.weightKg > 0 && runCatching { LocalDate.parse(it.date) }.isSuccess }
+        .sortedBy { LocalDate.parse(it.date) }
+
+internal fun weightMeasurementDetails(entry: WeightEntry): String {
+    val date = LocalDate.parse(entry.date).format(weightDateFormatter)
+    val source = when (entry.source) {
+        "manual" -> "Введено вручную"
+        else -> "Источник не указан"
+    }
+    return "$date · $source"
+}
+
 @Composable
-fun ProfileWeightAddButton(weight: String, saving: Boolean, onSave: (String) -> Unit, modifier: Modifier = Modifier) {
+private fun LatestWeightSummary(
+    profileWeight: String,
+    history: List<WeightEntry>,
+    valueStyle: androidx.compose.ui.text.TextStyle,
+) {
+    val latest = validWeightMeasurements(history).lastOrNull()
+    val storedWeight = BmiHelper.parseMetric(profileWeight)
+    val measured = latest?.let { String.format(Locale.forLanguageTag("ru-RU"), "%.1f кг", it.weightKg) }
+    val hasProfileWeight = storedWeight?.let { it.isFinite() && it > 0f } == true
+    val value = measured ?: if (hasProfileWeight) "$profileWeight кг" else "Нет данных о весе"
+    val subtitle = when {
+        latest != null -> weightMeasurementDetails(latest)
+        hasProfileWeight -> "Вес в профиле. Дата измерения и источник не указаны."
+        else -> null
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(value, style = if (measured != null || hasProfileWeight) valueStyle else MaterialTheme.typography.titleMedium)
+        subtitle?.let {
+            Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+fun ProfileWeightAddButton(
+    weight: String,
+    saving: Boolean,
+    onSave: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    saveConfirmed: Boolean = false,
+    saveError: String? = null,
+    canRetry: Boolean = false,
+) {
     val gentle by GentleMode.enabled.collectAsStateWithLifecycle()
     if (gentle) return
     var editing by rememberSaveable { mutableStateOf(false) }
+    var awaitingSave by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf("") }
-    FloatingActionButton(modifier = modifier, shape = RoundedCornerShape(28.dp), onClick = { if (!saving) { draft = weight; editing = true } }) { Icon(Icons.Filled.Add, contentDescription = "Добавить вес") }
+    LaunchedEffect(saveConfirmed, awaitingSave, saving) {
+        if (awaitingSave && saveConfirmed && !saving) {
+            editing = false
+            awaitingSave = false
+        }
+    }
+    FloatingActionButton(modifier = modifier, shape = RoundedCornerShape(28.dp), onClick = {
+        if (!saving) {
+            draft = weight
+            awaitingSave = false
+            editing = true
+        }
+    }) { Icon(Icons.Filled.Add, contentDescription = "Добавить вес") }
     if (editing) {
-        AlertDialog(onDismissRequest = { editing = false }, title = { Text("Добавить вес") }, text = {
-            NumericRingField("Вес", draft, "кг", 200, 3500, scale = 10, initial = 700, onValueChange = { draft = it })
+        val error = saveError.takeIf { awaitingSave }
+        AlertDialog(onDismissRequest = {
+            if (!saving) { editing = false; awaitingSave = false }
+        }, title = { Text("Добавить вес") }, text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                NumericRingField("Вес", draft, "кг", 200, 3500, scale = 10, initial = 700, enabled = !saving, onValueChange = {
+                    awaitingSave = false
+                    draft = it
+                })
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
         }, confirmButton = {
-            TextButton(enabled = !saving && BmiHelper.parseMetric(draft)?.let { it in 20f..350f } == true, onClick = { onSave(draft.replace(',', '.')); editing = false }) { Text("Сохранить") }
-        }, dismissButton = { TextButton(onClick = { editing = false }) { Text("Отмена") } })
+            TextButton(
+                enabled = !saving && BmiHelper.parseMetric(draft)?.let { it in 20f..350f } == true,
+                onClick = { awaitingSave = true; onSave(draft.replace(',', '.')) },
+            ) { Text(if (saving) "Сохраняем…" else if (error != null && canRetry) "Повторить" else "Сохранить") }
+        }, dismissButton = {
+            TextButton(enabled = !saving, onClick = { editing = false; awaitingSave = false }) { Text("Отмена") }
+        })
     }
 }
