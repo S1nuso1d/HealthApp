@@ -97,3 +97,6 @@
 
 - [x] Iteration 11 third independent strict monochrome mode, contrast/regression tests, exact QA APK 86CCB99A... installed and launched.
 - [ ] Physical select/return between three modes, grayscale chart/legend and persistence after restart; user manual acceptance pending. Actual device data/sync unchanged.
+
+- [x] Iteration 12 appearance hub, 30 completed synthetic days, QA social demo, two inactive pills, 8 local weight dates; API calendar/overview, real rebuild and idempotency verified.
+- [ ] Physical appearance and weekly/social screens manual review; fix historical diary write summary invalidation/coverage and inspect state score scale; historical weekly picker, per-account pill adherence/historical logging. New demo profile registration only with verified local mail-disabled flow; two existing synthetic peers used.

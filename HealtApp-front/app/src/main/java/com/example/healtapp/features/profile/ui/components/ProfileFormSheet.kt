@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -42,6 +43,7 @@ fun ProfileFormSheet(
     onDismiss: () -> Unit,
     limitHeight: Boolean = false,
     submitError: String? = null,
+    scrollState: ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!visible) return
@@ -57,7 +59,7 @@ fun ProfileFormSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (limitHeight) Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.80f).dp) else Modifier)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState ?: rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

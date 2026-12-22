@@ -118,8 +118,7 @@ import com.example.healtapp.features.profile.ui.components.ProfileSeasonalSelect
 import com.example.healtapp.data.preferences.AccentAppearance
 import com.example.healtapp.data.preferences.SeasonalAppearance
 import com.example.healtapp.features.profile.ui.components.ProfileAccentSelector
-import com.example.healtapp.features.profile.ui.components.profileAccentLabel
-import androidx.compose.material.icons.filled.AutoAwesome
+import com.example.healtapp.features.profile.ui.components.ProfileAppearanceSheet
 import dagger.hilt.android.EntryPointAccessors
 import java.io.File
 
@@ -170,10 +169,8 @@ fun ProfileScreen(
     var showGoalsSheet by rememberSaveable { mutableStateOf(false) }
     var showProfileDataSheet by rememberSaveable { mutableStateOf(false) }
     var showDietSheet by rememberSaveable { mutableStateOf(false) }
-    var showThemeSheet by remember { mutableStateOf(false) }
-    var showAccentSheet by rememberSaveable { mutableStateOf(false) }
+    var showThemeSheet by rememberSaveable { mutableStateOf(false) }
     val accent by viewModel.accentAppearance.collectAsStateWithLifecycle(initialValue = AccentAppearance())
-    var showSeasonalSheet by rememberSaveable { mutableStateOf(false) }
     val seasonal by viewModel.seasonalAppearance.collectAsStateWithLifecycle(initialValue = SeasonalAppearance())
     var showPasswordSheet by remember { mutableStateOf(false) }
     var goalsSavePending by rememberSaveable { mutableStateOf(false) }
@@ -417,22 +414,9 @@ fun ProfileScreen(
                     }
                     ProfileSectionTitle("Персонализация")
                     AppCard {
-                        ProfileNavLink(Icons.Filled.Palette, "Оформление", profileLayout.title, onClick = { showThemeSheet = true }, showDivider = false, grouped = true)
                         ProfileNavLink(
-                            Icons.Filled.Palette, "Цветовой режим", profileAccentLabel(accent),
-                            onClick = { showAccentSheet = true },
-                            showDivider = false,
-                            grouped = true,
-                        )
-                        ProfileNavLink(
-                            Icons.Filled.AutoAwesome, "Праздничное оформление",
-                            when {
-                                !seasonal.enabled -> "Выключено"
-                                !seasonal.hat && !seasonal.garland -> "Украшения скрыты"
-                                seasonal.garland -> seasonal.palette.title + " гирлянда"
-                                else -> "Праздничные шапки"
-                            },
-                            onClick = { showSeasonalSheet = true },
+                            Icons.Filled.Palette, "Оформление", "Тема, цвета и украшения",
+                            onClick = { showThemeSheet = true },
                             showDivider = false,
                             grouped = true,
                         )
@@ -522,54 +506,40 @@ fun ProfileScreen(
             )
         }
 
-        ProfileFormSheet(
+        ProfileAppearanceSheet(
             visible = showThemeSheet,
-            title = "Оформление",
-            subtitle = "Дизайн профиля, тема и навигация",
             onDismiss = { showThemeSheet = false },
-            limitHeight = true,
-        ) {
-            val whiteBar by viewModel.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
-            val charts by viewModel.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
-            ProfileLayoutPicker(selected = profileLayout, onSelected = viewModel::setProfileLayout)
-            ProfileThemeSelector(
-                charts = charts,
-                onChartSelected = viewModel::setChart,
-                whiteBar = whiteBar,
-                onBarSelected = viewModel::setWhiteBottomBar,
-                selected = uiState.themeMode,
-                onSelected = viewModel::setThemeMode,
-            )
-        }
-
-        ProfileFormSheet(
-            visible = showAccentSheet,
-            title = "Цветовой режим",
-            onDismiss = { showAccentSheet = false },
-            limitHeight = true,
-        ) {
-            ProfileAccentSelector(
-                appearance = accent,
-                onMode = viewModel::setAccentMode,
-                onColor = viewModel::setAccentColor,
-            )
-        }
-
-        ProfileFormSheet(
-            visible = showSeasonalSheet,
-            title = "Праздничное оформление",
-            onDismiss = { showSeasonalSheet = false },
-            limitHeight = true,
-        ) {
-            ProfileSeasonalSelector(
-                appearance = seasonal,
-                onEnabled = viewModel::setSeasonalEnabled,
-                onHat = viewModel::setSeasonalHat,
-                onGarland = viewModel::setSeasonalGarland,
-                onPalette = viewModel::setSeasonalPalette,
-                onMode = viewModel::setSeasonalMode,
-            )
-        }
+            basic = {
+                val whiteBar by viewModel.whiteBottomBar.collectAsStateWithLifecycle(initialValue = false)
+                val charts by viewModel.charts.collectAsStateWithLifecycle(initialValue = emptyMap())
+                ProfileLayoutPicker(selected = profileLayout, onSelected = viewModel::setProfileLayout)
+                ProfileThemeSelector(
+                    charts = charts,
+                    onChartSelected = viewModel::setChart,
+                    whiteBar = whiteBar,
+                    onBarSelected = viewModel::setWhiteBottomBar,
+                    selected = uiState.themeMode,
+                    onSelected = viewModel::setThemeMode,
+                )
+            },
+            colors = {
+                ProfileAccentSelector(
+                    appearance = accent,
+                    onMode = viewModel::setAccentMode,
+                    onColor = viewModel::setAccentColor,
+                )
+            },
+            festive = {
+                ProfileSeasonalSelector(
+                    appearance = seasonal,
+                    onEnabled = viewModel::setSeasonalEnabled,
+                    onHat = viewModel::setSeasonalHat,
+                    onGarland = viewModel::setSeasonalGarland,
+                    onPalette = viewModel::setSeasonalPalette,
+                    onMode = viewModel::setSeasonalMode,
+                )
+            },
+        )
 
         ProfileFormSheet(
             visible = showPasswordSheet,

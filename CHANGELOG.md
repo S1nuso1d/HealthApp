@@ -83,3 +83,5 @@
 - Added optional single accent via local personalization, named presets/custom HEX preview, neutral adaptive surfaces, contrast-tested shared color roles across the app; original Classic and festive settings retained. Preserves semantic colors. Android QA 131 PASS, installed exact APK.
 
 - Added independent strict monochrome color mode with grayscale area roles and ring order labels; retains classic and custom accent. 133 Android tests passed; QA installed.
+
+- Combined appearance settings into one three-section sheet. Added guarded local QA data scripts and opt-in instrumented weight history fixture (test only). QA 133 unit tests, lint 0 errors, instrumented test PASS twice; no production changes.
