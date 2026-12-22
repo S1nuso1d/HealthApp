@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlin.math.*
 
 /** A bounded numeric editor. Opening or cancelling never changes the form value. */
@@ -60,8 +61,15 @@ fun NumericRingField(
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = .10f)
     val surface = MaterialTheme.colorScheme.surface
     val haptic = LocalHapticFeedback.current
-    Dialog(onDismissRequest = { open = false }) {
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = surface) {
+    Dialog(
+        onDismissRequest = { open = false },
+        properties = DialogProperties(decorFitsSystemWindows = false),
+    ) {
+        Surface(
+            modifier = Modifier.safeDrawingPadding().imePadding().padding(vertical = 8.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = surface,
+        ) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(label, style = MaterialTheme.typography.titleLarge)

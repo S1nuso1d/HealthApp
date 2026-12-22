@@ -25,11 +25,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import android.animation.ValueAnimator
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
 import kotlinx.coroutines.delay
+
+@Composable
+internal fun appMotionEnabled(): Boolean {
+    val composeScale = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor
+    return composeScale?.let(::isAnimationScaleEnabled) ?: ValueAnimator.areAnimatorsEnabled()
+}
+
+internal fun isAnimationScaleEnabled(scale: Float): Boolean = scale.isFinite() && scale > 0f
+
+internal fun appearanceDelayMillis(requestedDelay: Int, motionEnabled: Boolean): Long =
+    if (motionEnabled) requestedDelay.coerceAtLeast(0).toLong() else 0L
 
 object AppAnimations {
     fun fadeSlideUpEnter(offsetFraction: Float = 5f): EnterTransition =
@@ -70,15 +84,19 @@ fun AppAppearOnce(
     delayMillis: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (delayMillis > 0) delay(delayMillis.toLong())
-        visible = true
+    val motionEnabled = appMotionEnabled()
+    var visible by remember { mutableStateOf(!motionEnabled) }
+    LaunchedEffect(motionEnabled, delayMillis) {
+        if (!visible) {
+            val wait = appearanceDelayMillis(delayMillis, motionEnabled)
+            if (wait > 0L) delay(wait)
+            visible = true
+        }
     }
     AnimatedVisibility(
-        visible = visible,
+        visible = visible || !motionEnabled,
         modifier = modifier,
-        enter = AppAnimations.fadeSlideUpEnter(),
+        enter = if (motionEnabled) AppAnimations.fadeSlideUpEnter() else EnterTransition.None,
         exit = ExitTransition.None,
     ) {
         content()
@@ -142,6 +160,7 @@ fun Modifier.appPressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = 0.97f,
 ): Modifier = composed {
+    if (!appMotionEnabled()) return@composed Modifier
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
@@ -152,6 +171,7 @@ fun Modifier.appPressScale(
 }
 
 fun Modifier.appSelectionScale(selected: Boolean, selectedScale: Float = 1.04f): Modifier = composed {
+    if (!appMotionEnabled()) return@composed Modifier
     val scale by animateFloatAsState(
         targetValue = if (selected) selectedScale else 1f,
         animationSpec = AppMotion.springGentle(),

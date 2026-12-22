@@ -21,8 +21,10 @@ import androidx.compose.runtime.Composable
 import com.example.healtapp.core.ui.animation.AppAppearOnce
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -53,7 +55,11 @@ private fun AppMessageBannerContent(
 ) {
     val (container, content, icon) = styleFor(type)
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().then(
+            if (type == AppMessageType.Error || type == AppMessageType.Warning) {
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            } else Modifier,
+        ),
         shape = RoundedCornerShape(16.dp),
         color = container,
         border = BorderStroke(1.dp, content.copy(alpha = 0.22f)),
@@ -126,8 +132,8 @@ private fun styleFor(type: AppMessageType): Triple<androidx.compose.ui.graphics.
             Icons.Outlined.ErrorOutline,
         )
         AppMessageType.Warning -> Triple(
-            scheme.secondaryContainer.copy(alpha = 0.65f),
-            Color(0xFF8B5A00),
+            scheme.secondaryContainer,
+            scheme.onSecondaryContainer,
             Icons.Outlined.WarningAmber,
         )
         AppMessageType.Success -> Triple(

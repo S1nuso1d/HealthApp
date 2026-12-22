@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.healtapp.core.common.LocaleRu
+import com.example.healtapp.core.ui.animation.appMotionEnabled
 import com.example.healtapp.core.ui.theme.*
 import com.example.healtapp.data.preferences.ChartMetric
 import com.example.healtapp.data.preferences.ChartStyle
@@ -61,6 +62,7 @@ internal fun WeeklyChart(
     format: (Float) -> String,
 ) {
     if (points.isEmpty()) return
+    val motionEnabled = appMotionEnabled()
     val values = points.mapNotNull { it.value }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     AppCard(modifier = modifier) {
@@ -85,7 +87,7 @@ internal fun WeeklyChart(
                 HorizontalPager(state = sleepPagerState, reverseLayout = true, modifier = Modifier.fillMaxWidth()) { page ->
                     WeeklyChartBody(metric, sleepPagePoints(page), goal, Modifier, scaleFloor)
                 }
-            } else if (metric == ChartMetric.SLEEP) {
+            } else if (metric == ChartMetric.SLEEP && motionEnabled) {
                 AnimatedContent(targetState = points, contentKey = { it.last().date },
                     transitionSpec = {
                         val direction = if (targetState.last().date < initialState.last().date) -1 else 1
@@ -103,6 +105,7 @@ internal fun WeeklyChart(
 
 @Composable
 private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal: Float, chartGesture: Modifier, scaleFloor: Float) {
+    val motionEnabled = appMotionEnabled()
     val style = LocalChartStyles.current[metric] ?: ChartStyle.BARS
     val accent = if (metric == ChartMetric.SLEEP) areaSleepColor() else areaMoveColor()
     val guide = chartBarGuideColor()
@@ -111,7 +114,9 @@ private fun WeeklyChartBody(metric: ChartMetric, points: List<WeeklyPoint>, goal
     val fractions = points.map { point ->
         key(point.date) {
             val fraction = ((point.value ?: 0f) / max).coerceIn(0f, 1f)
-            if (metric == ChartMetric.SLEEP || metric == ChartMetric.STEPS) animateFloatAsState(fraction, tween(380), label = "sleep-bar").value else fraction
+            if (motionEnabled && (metric == ChartMetric.SLEEP || metric == ChartMetric.STEPS)) {
+                animateFloatAsState(fraction, tween(380), label = "sleep-bar").value
+            } else fraction
         }
     }
     var choice by rememberSaveable(metric, points.last().date) { mutableStateOf<String?>(null) }
