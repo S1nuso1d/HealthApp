@@ -94,3 +94,6 @@
 
 - [x] Iteration 10 single accent and contrast tests; QA exact APK 8F30A7F9... installed without data clear.
 - [ ] Physical acceptance: unlock Android and verify preset/custom invalid+valid HEX, persistence after restart, reset classic, six-route garland/hat geometry, contrast in dark/light; no actual Health Connect/BLE import.
+
+- [x] Iteration 11 third independent strict monochrome mode, contrast/regression tests, exact QA APK 86CCB99A... installed and launched.
+- [ ] Physical select/return between three modes, grayscale chart/legend and persistence after restart; user manual acceptance pending. Actual device data/sync unchanged.
