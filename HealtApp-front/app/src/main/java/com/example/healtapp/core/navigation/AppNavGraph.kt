@@ -9,7 +9,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
@@ -40,6 +44,9 @@ import com.example.healtapp.features.receptoria.ReceptoriaRecipeScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.ui.animation.AppNavTransitions
+import com.example.healtapp.core.ui.seasonal.FestiveGarland
+import com.example.healtapp.core.ui.theme.Dimens
+import com.example.healtapp.core.ui.theme.LocalSeasonalAppearance
 import com.example.healtapp.core.ui.theme.screenBackgroundGradient
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.animation.fadeIn
@@ -176,6 +183,10 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
         if (currentRoute != NavRoutes.Activity.route) hideBottomBar = false
     }
 
+    val seasonal = LocalSeasonalAppearance.current
+    val showGarland = seasonal.enabled && seasonal.garland &&
+        (currentRoute in bottomBarRoutes || currentRoute == NavRoutes.Timeline.route) &&
+        !(currentRoute == NavRoutes.Activity.route && hideBottomBar)
     val rootBackground = screenBackgroundGradient()
 
     Box(
@@ -186,34 +197,42 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
-            if (
-                (needsTunnel || pendingSyncCount > 0) && currentRoute !in setOf(
-                    NavRoutes.Splash.route,
-                    NavRoutes.Login.route,
-                    NavRoutes.Register.route,
-                    NavRoutes.ForgotPassword.route,
-                    NavRoutes.Onboarding.route,
-                    NavRoutes.RegisterSetup.route,
-                )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    GlobalLanTunnelBanner(
-                        visible = needsTunnel,
-                        onTap = { navController.navigate(NavRoutes.ServerConnection.route) { launchSingleTop = true } },
-                    )
-                    GlobalPendingSyncBanner(
-                        count = pendingSyncCount,
-                        heldCount = heldSyncCount,
-                        ageReviewCount = ageReviewSyncCount,
-                        isFlushing = isSyncFlushing,
-                        onTap = { syncViewModel.flushNow() },
-                    )
+            val showBanners = (needsTunnel || pendingSyncCount > 0) && currentRoute !in setOf(
+                NavRoutes.Splash.route,
+                NavRoutes.Login.route,
+                NavRoutes.Register.route,
+                NavRoutes.ForgotPassword.route,
+                NavRoutes.Onboarding.route,
+                NavRoutes.RegisterSetup.route,
+            )
+            if (showBanners || showGarland) {
+                Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+                    if (showBanners) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            GlobalLanTunnelBanner(
+                                visible = needsTunnel,
+                                onTap = { navController.navigate(NavRoutes.ServerConnection.route) { launchSingleTop = true } },
+                            )
+                            GlobalPendingSyncBanner(
+                                count = pendingSyncCount,
+                                heldCount = heldSyncCount,
+                                ageReviewCount = ageReviewSyncCount,
+                                isFlushing = isSyncFlushing,
+                                onTap = { syncViewModel.flushNow() },
+                            )
+                        }
+                    }
+                    if (showGarland) {
+                        FestiveGarland(
+                            appearance = seasonal,
+                            modifier = Modifier
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                .padding(horizontal = Dimens.ScreenPadding),
+                        )
+                    }
                 }
             }
         },

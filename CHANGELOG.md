@@ -77,3 +77,5 @@
 
 ## 2026-12-22 Iteration 9
 - Optional festive appearance, local palette/mode/decoration preferences, no default layout change.
+
+- Seasonal appearance: shared non-overlay strip on all five root tabs and Community; center and proportionally scale avatar cap. Original layout preserved when disabled. Android QA build 128 passing, lint 0 errors.

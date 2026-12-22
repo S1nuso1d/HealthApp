@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
@@ -22,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -40,8 +38,6 @@ import com.example.healtapp.core.ui.components.FeatureGuidePrefs
 import com.example.healtapp.core.ui.components.FeatureGuideScreen
 import com.example.healtapp.core.ui.components.PullToRefreshContainer
 import com.example.healtapp.core.ui.theme.Dimens
-import com.example.healtapp.core.ui.theme.LocalSeasonalAppearance
-import com.example.healtapp.core.ui.seasonal.FestiveGarland
 import com.example.healtapp.core.ui.theme.contentPrimaryColor
 import com.example.healtapp.features.dashboard.presentation.DashboardUiState
 import com.example.healtapp.features.dashboard.presentation.DashboardViewModel
@@ -72,8 +68,6 @@ fun DashboardClassicScreen(
     onOpenInfluenceFactors: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val seasonal = LocalSeasonalAppearance.current
-    val showGarland = seasonal.enabled && seasonal.garland
     val healthScore = uiState.scores.healthScore.takeIf { it > 0 }
     var showGuide by remember { mutableStateOf(false) }
     val isEvening = remember(uiState.tonightRisk?.isEvening) {
@@ -113,7 +107,7 @@ fun DashboardClassicScreen(
             PullToRefreshContainer(
                 isRefreshing = uiState.isRefreshing,
                 onRefresh = { dashboardViewModel.refresh() },
-                modifier = Modifier.fillMaxSize().padding(top = if (showGarland) 30.dp else 0.dp),
+                modifier = Modifier.fillMaxSize(),
             ) {
                 AppScreen(
                     scrollable = true,
@@ -227,10 +221,6 @@ fun DashboardClassicScreen(
                     }
 
                 }
-            }
-
-            if (showGarland) {
-                FestiveGarland(appearance = seasonal, modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = Dimens.ScreenPadding))
             }
 
             FeatureGuideOverlay(

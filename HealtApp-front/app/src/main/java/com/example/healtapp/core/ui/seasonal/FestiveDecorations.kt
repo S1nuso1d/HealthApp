@@ -125,11 +125,12 @@ fun FestiveGarland(
 @Composable
 fun SeasonalHat(appearance: SeasonalAppearance, modifier: Modifier = Modifier) {
     if (!appearance.enabled || !appearance.hat) return
-    Canvas(modifier.size(width = 24.dp, height = 19.dp)) {
-        val scale = minOf(size.width / 24f, size.height / 19f)
+    Canvas(modifier.size(width = 29.dp, height = 19.dp)) {
+        val scale = minOf(size.width / 29f, size.height / 19f)
         if (scale <= 0f) return@Canvas
-        val start = Offset((size.width - 24f * scale) / 2f, (size.height - 19f * scale) / 2f)
-        fun p(x: Float, y: Float) = Offset(start.x + x * scale, start.y + y * scale)
+        val start = Offset((size.width - 29f * scale) / 2f, (size.height - 19f * scale) / 2f)
+        // Center the brim (x = 9.7), leaving room for the pom-pom on the right.
+        fun p(x: Float, y: Float) = Offset(start.x + (x + 4.8f) * scale, start.y + y * scale)
         val fabric = Path().apply {
             moveTo(p(3f, 14f).x, p(3f, 14f).y)
             cubicTo(p(3f, 9f).x, p(3f, 9f).y, p(6f, 4f).x, p(6f, 4f).y, p(11f, 3f).x, p(11f, 3f).y)

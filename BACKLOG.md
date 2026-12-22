@@ -88,3 +88,6 @@
 
 - [x] Iteration 9 seasonal customizable local decoration source and tests; QA backend updated + smoke.
 - [ ] Install QA SHA E4BEEA2E... on connected Android, physical visual/persistence/disable and HC gate smoke; no actual HC/BLE transfers.
+
+- [x] Iteration 9.1 six-route seasonal strip, center proportional profile hat; Android regression and lint PASS.
+- [ ] Install QA SHA BFCB4756... and confirm six routes, dark/light, preview, setting toggles, proportions and actual avatar photo; user reviewing. Optional single-accent/strict monochrome design awaits choice.

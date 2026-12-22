@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -57,11 +56,19 @@ fun ProfileHeroBlock(
 ) {
     val context = LocalContext.current
     val seasonal = LocalSeasonalAppearance.current
+    val showHat = seasonal.enabled && seasonal.hat && !isUploadingAvatar
+    val hatWidth = avatarSize * 0.74f
+    val hatHeight = hatWidth * (19f / 29f)
 
     val avatar: @Composable () -> Unit = {
-        Box(modifier = Modifier.size(avatarSize)) {
+        Box(
+            modifier = Modifier.size(
+                width = avatarSize,
+                height = avatarSize + (if (showHat) hatHeight * 0.72f else 0.dp),
+            ),
+        ) {
             Box(
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.align(Alignment.BottomCenter).size(avatarSize)
                 .clip(CircleShape)
                 .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Изменить фото", onClick = onAvatarClick)
                 .semantics { contentDescription = "Фото профиля" },
@@ -111,8 +118,11 @@ fun ProfileHeroBlock(
                     }
                 }
             }
-            if (seasonal.enabled && seasonal.hat && !isUploadingAvatar) {
-                SeasonalHat(appearance = seasonal, modifier = Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-5).dp))
+            if (showHat) {
+                SeasonalHat(
+                    appearance = seasonal,
+                    modifier = Modifier.align(Alignment.TopCenter).size(hatWidth, hatHeight),
+                )
             }
         }
     }

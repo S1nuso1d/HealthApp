@@ -120,3 +120,10 @@ Original checkout and working database are unchanged.
 
 ## Iteration 9 seasonal appearance
 - User-approved optional festive palette/animation controls in Profile, local preferences and preview, decorative Home garland and profile hat. 128 Android JVM PASS, Wi-Fi QA assemble/lint 0 errors. QA backend restarted on new iteration8 API with verified backup; real smoke PASS. Device install interrupted due USB disconnect; physical acceptance pending. See docs/audit/product-quality/ITERATION_9_SEASONAL_QA_RU.md.
+
+## Iteration 9.1 — six-screen garland and centered hat (22.12.2026)
+- Device 89e5be56 on reconnect: prior QA SHA E4BEEA2E… installed exactly, launch verified at 12:40; user visually identified off-center hat.
+- Common Scaffold top bar for Dashboard, Sleep, Nutrition, Activity, Profile, Community (Timeline). Reserved space below status inset and existing critical banners; no duplication on Dashboard; hidden during immersive activity and on secondary/auth routes. Retain independent toggles, settings, palettes, reduced motion and scope.
+- Profile hat resized proportionally and brim centered geometrically, headroom reserved only while enabled; original avatar size/click and standard layout preserved when disabled. Preview uses same centered vector; no theme/API changes.
+- QA Gradle JDK 21, testDebugUnitTest / assembleDebug / lintDebug PASS, 128 tests, 0 failures/errors/skips; lint 0 errors, 184 warnings, 14 hints. APK SHA256 BFCB4756F5690F8D0727D3C091B6D49DB40BCC46B32CC217FBF498D0E753F814, 62700843 bytes. QA server healthz OK, not restarted; phone disconnected at final check, install/visual acceptance NOT_RUN. Original checkout and database untouched.
+- User is considering accent personalization: recommended optional single chosen accent for nonsemantic colors, keep neutral surfaces/ink buttons and meaning-bearing status thresholds/errors; independent holiday palette. Alternative strict monochrome adds non-color series cues. Wait for choice; no palette change implemented here.
