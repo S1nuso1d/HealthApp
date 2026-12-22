@@ -43,6 +43,12 @@ sealed class NavRoute(val route: String) {
     data object Pills : NavRoute("pills")
     data object Fasting : NavRoute("fasting")
     data object Clubs : NavRoute("clubs")
+    data object ClubMembers : NavRoute("club_members/{clubId}") {
+        fun route(clubId: Int) = "club_members/$clubId"
+    }
+    data object ClubSettings : NavRoute("club_settings/{clubId}") {
+        fun route(clubId: Int) = "club_settings/$clubId"
+    }
     data object ClubDetail : NavRoute("club_detail/{clubId}") {
         fun route(clubId: Int) = "club_detail/$clubId"
     }
@@ -88,4 +94,6 @@ object NavRoutes {
     val Fasting = NavRoute.Fasting
     val Clubs = NavRoute.Clubs
     val ClubDetail = NavRoute.ClubDetail
+    val ClubMembers = NavRoute.ClubMembers
+    val ClubSettings = NavRoute.ClubSettings
 }

@@ -85,6 +85,7 @@ import com.example.healtapp.features.achievements.ui.AchievementsScreen
 import com.example.healtapp.features.social.ui.FriendsScreen
 import com.example.healtapp.features.social.ui.ClubsScreen
 import com.example.healtapp.features.social.ui.ClubDetailScreen
+import com.example.healtapp.features.social.ui.ClubDetailSection
 import com.example.healtapp.features.social.ui.FriendProfileScreen
 import com.example.healtapp.features.cycle.ui.CycleScreen
 import com.example.healtapp.features.pills.ui.PillsScreen
@@ -104,7 +105,7 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val onSelectSocialTab: (String) -> Unit = select@{ route ->
         val activeRoute = navController.currentDestination?.route ?: return@select
         val existingRoot = if (activeRoute in socialDetailRoutes) {
-            socialTabRoutes.firstOrNull { candidate ->
+            (socialTabRoutes + socialDetailRoutes).firstOrNull { candidate ->
                 runCatching { navController.getBackStackEntry(candidate) }.isSuccess
             }
         } else null
@@ -586,22 +587,39 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
                     },
                 )
             }
-            composable(
-                route = NavRoutes.ClubDetail.route,
-                arguments = listOf(navArgument("clubId") { type = NavType.IntType }),
-            ) {
-                val clubId = it.arguments?.getInt("clubId") ?: return@composable
-                ClubDetailScreen(
-                    clubId = clubId,
-                    onBack = { navController.popBackStack() },
-                    onSelectSocialTab = onSelectSocialTab,
-                    whiteBottomBar = whiteBottomBar,
-                    onOpenMember = { userId ->
-                        navController.navigate(NavRoutes.FriendProfile.route(userId)) {
-                            launchSingleTop = true
-                        }
-                    },
-                )
+            listOf(
+                NavRoutes.ClubDetail.route to ClubDetailSection.Feed,
+                NavRoutes.ClubMembers.route to ClubDetailSection.Members,
+                NavRoutes.ClubSettings.route to ClubDetailSection.Settings,
+            ).forEach { (route, section) ->
+                composable(
+                    route = route,
+                    arguments = listOf(navArgument("clubId") { type = NavType.IntType }),
+                ) {
+                    val clubId = it.arguments?.getInt("clubId") ?: return@composable
+                    // Members/settings retain the channel's scoped state while its entry exists.
+                    val clubEntry = remember(it, clubId, section) {
+                        if (section == ClubDetailSection.Feed) it else
+                            runCatching { navController.getBackStackEntry(NavRoutes.ClubDetail.route(clubId)) }.getOrNull() ?: it
+                    }
+                    ClubDetailScreen(
+                        clubId = clubId,
+                        section = section,
+                        viewModel = hiltViewModel(clubEntry),
+                        onBack = { navController.popBackStack() },
+                        onSelectSocialTab = onSelectSocialTab,
+                        whiteBottomBar = whiteBottomBar,
+                        onOpenMembers = {
+                            navController.navigate(NavRoutes.ClubMembers.route(clubId)) { launchSingleTop = true }
+                        },
+                        onOpenSettings = {
+                            navController.navigate(NavRoutes.ClubSettings.route(clubId)) { launchSingleTop = true }
+                        },
+                        onOpenMember = { userId ->
+                            navController.navigate(NavRoutes.FriendProfile.route(userId)) { launchSingleTop = true }
+                        },
+                    )
+                }
             }
             composable(NavRoutes.Cycle.route) {
                 CycleScreen(onBack = { navController.popBackStack() })

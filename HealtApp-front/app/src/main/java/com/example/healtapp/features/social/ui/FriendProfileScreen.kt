@@ -3,9 +3,8 @@ package com.example.healtapp.features.social.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +12,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +39,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -155,7 +157,6 @@ fun FriendProfileScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FriendProfileTabs(selected: Int, onSelect: (Int) -> Unit) {
     val tabs = listOf(
@@ -163,18 +164,46 @@ private fun FriendProfileTabs(selected: Int, onSelect: (Int) -> Unit) {
         Triple(TAB_ACTIVITIES, "Тренировки", Icons.AutoMirrored.Filled.DirectionsWalk),
         Triple(TAB_ACHIEVEMENTS, "Достижения", Icons.Filled.WorkspacePremium),
     )
-    FlowRow(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        tabs.forEach { (id, title, icon) ->
-            FilterChip(
-                selected = selected == id,
-                onClick = { onSelect(id) },
-                label = { Text(title) },
-                leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.heightIn(min = Dimens.MinTouchTarget),
-            )
+    val colors = MaterialTheme.colorScheme
+    val railShape = RoundedCornerShape(18.dp)
+    val segmentShape = RoundedCornerShape(14.dp)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val showLabels = maxWidth.value / LocalDensity.current.fontScale >= 264f
+        Row(
+            modifier = Modifier.fillMaxWidth()
+                .clip(railShape)
+                .background(colors.surfaceVariant)
+                .selectableGroup()
+                .padding(3.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { (id, title, icon) ->
+                val active = selected == id
+                val tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+                Box(
+                    modifier = Modifier.weight(1f)
+                        .heightIn(min = Dimens.MinTouchTarget)
+                        .clip(segmentShape)
+                        .then(if (active) Modifier.background(colors.primaryContainer) else Modifier)
+                        .selectable(selected = active, role = Role.Tab, onClick = { onSelect(id) })
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (showLabels) {
+                        Text(
+                            title,
+                            color = tint,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Icon(icon, contentDescription = title, tint = tint, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
         }
     }
 }

@@ -24,4 +24,16 @@ class SocialNavigationTest {
         assertNull(planSocialTab("dashboard", "clubs", null))
         assertNull(planSocialTab(friend, "login", "friends"))
     }
+    @Test fun channelSubsectionsAreSocialDetailsAndReturnToWholeSocialRoot() {
+        val members = NavRoutes.ClubMembers.route
+        val settings = NavRoutes.ClubSettings.route
+        val channel = NavRoutes.ClubDetail.route
+        assertEquals("club_members/1", NavRoutes.ClubMembers.route(1))
+        assertEquals("club_settings/1", NavRoutes.ClubSettings.route(1))
+        assertEquals(SocialTabPlan("clubs", true), planSocialTab(members, "clubs", "clubs"))
+        assertEquals(SocialTabPlan("timeline", false), planSocialTab(settings, "friends", "timeline"))
+        assertEquals(SocialTabPlan(channel, false), planSocialTab(members, "clubs", channel))
+        assertEquals(SocialTabPlan(channel, false), planSocialTab(settings, "timeline", channel))
+        assertNull(planSocialTab(channel, settings, "clubs"))
+    }
 }

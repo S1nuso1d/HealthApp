@@ -1,15 +1,21 @@
 package com.example.healtapp.features.social.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
@@ -20,6 +26,7 @@ import com.example.healtapp.data.network.dto.social.UserCardDto
 import com.example.healtapp.di.ApiServerConfigEntryPoint
 import com.example.healtapp.di.ImageLoaderEntryPoint
 import com.example.healtapp.features.social.util.SocialMediaUrls
+import com.example.healtapp.features.social.util.clubAvatarInitial
 import dagger.hilt.android.EntryPointAccessors
 
 @Composable
@@ -136,28 +143,29 @@ fun ClubAvatar(
                 ),
             contentScale = ContentScale.Crop,
             loading = {
-                PersonAvatar(
-                    name = club.name,
-                    modifier = Modifier.fillMaxSize(),
-                    size = size ?: 52.dp,
-                    useGradient = true,
-                )
+                ClubAvatarLetter(club.name, Modifier.fillMaxSize(), size ?: 52.dp)
             },
             error = {
-                PersonAvatar(
-                    name = club.name,
-                    modifier = Modifier.fillMaxSize(),
-                    size = size ?: 52.dp,
-                    useGradient = true,
-                )
+                ClubAvatarLetter(club.name, Modifier.fillMaxSize(), size ?: 52.dp)
             },
         )
     } else {
-        PersonAvatar(
-            name = club.name,
-            modifier = layoutModifier,
-            size = size ?: 52.dp,
-            useGradient = true,
+        ClubAvatarLetter(club.name, layoutModifier.size(size ?: 52.dp), size ?: 52.dp)
+    }
+}
+
+@Composable
+private fun ClubAvatarLetter(name: String, modifier: Modifier, nominalSize: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        modifier = modifier.clip(CircleShape).background(scheme.primaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = clubAvatarInitial(name),
+            color = scheme.onPrimaryContainer,
+            style = if (nominalSize >= 48.dp) MaterialTheme.typography.titleLarge else MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
         )
     }
 }

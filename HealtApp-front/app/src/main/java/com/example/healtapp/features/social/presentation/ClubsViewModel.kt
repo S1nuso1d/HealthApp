@@ -31,6 +31,8 @@ import javax.inject.Inject
 
 data class ClubsUiState(
     val isLoading: Boolean = false,
+    val isCreatingClub: Boolean = false,
+    val createError: String? = null,
     val clubs: List<ClubResponseDto> = emptyList(),
     val message: String? = null,
     val error: String? = null,
@@ -76,18 +78,30 @@ class ClubsViewModel @Inject constructor(
         }
     }
 
-    fun createClub(name: String, description: String?, rules: String?, avatarUri: Uri? = null) {
+    fun clearClubCreateError() {
+        _clubsState.update { it.copy(createError = null) }
+    }
+
+    fun createClub(
+        name: String,
+        description: String?,
+        rules: String?,
+        avatarUri: Uri? = null,
+        onCreated: (() -> Unit)? = null,
+    ) {
+        if (_clubsState.value.isCreatingClub) return
         val trimmed = name.trim()
-        if (trimmed.length < 3) {
-            _clubsState.update { it.copy(error = "Название канала — минимум 3 символа") }
+        if (trimmed.length !in 3..128) {
+            _clubsState.update { it.copy(createError = "Название канала — от 3 до 128 символов") }
             return
         }
+        _clubsState.update { it.copy(isCreatingClub = true, createError = null) }
         viewModelScope.launch {
-            _clubsState.update { it.copy(isLoading = true, error = null) }
-
             val avatarUrl = avatarUri?.let { uri ->
                 uploadClubImage(uri).getOrElse { error ->
-                    _clubsState.update { it.copy(isLoading = false, error = error.message) }
+                    _clubsState.update {
+                        it.copy(isCreatingClub = false, createError = error.message ?: "Не удалось загрузить фото")
+                    }
                     return@launch
                 }
             }
@@ -100,10 +114,13 @@ class ClubsViewModel @Inject constructor(
                     avatar_url = avatarUrl,
                 ),
             ).onSuccess {
-                _clubsState.update { state -> state.copy(isLoading = false, message = "Канал «$trimmed» создан") }
+                _clubsState.update { state -> state.copy(isCreatingClub = false, message = "Канал «$trimmed» создан") }
+                onCreated?.invoke()
                 refreshClubs()
             }.onFailure { e ->
-                _clubsState.update { it.copy(isLoading = false, error = e.message) }
+                _clubsState.update {
+                    it.copy(isCreatingClub = false, createError = e.message ?: "Не удалось создать канал")
+                }
             }
         }
     }

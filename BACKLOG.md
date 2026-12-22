@@ -115,3 +115,5 @@
 - [x] Iteration 17 personal post settings API and transparent social bar; channel reactions/comments remain separate backlog item (new server implementation required).
 
 - [x] Iteration 18: channel and friend detail UI plus social navigation and stack policy regression tests.
+
+- [x] Iteration 19: channel members/settings routes, single-row friend tabs, safe new-channel form and alphabetic avatar fallback.

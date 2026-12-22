@@ -60,7 +60,7 @@ fun ClubsScreen(
     whiteBottomBar: Boolean = false,
 ) {
     val uiState by viewModel.clubsState.collectAsStateWithLifecycle()
-    var showCreateDialog by remember { mutableStateOf(false) }
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     val query = searchQuery.trim()
     val (myChannels, availableChannels) = remember(uiState.clubs, query) {
@@ -77,7 +77,7 @@ fun ClubsScreen(
                 onBack = onBack,
                 actionIcon = Icons.Outlined.AddCircleOutline,
                 actionDescription = "Создать канал",
-                onAction = { showCreateDialog = true },
+                onAction = { viewModel.clearClubCreateError(); showCreateDialog = true },
             )
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val columns = (maxWidth / 76.dp).toInt().coerceIn(1, 4)
@@ -173,9 +173,10 @@ fun ClubsScreen(
         visible = showCreateDialog,
         onDismiss = { showCreateDialog = false },
         onConfirm = { name, description, rules, avatarUri ->
-            viewModel.createClub(name, description, rules, avatarUri)
-            showCreateDialog = false
+            viewModel.createClub(name, description, rules, avatarUri) { showCreateDialog = false }
         },
+        isCreating = uiState.isCreatingClub,
+        error = uiState.createError,
     )
 }
 
