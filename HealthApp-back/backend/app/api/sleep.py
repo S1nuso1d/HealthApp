@@ -7,6 +7,7 @@ from app.api.deps import get_current_user
 from app.api.idempotency import IdempotencyGuard
 from app.api.pagination import Page, page_params
 from app.db.database import get_db
+from app.db.diary_lock import lock_diary_owner
 from app.models.sleep import SleepRecord
 from app.models.user import User
 from app.schemas.sleep import SleepCreate, SleepResponse
@@ -70,6 +71,7 @@ def create_sleep_record(
 
     ensure_datetime_not_future(sleep_data.sleep_start)
     ensure_datetime_not_future(sleep_data.sleep_end)
+    lock_diary_owner(db, current_user.id)
     ensure_no_sleep_overlap(db, current_user.id, sleep_data)
 
     sleep_efficiency = None
@@ -211,6 +213,7 @@ def update_sleep_record(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    lock_diary_owner(db, current_user.id)
     record = (
         db.query(SleepRecord)
         .filter(
@@ -297,6 +300,7 @@ def delete_sleep_record(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    lock_diary_owner(db, current_user.id)
     record = (
         db.query(SleepRecord)
         .filter(

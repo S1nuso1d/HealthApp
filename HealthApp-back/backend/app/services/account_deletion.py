@@ -7,6 +7,7 @@ import re
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.db.diary_lock import lock_diary_owner
 from app.services.avatar_storage import delete_avatar_file
 
 from app.models.action_plan import ActionPlan
@@ -68,6 +69,7 @@ def _delete_media_file(media_url: str | None) -> None:
 
 def delete_user_and_related_data(db: Session, user_id: int) -> None:
     """Удаляет все строки, ссылающиеся на пользователя, затем самого пользователя."""
+    lock_diary_owner(db, user_id)
     delete_avatar_file(user_id)
 
     # Общий каталог продуктов принадлежит всем: сами карточки остаются (в них нет личных данных),

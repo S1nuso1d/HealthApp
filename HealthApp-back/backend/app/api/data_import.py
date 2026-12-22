@@ -17,7 +17,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.sleep import ensure_no_sleep_overlap
 from app.db.database import get_db
+from app.db.diary_lock import lock_diary_owner
 from app.db.sleep_overlap import DETAIL, is_sleep_overlap
 from app.models.activity import ActivityRecord
 from app.models.health_sample import HealthSample
@@ -82,6 +84,8 @@ def _sleep_record_for_user(user_id: int, sleep_data: SleepCreate) -> SleepRecord
 
 
 def _apply_batch(db: Session, user: User, batch: ImportBatchResponse, request: ImportBatchRequest) -> None:
+    if request.sleeps:
+        lock_diary_owner(db, user.id)
     for h in request.hydration:
         rt = h.record_time or datetime.now()
         db.add(
@@ -121,7 +125,11 @@ def _apply_batch(db: Session, user: User, batch: ImportBatchResponse, request: I
         batch.meals_created += 1
 
     for s in request.sleeps:
-        db.add(_sleep_record_for_user(user.id, s))
+        record = _sleep_record_for_user(user.id, s)
+        ensure_no_sleep_overlap(db, user.id, s)
+        db.add(record)
+        # Later rows in this batch must see earlier writes with autoflush disabled.
+        db.flush([record])
         batch.sleeps_created += 1
 
     for a in request.activities:
@@ -287,7 +295,7 @@ def import_batch(
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
-        if is_sleep_overlap(exc):
+        if is_sleep_overlap(exc) or (isinstance(exc, HTTPException) and exc.status_code == 409):
             raise HTTPException(status_code=409, detail=DETAIL) from exc
         logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
         raise HTTPException(
@@ -344,7 +352,7 @@ def import_csv(
         db.commit()
     except Exception as exc:  # noqa: BLE001
         db.rollback()
-        if is_sleep_overlap(exc):
+        if is_sleep_overlap(exc) or (isinstance(exc, HTTPException) and exc.status_code == 409):
             raise HTTPException(status_code=409, detail=DETAIL) from exc
         logger.warning("import: не удалось сохранить записи user_id=%s", current_user.id, exc_info=True)
         raise HTTPException(
