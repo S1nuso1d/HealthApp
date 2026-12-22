@@ -79,3 +79,5 @@
 - Optional festive appearance, local palette/mode/decoration preferences, no default layout change.
 
 - Seasonal appearance: shared non-overlay strip on all five root tabs and Community; center and proportionally scale avatar cap. Original layout preserved when disabled. Android QA build 128 passing, lint 0 errors.
+
+- Added optional single accent via local personalization, named presets/custom HEX preview, neutral adaptive surfaces, contrast-tested shared color roles across the app; original Classic and festive settings retained. Preserves semantic colors. Android QA 131 PASS, installed exact APK.

@@ -1,0 +1,8 @@
+# Unified accent QA
+
+## Iteration 10 — single accent (22.12.2026)
+- User approved optional unified accent, not strict monochrome. Profile → Personalization → Single accent: seven named presets, custom six-digit HEX with draft preview and Apply, Classic switch restores existing colors and retains last seed. DataStore device-only; no user-health/database/API changes.
+- Shared Material, area/card/hero/chart tokens derive one contrast-adapted hue; neutral light/dark surfaces and black/white navbar retained. Decorative marks on main screens, sleep/activity, food/water, guides, AI, community and achievements covered. Preserve errors, thresholds, blood-pressure series, BMI/menstrual categories, rank/status and map functional colors; separate garland palette. Calendar goal accessibility labels guard absent data.
+- Source commit ee51c3f. 131 JVM tests PASS, 47 suites, 0 failures/errors/skips; new pure tests cover HEX and 176 seed/theme role combinations incl extreme colors. QA assemble/lint SUCCESS (0 errors, 184 warnings, 14 hints), Graphify updated 9100 nodes with existing parser limitations. Exact APK 8F30A7F9F6242682FB14D1365A0130021F93C51FBF77A05D0A11ECA84BFB3640, 61720354 bytes.
+- QA APK installed with adb install -r Success, remote SHA matched; launch OK. QA healthz status OK; server unchanged, production/original checkout untouched. Device test results recorded separately below.
+- Physical QA: BLOCKED (Android lockscreen / NotificationShade; UI hierarchy did not expose known synthetic account). Exact installed APK and launch command verified, no successful logout, settings or diary writes. Visual six-route/hat, custom HEX UI and relaunch persistence NOT_RUN; phone released for user review.

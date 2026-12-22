@@ -91,3 +91,6 @@
 
 - [x] Iteration 9.1 six-route seasonal strip, center proportional profile hat; Android regression and lint PASS.
 - [ ] Install QA SHA BFCB4756... and confirm six routes, dark/light, preview, setting toggles, proportions and actual avatar photo; user reviewing. Optional single-accent/strict monochrome design awaits choice.
+
+- [x] Iteration 10 single accent and contrast tests; QA exact APK 8F30A7F9... installed without data clear.
+- [ ] Physical acceptance: unlock Android and verify preset/custom invalid+valid HEX, persistence after restart, reset classic, six-route garland/hat geometry, contrast in dark/light; no actual Health Connect/BLE import.
