@@ -320,10 +320,12 @@ class SleepViewModel @Inject constructor(
             _uiState.update {
                 it.copy(isHcImporting = true, hcImportMessage = null, error = null)
             }
-            healthConnectForegroundSync.importOnUserRequest()
+            healthConnectForegroundSync.importSleep()
                 .onSuccess { res ->
                     val msg = buildString {
-                        if (res.sleeps_created > 0) {
+                        if (res.warnings.isNotEmpty() || res.errors.isNotEmpty()) {
+                            append("Импорт сна частичный. Добавлено записей: ${res.sleeps_created}")
+                        } else if (res.sleeps_created > 0) {
                             append("Добавлено записей о сне: ${res.sleeps_created}")
                         } else {
                             append("Новых ночей из Health Connect нет")
@@ -337,7 +339,7 @@ class SleepViewModel @Inject constructor(
                         )
                     }
                     load()
-                    if (res.sleeps_created > 0) AppRefreshBus.notifyDataChanged()
+                    if (res.applied > 0) AppRefreshBus.notifyDataChanged()
                 }
                 .onFailure { e ->
                     _uiState.update {

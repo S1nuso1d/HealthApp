@@ -9,7 +9,6 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.example.healtapp.core.telemetry.CrashReporting
-import com.example.healtapp.data.healthconnect.HealthConnectSyncWorker
 import com.example.healtapp.notifications.HealthNotificationChannels
 import com.example.healtapp.notifications.PillReminderRestoreWorker
 import com.example.healtapp.notifications.PillReminderScheduler
@@ -40,7 +39,7 @@ class HealthApp : Application(), Configuration.Provider {
         // Будильники таблеток: сразу из локального кэша, затем sync с API.
         PillReminderScheduler.restoreFromLocal(this)
         PillReminderRestoreWorker.enqueue(this)
-        scheduleHealthConnectSync()
+        WorkManager.getInstance(this).cancelUniqueWork("HealthConnectSyncWork")
         scheduleSocialSync()
         scheduleOfflineSync()
         connectivitySyncCoordinator.start()
@@ -78,25 +77,6 @@ class HealthApp : Application(), Configuration.Provider {
 
         WorkManager.getInstance(this).enqueueUniquePeriodicWork(
             "SocialSyncWork",
-            ExistingPeriodicWorkPolicy.KEEP,
-            syncWorkRequest
-        )
-    }
-
-    private fun scheduleHealthConnectSync() {
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.CONNECTED)
-            .setRequiresBatteryNotLow(true)
-            .build()
-
-        val syncWorkRequest = PeriodicWorkRequestBuilder<HealthConnectSyncWorker>(
-            15, TimeUnit.MINUTES // Minimum periodic interval is 15 minutes
-        )
-            .setConstraints(constraints)
-            .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            "HealthConnectSyncWork",
             ExistingPeriodicWorkPolicy.KEEP,
             syncWorkRequest
         )

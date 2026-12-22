@@ -26,22 +26,17 @@ import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
-import com.example.healtapp.data.network.dto.activity.ActivityCreateRequestDto
-import com.example.healtapp.data.network.dto.dataimport.HealthSampleCreateDto
-import com.example.healtapp.data.network.dto.dataimport.ImportBatchRequestDto
-import com.example.healtapp.data.network.dto.meal.MealCreateRequestDto
-import com.example.healtapp.data.network.dto.sleep.CreateSleepRequestDto
+import com.example.healtapp.data.network.dto.dataimport.HealthConnectRecordChangeDto
+import com.example.healtapp.data.network.dto.dataimport.HealthConnectRecordsSnapshot
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.Period
-import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
-import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 
 @Singleton
@@ -126,355 +121,55 @@ class HealthConnectReader @Inject constructor(
         }
     }
 
-    private suspend fun <T : Record> readRecordsIfPermitted(
+    internal suspend fun readRecordSnapshot(days: Int, recordType: String? = null): HealthConnectRecordsSnapshot {
+        require(days in 1..30)
+        val client = getClient() ?: error("Health Connect недоступен")
+        val end = Instant.now()
+        val start = end.minus(days.toLong(), ChronoUnit.DAYS)
+        val granted = client.permissionController.getGrantedPermissions()
+        val warnings = mutableListOf<String>()
+        val changes = mutableListOf<HealthConnectRecordChangeDto>()
+        val readable = HealthConnectMapping.types.filter { (type, name) ->
+            (recordType == null || name == recordType) && HealthPermission.getReadPermission(type) in granted
+        }
+        if (recordType != null && readable.isEmpty()) {
+            throw SecurityException("Нет разрешения на чтение этого показателя в Health Connect")
+        }
+        for ((type, name) in readable) {
+
+            try {
+                for (record in readRecordPages(client, type, start, end)) {
+                    HealthConnectMapping.upsert(record, context.packageName)?.let(changes::add)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                warnings += "Не удалось прочитать $name из Health Connect"
+            }
+        }
+        return HealthConnectRecordsSnapshot(changes, warnings)
+    }
+
+    private suspend fun <T : Record> readRecordPages(
         client: HealthConnectClient,
         clazz: KClass<T>,
         start: Instant,
         end: Instant,
-        granted: Set<String>,
-    ): List<T> {
-        val perm = runCatching { HealthPermission.getReadPermission(clazz) }.getOrNull() ?: return emptyList()
-        if (perm !in granted) return emptyList()
-        return try {
-            buildList {
-                var pageToken: String? = null
-                do {
-                    val response = client.readRecords(
-                        ReadRecordsRequest(
-                            recordType = clazz,
-                            timeRangeFilter = TimeRangeFilter.between(start, end),
-                            pageToken = pageToken,
-                        ),
-                    )
-                    addAll(response.records)
-                    pageToken = response.pageToken
-                } while (!pageToken.isNullOrBlank())
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            emptyList()
-        }
-
-    }
-
-    private fun overlaps(aStart: Instant, aEnd: Instant, bStart: Instant, bEnd: Instant): Boolean =
-        aStart.isBefore(bEnd) && bStart.isBefore(aEnd)
-
-    private fun exerciseSlug(type: Int): String = when (type) {
-        ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> "walk"
-        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING,
-        ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL,
-        -> "run"
-        ExerciseSessionRecord.EXERCISE_TYPE_BIKING,
-        ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY,
-        -> "cycling"
-        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
-        ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER,
-        -> "swim"
-        ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
-        ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
-        -> "gym"
-        ExerciseSessionRecord.EXERCISE_TYPE_YOGA,
-        ExerciseSessionRecord.EXERCISE_TYPE_STRETCHING,
-        -> "yoga"
-        ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT -> "workout"
-        else -> "workout"
-    }
-
-    suspend fun buildImportPayload(days: Int): Result<ImportBatchRequestDto> {
-        val client = getClient() ?: return Result.failure(IllegalStateException("Health Connect недоступен"))
-        val end = Instant.now()
-        val start = end.minusSeconds(days * 24L * 3600L)
-        val zone = ZoneId.systemDefault()
-        val granted = client.permissionController.getGrantedPermissions()
-
-        val heartRates = readRecordsIfPermitted(client, HeartRateRecord::class, start, end, granted)
-        val totalCalList = readRecordsIfPermitted(client, TotalCaloriesBurnedRecord::class, start, end, granted)
-        val distanceList = readRecordsIfPermitted(client, DistanceRecord::class, start, end, granted)
-        val powerAll = readRecordsIfPermitted(client, PowerRecord::class, start, end, granted)
-        val speedAll = readRecordsIfPermitted(client, SpeedRecord::class, start, end, granted)
-
-        val sleeps = mutableListOf<CreateSleepRequestDto>()
-        val activities = mutableListOf<ActivityCreateRequestDto>()
-        val meals = mutableListOf<MealCreateRequestDto>()
-        val samples = mutableListOf<HealthSampleCreateDto>()
-
-        val sleepResp = readRecordsIfPermitted(client, SleepSessionRecord::class, start, end, granted)
-        for (session in sleepResp) {
-            if (!session.endTime.isAfter(session.startTime)) continue
-            sleeps.add(
-                CreateSleepRequestDto(
-                    sleep_start = session.startTime.toString(),
-                    sleep_end = session.endTime.toString(),
-                    quality_score = null,
-                    notes = "Health Connect",
-                    source = "health_connect",
+    ): List<T> = buildList {
+        val seen = mutableSetOf<String>()
+        var pageToken: String? = null
+        do {
+            val response = client.readRecords(
+                ReadRecordsRequest(
+                    recordType = clazz,
+                    timeRangeFilter = TimeRangeFilter.between(start, end),
+                    pageToken = pageToken,
                 ),
             )
-        }
-
-        for (rec in heartRates) {
-            val bpms = rec.samples.map { it.beatsPerMinute.toDouble() }
-            val avg = bpms.average().takeIf { !it.isNaN() } ?: continue
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.startTime.toString(),
-                    period_end = rec.endTime.toString(),
-                    metric = "heart_rate_bpm",
-                    value1 = avg,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, BloodPressureRecord::class, start, end, granted)) {
-            val sys = rec.systolic.inMillimetersOfMercury
-            val dia = rec.diastolic.inMillimetersOfMercury
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "blood_pressure_mmhg",
-                    value1 = sys,
-                    value2 = dia,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, OxygenSaturationRecord::class, start, end, granted)) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "spo2_percent",
-                    value1 = rec.percentage.value,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, BloodGlucoseRecord::class, start, end, granted)) {
-            val mmol = runCatching { rec.level.inMillimolesPerLiter }.getOrNull() ?: continue
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "blood_glucose_mmol_l",
-                    value1 = mmol,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, WeightRecord::class, start, end, granted)) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "weight_kg",
-                    value1 = rec.weight.inKilograms,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, HeightRecord::class, start, end, granted)) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "height_cm",
-                    value1 = rec.height.inMeters * 100.0,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, BodyFatRecord::class, start, end, granted)) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "body_fat_percent",
-                    value1 = rec.percentage.value,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, BasalMetabolicRateRecord::class, start, end, granted)) {
-            val kcal = runCatching { rec.basalMetabolicRate.inKilocaloriesPerDay }.getOrNull() ?: continue
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "bmr_kcal",
-                    value1 = kcal,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, Vo2MaxRecord::class, start, end, granted)) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.time.toString(),
-                    metric = "vo2_max",
-                    value1 = rec.vo2MillilitersPerMinuteKilogram,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in powerAll) {
-            val watts = rec.samples.map { it.power.inWatts }
-            val avg = watts.average().takeIf { !it.isNaN() } ?: continue
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.startTime.toString(),
-                    period_end = rec.endTime.toString(),
-                    metric = "power_w",
-                    value1 = avg,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in speedAll) {
-            val speeds = rec.samples.map { it.speed.inMetersPerSecond }
-            val avg = speeds.average().takeIf { !it.isNaN() } ?: continue
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.startTime.toString(),
-                    period_end = rec.endTime.toString(),
-                    metric = "speed_m_s",
-                    value1 = avg,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in distanceList) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.startTime.toString(),
-                    period_end = rec.endTime.toString(),
-                    metric = "distance_m",
-                    value1 = rec.distance.inMeters,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, ActiveCaloriesBurnedRecord::class, start, end, granted)) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.startTime.toString(),
-                    period_end = rec.endTime.toString(),
-                    metric = "active_calories_kcal",
-                    value1 = rec.energy.inKilocalories,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in totalCalList) {
-            samples.add(
-                HealthSampleCreateDto(
-                    recorded_at = rec.startTime.toString(),
-                    period_end = rec.endTime.toString(),
-                    metric = "total_calories_kcal",
-                    value1 = rec.energy.inKilocalories,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        for (rec in readRecordsIfPermitted(client, NutritionRecord::class, start, end, granted)) {
-            val name = rec.name?.takeIf { it.isNotBlank() } ?: "Питание Health Connect"
-            val kcal = rec.energy?.inKilocalories
-            meals.add(
-                MealCreateRequestDto(
-                    meal_type = "snack",
-                    name = name,
-                    calories = kcal?.toFloat(),
-                    protein_g = rec.protein?.inGrams?.toFloat(),
-                    fat_g = rec.totalFat?.inGrams?.toFloat(),
-                    carbs_g = rec.totalCarbohydrate?.inGrams?.toFloat(),
-                    meal_time = rec.startTime.toString(),
-                    notes = "Health Connect",
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        val exercises = readRecordsIfPermitted(client, ExerciseSessionRecord::class, start, end, granted)
-
-        for (ex in exercises) {
-            if (!ex.endTime.isAfter(ex.startTime)) continue
-            val durMin = ChronoUnit.MINUTES.between(ex.startTime, ex.endTime).toInt().coerceAtLeast(1)
-
-            val hrInSession = heartRates.flatMap { hr ->
-                hr.samples.filter { s ->
-                    !s.time.isBefore(ex.startTime) && !s.time.isAfter(ex.endTime)
-                }.map { it.beatsPerMinute }
-            }
-            val avgHr = hrInSession.average().takeIf { !it.isNaN() }?.roundToInt()
-
-            var kcalSum = 0.0
-            for (tc in totalCalList) {
-                if (overlaps(ex.startTime, ex.endTime, tc.startTime, tc.endTime)) {
-                    kcalSum += tc.energy.inKilocalories
-                }
-            }
-            var distM = 0.0
-            for (d in distanceList) {
-                if (overlaps(ex.startTime, ex.endTime, d.startTime, d.endTime)) {
-                    distM += d.distance.inMeters
-                }
-            }
-
-            val pAvg = powerAll
-                .filter { overlaps(ex.startTime, ex.endTime, it.startTime, it.endTime) }
-                .flatMap { it.samples.map { s -> s.power.inWatts } }
-                .average()
-                .takeIf { !it.isNaN() }
-
-            val sAvg = speedAll
-                .filter { overlaps(ex.startTime, ex.endTime, it.startTime, it.endTime) }
-                .flatMap { it.samples.map { s -> s.speed.inMetersPerSecond } }
-                .average()
-                .takeIf { !it.isNaN() }
-
-            val title = ex.title?.takeIf { it.isNotBlank() }
-            val notes = buildString {
-                append("Health Connect")
-                if (title != null) append(": ").append(title)
-            }
-
-            activities.add(
-                ActivityCreateRequestDto(
-                    activity_type = exerciseSlug(ex.exerciseType),
-                    start_time = ex.startTime.toString(),
-                    end_time = ex.endTime.toString(),
-                    duration_minutes = durMin,
-                    steps = null,
-                    distance_km = if (distM > 0) (distM / 1000.0).toFloat() else null,
-                    calories_burned = if (kcalSum > 0) kcalSum.toFloat() else null,
-                    avg_heart_rate = avgHr,
-                    avg_power_w = pAvg?.toFloat(),
-                    avg_speed_m_s = sAvg?.toFloat(),
-                    intensity = "medium",
-                    activity_category = "cardio",
-                    notes = notes,
-                    source = "health_connect",
-                ),
-            )
-        }
-
-        return Result.success(
-            ImportBatchRequestDto(
-                sleeps = sleeps,
-                activities = activities,
-                meals = meals,
-                health_samples = samples,
-            ),
-        )
+            addAll(response.records)
+            pageToken = response.pageToken?.takeIf(String::isNotBlank)
+            check(pageToken == null || seen.add(pageToken)) { "Повтор страницы Health Connect" }
+        } while (pageToken != null)
     }
 
     suspend fun readTodayStepsResult(): Result<Int?> = try {

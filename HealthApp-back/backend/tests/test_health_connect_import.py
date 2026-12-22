@@ -132,3 +132,100 @@ def test_daily_save_survives_summary_failure_and_replay_retries_summary(
     assert retry["warnings"] == []
     assert retry["health_samples_created"] == 0
     assert db_session.query(DailyHealthSummary).filter_by(user_id=test_user.id).count() == 1
+
+
+
+def _weight_change(value=74.0, external_id="weight-1"):
+    return {
+        "op": "upsert", "source_type": "health_connect", "source_provider": "android",
+        "source_application": "com.example.writer", "record_type": "WeightRecord",
+        "external_id": external_id, "modified_at": "2025-01-03T00:00:00Z",
+        "entity_type": "health_samples",
+        "data": {"source": "health_connect", "metric": "weight_kg",
+                 "recorded_at": "2025-01-02T08:00:00Z", "value1": value},
+    }
+
+
+def test_one_exact_legacy_health_sample_is_linked_without_duplication(client, test_user, db_session):
+    old = HealthSample(user_id=test_user.id, recorded_at=datetime(2025, 1, 2, 8),
+                       metric="weight_kg", value1=74.0, source="health_connect")
+    db_session.add(old)
+    db_session.commit()
+    old_id = old.id
+    result = send(client, test_user, _weight_change()).json()
+    assert result["errors"] == [] and result["health_samples_created"] == 0
+    assert db_session.query(HealthSample).count() == 1
+    assert db_session.get(HealthSample, old_id).health_connect_id is not None
+    assert send(client, test_user, _weight_change()).json()["errors"] == []
+    assert db_session.query(HealthSample).count() == 1
+
+
+def test_conflicting_legacy_sample_is_held_without_new_row(client, test_user, db_session):
+    old = HealthSample(user_id=test_user.id, recorded_at=datetime(2025, 1, 2, 8),
+                       metric="weight_kg", value1=76.0, source="health_connect")
+    db_session.add(old)
+    db_session.commit()
+    result = send(client, test_user, _weight_change()).json()
+    assert result["applied"] == 0 and result["errors"]
+    assert db_session.query(HealthSample).count() == 1
+    assert old.value1 == 76 and old.health_connect_id is None
+
+
+def test_ambiguous_legacy_records_are_not_claimed_or_deleted(client, test_user, db_session):
+    for _ in range(2):
+        db_session.add(HealthSample(user_id=test_user.id, recorded_at=datetime(2025, 1, 2, 8),
+                                    metric="weight_kg", value1=74.0, source="health_connect"))
+    db_session.commit()
+    result = send(client, test_user, _weight_change()).json()
+    assert result["applied"] == 0 and result["errors"]
+    assert db_session.query(HealthSample).count() == 2
+    assert all(row.health_connect_id is None for row in db_session.query(HealthSample))
+
+
+def test_exact_manual_sample_not_adopted(client, test_user, db_session):
+    manual = HealthSample(user_id=test_user.id, recorded_at=datetime(2025, 1, 2, 8),
+                          metric="weight_kg", value1=74.0, source="manual")
+    db_session.add(manual)
+    db_session.commit()
+    result = send(client, test_user, _weight_change()).json()
+    assert result["applied"] == 0 and result["errors"]
+    assert db_session.query(HealthSample).count() == 1
+    assert manual.health_connect_id is None and manual.source == "manual"
+
+
+def test_unique_exact_legacy_sleep_can_be_linked_without_overlap(client, test_user, db_session):
+    old = SleepRecord(user_id=test_user.id, sleep_start=datetime(2025, 1, 2, 1),
+                      sleep_end=datetime(2025, 1, 2, 9), duration_hours=8, source="health_connect")
+    db_session.add(old)
+    db_session.commit()
+    sample = dict(_weight_change(), record_type="SleepSessionRecord", entity_type="sleeps", external_id="sleep-1",
+                  data={"source": "health_connect", "sleep_start": "2025-01-02T01:00:00Z",
+                        "sleep_end": "2025-01-02T09:00:00Z"})
+    result = send(client, test_user, sample).json()
+    assert result["errors"] == [] and result["sleeps_created"] == 0
+    assert db_session.query(SleepRecord).count() == 1
+    assert old.health_connect_id is not None
+
+
+
+def test_historical_meal_updates_and_deletes_both_calendar_days(client, test_user, db_session):
+    from app.models.daily_health_summary import DailyHealthSummary
+
+    first = dict(_weight_change(), record_type="NutritionRecord", entity_type="meals", external_id="meal-1",
+                 data={"source": "health_connect", "meal_type": "lunch", "name": "QA meal",
+                       "meal_time": "2025-01-02T12:00:00Z", "calories": 250})
+    assert send(client, test_user, first).json()["errors"] == []
+    def summary(day):
+        return db_session.query(DailyHealthSummary).filter_by(
+            user_id=test_user.id, summary_date=day).one()
+
+    from datetime import date
+    assert summary(date(2025, 1, 2)).total_calories == 250
+    update = dict(first, modified_at="2025-01-04T00:00:00Z",
+                  data={**first["data"], "meal_time": "2025-01-03T12:00:00Z", "calories": 100})
+    assert send(client, test_user, update).json()["errors"] == []
+    assert summary(date(2025, 1, 2)).total_calories == 0
+    assert summary(date(2025, 1, 3)).total_calories == 100
+    deletion = dict(update, op="delete", data=None, modified_at="2025-01-05T00:00:00Z")
+    assert send(client, test_user, deletion).json()["errors"] == []
+    assert summary(date(2025, 1, 3)).total_calories == 0

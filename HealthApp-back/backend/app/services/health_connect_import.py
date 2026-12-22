@@ -121,10 +121,64 @@ def _values(item: HealthConnectChange) -> dict | None:
     return values
 
 
-def _apply_one(db: Session, owner: int, item: HealthConnectChange) -> tuple[bool, bool]:
+class LegacyCollisionError(ValueError):
+    """Previous record was not linked to a source ID and cannot be safely reconciled."""
+
+
+def _normalized_value(value):
+    if isinstance(value, datetime) and value.tzinfo is not None:
+        return value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
+
+
+def _legacy_candidate(db: Session, owner: int, model, item: HealthConnectChange, values: dict):
+    # StepsDaily is a new canonical aggregate, not a legacy synthetic activity.
+    if item.record_type == "StepsDaily":
+        return None
+
+    candidates = db.query(model).filter(model.user_id == owner, model.health_connect_id.is_(None))
+    if model is SleepRecord:
+        candidates = candidates.filter(
+            model.sleep_start < values["sleep_end"], model.sleep_end > values["sleep_start"],
+        )
+    elif model is ActivityRecord:
+        candidates = candidates.filter(
+            model.start_time == values["start_time"], model.activity_type == values["activity_type"],
+        )
+    elif model is MealRecord:
+        candidates = candidates.filter(model.meal_time == values["meal_time"])
+    elif model is HealthSample:
+        candidates = candidates.filter(
+            model.recorded_at == values["recorded_at"], model.metric == values["metric"],
+        )
+    else:
+        return None
+
+    matches = candidates.limit(2).all()
+    if not matches:
+        return None
+    if len(matches) != 1 or matches[0].source != "health_connect":
+        raise LegacyCollisionError
+    existing = matches[0]
+    if any(_normalized_value(getattr(existing, field)) != _normalized_value(value)
+           for field, value in values.items()):
+        raise LegacyCollisionError
+    return existing
+
+
+SUMMARY_FIELDS = {ActivityRecord: "start_time", SleepRecord: "sleep_end", MealRecord: "meal_time"}
+
+
+def _apply_one(db: Session, owner: int, item: HealthConnectChange, days: set[date]) -> tuple[bool, bool]:
     """Return whether a diary row changed and whether it was created."""
     instant = _utc_instant(item.modified_at)
     values = _values(item)
+    model, _ = ENTITIES[item.entity_type]
+    summary_field = SUMMARY_FIELDS.get(model)
+    if item.record_type == "StepsDaily":
+        days.add(date.fromisoformat(item.external_id))
+    elif summary_field and values is not None:
+        days.add(_normalized_value(values[summary_field]).date())
     key = dict(user_id=owner, source_type=item.source_type, source_provider=item.source_provider,
                record_type=item.record_type, external_id=item.external_id)
     link = db.query(HealthConnectRecord).filter_by(**key).one_or_none()
@@ -144,8 +198,16 @@ def _apply_one(db: Session, owner: int, item: HealthConnectChange) -> tuple[bool
     db.flush()
     model, _ = ENTITIES[item.entity_type]
     row = db.query(model).filter_by(user_id=owner, health_connect_id=link.id).one_or_none()
+    if row is not None and summary_field:
+        days.add(_normalized_value(getattr(row, summary_field)).date())
     if row is not None and row.source != "health_connect":
         raise ValueError
+    if row is None and values is not None:
+        legacy = _legacy_candidate(db, owner, model, item, values)
+        if legacy is not None:
+            # Exact existing Health Connect row: add identity only, never overwrite values.
+            legacy.health_connect_id = link.id
+            return True, False
     if values is not None and model is SleepRecord:
         overlapping = db.query(SleepRecord.id).filter(
             SleepRecord.user_id == owner,
@@ -175,8 +237,12 @@ def apply_changes(db: Session, owner: int, changes: list[HealthConnectChange], r
     for index, raw in enumerate(changes):
         try:
             item = HealthConnectChange.model_validate(raw)
+            item_days: set[date] = set()
             with db.begin_nested():
-                mutated, created = _apply_one(db, owner, item)
+                mutated, created = _apply_one(db, owner, item, item_days)
+        except LegacyCollisionError:
+            result.errors.append(f"changes[{index}]: требуется проверка существующей записи; данные сохранены без изменений")
+            continue
         except (ValueError, TypeError, OverflowError, IntegrityError, DataError, StaleDataError, HTTPException):
             result.errors.append(f"changes[{index}]: изменение не применено")
             continue
@@ -185,6 +251,5 @@ def apply_changes(db: Session, owner: int, changes: list[HealthConnectChange], r
         if created:
             counter = f"{item.entity_type}_created"
             setattr(result, counter, getattr(result, counter) + 1)
-        if item.record_type == "StepsDaily":
-            days.add(date.fromisoformat(item.external_id))
+        days.update(item_days)
     return changed, days

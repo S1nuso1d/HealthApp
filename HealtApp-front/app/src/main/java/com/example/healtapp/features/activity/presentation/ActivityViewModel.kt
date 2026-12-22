@@ -238,13 +238,15 @@ class ActivityViewModel @Inject constructor(
     fun syncWorkoutsFromHealthConnect() {
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null) }
-            healthConnectForegroundSync.importOnUserRequest()
+            healthConnectForegroundSync.importWorkouts()
                 .onSuccess { res ->
                     val created = res.activities_created
                     _uiState.update {
                         it.copy(
                             isSaving = false,
-                            snackMessage = if (created > 0) {
+                            snackMessage = if (res.warnings.isNotEmpty() || res.errors.isNotEmpty()) {
+                                "Импорт тренировок частичный. Добавлено: $created"
+                            } else if (created > 0) {
                                 "Импортировано тренировок: $created"
                             } else {
                                 "Новых тренировок в Health Connect нет"
@@ -252,7 +254,7 @@ class ActivityViewModel @Inject constructor(
                         )
                     }
                     loadAll()
-                    if (created > 0) AppRefreshBus.notifyDataChanged()
+                    if (res.applied > 0) AppRefreshBus.notifyDataChanged()
                 }
                 .onFailure { e ->
                     _uiState.update {

@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.healthconnect.StepSourceDiagnostics
-import com.example.healtapp.data.healthconnect.hasImportableRecords
 import com.example.healtapp.data.network.api.IntegrationsApi
 import com.example.healtapp.data.network.dto.integrations.FatSecretLinkDto
 import com.example.healtapp.domain.repository.ImportRepository
@@ -112,53 +111,24 @@ class IntegrationsViewModel @Inject constructor(
 
     fun syncFromHealthConnect(days: Int = 14) {
         viewModelScope.launch {
+            if (_uiState.value.isBusy) return@launch
             _uiState.update { it.copy(isBusy = true, message = null, error = null) }
-            val payload = healthConnectReader.buildImportPayload(days)
-            payload.fold(
-                onSuccess = { batch ->
-                    if (!batch.hasImportableRecords()) {
-                        _uiState.update {
-                            it.copy(isBusy = false, message = "Нет записей для импорта. Шаги обновляются на экране «Движение».")
-                        }
-                        AppRefreshBus.notifyDataChanged()
-                        return@fold
-                    }
-                    importRepository.importBatch(batch)
-                        .onSuccess { res ->
-                            val msg = buildString {
-                                append("Сон: ${res.sleeps_created}, активность: ${res.activities_created}")
-                                if (res.meals_created > 0) append(", питание: ${res.meals_created}")
-                                if (res.health_samples_created > 0) {
-                                    append(", показатели (пульс, вес и др.): ${res.health_samples_created}")
-                                }
-                                if (res.errors.isNotEmpty()) {
-                                    append("\n")
-                                    append(res.errors.take(3).joinToString("; "))
-                                }
-                            }
-                            _uiState.update {
-                                it.copy(isBusy = false, message = msg, fatSecretPreview = null)
-                            }
-                            AppRefreshBus.notifyDataChanged()
-                        }
-                        .onFailure { e ->
-                            _uiState.update {
-                                it.copy(
-                                    isBusy = false,
-                                    error = e.message ?: "Ошибка импорта",
-                                )
-                            }
-                        }
-                },
-                onFailure = { e ->
-                    _uiState.update {
-                        it.copy(
-                            isBusy = false,
-                            error = e.message ?: "Нет доступа к Health Connect",
+            importRepository.importHealthConnectRecords { healthConnectReader.readRecordSnapshot(days) }
+                .onSuccess { res ->
+                    val msg = buildString {
+                        append(
+                            if (res.applied == 0) "Нет новых записей для импорта. Шаги обновляются на экране «Движение»."
+                            else "Сон: ${res.sleeps_created}, активность: ${res.activities_created}, питание: ${res.meals_created}, показатели: ${res.health_samples_created}"
                         )
+                        if (res.errors.isNotEmpty()) append("\nНе приняты сервером: ${res.errors.size}")
+                        for (warning in res.warnings.take(3)) append("\n$warning")
                     }
-                },
-            )
+                    _uiState.update { it.copy(isBusy = false, message = msg, fatSecretPreview = null) }
+                    if (res.applied > 0) AppRefreshBus.notifyDataChanged()
+                }
+                .onFailure {
+                    _uiState.update { it.copy(isBusy = false, error = "Не удалось выполнить импорт Health Connect") }
+                }
         }
     }
 

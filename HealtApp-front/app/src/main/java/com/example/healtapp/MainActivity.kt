@@ -10,7 +10,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.example.healtapp.core.ui.theme.HealthAppRoot
-import com.example.healtapp.data.healthconnect.HealthConnectForegroundSync
 import com.example.healtapp.data.network.realtime.RealtimeUpdatesClient
 import com.example.healtapp.data.preferences.ThemePreferences
 import com.example.healtapp.data.preferences.GentleMode
@@ -24,9 +23,6 @@ class MainActivity : ComponentActivity() {
     lateinit var realtimeUpdatesClient: RealtimeUpdatesClient
 
     @Inject
-    lateinit var healthConnectForegroundSync: HealthConnectForegroundSync
-
-    @Inject
     lateinit var themePreferences: ThemePreferences
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -35,7 +31,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
-        healthConnectForegroundSync.ensureStarted()
         QuickLogShortcuts.register(this)
         GentleMode.init(this)
 

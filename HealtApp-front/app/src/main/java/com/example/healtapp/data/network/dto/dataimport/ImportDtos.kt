@@ -20,6 +20,8 @@ data class ImportBatchResponseDto(
     val activities_created: Int = 0,
     val health_samples_created: Int = 0,
     val errors: List<String> = emptyList(),
+    val applied: Int = 0,
+    val warnings: List<String> = emptyList(),
 )
 
 data class CsvImportRequestDto(

@@ -153,7 +153,7 @@ fun IntegrationsScreen(
                     if (uiState.healthConnectCanRequestPermissions) {
                         SettingsInfoText(
                             text = if (uiState.healthConnectPermissionsGranted) {
-                                "Доступ выдан. Доступны только показатели, на чтение которых есть разрешение."
+                                "Доступ выдан. Импорт запускается вручную и включает только разрешённые показатели. Шаги отправляются отдельно на экране «Движение»."
                             } else {
                                 "Выбери показатели, которыми хочешь поделиться с HealthApp."
                             },
@@ -173,7 +173,7 @@ fun IntegrationsScreen(
                         )
                         if (uiState.healthConnectPermissionsGranted) {
                             AppButton(
-                                text = if (uiState.isBusy) "Синхронизация…" else "Импортировать в HealthApp",
+                                text = if (uiState.isBusy) "Синхронизация…" else "Импортировать всё разрешённое",
                                 enabled = !uiState.isBusy,
                                 onClick = { viewModel.syncFromHealthConnect(14) },
                             )

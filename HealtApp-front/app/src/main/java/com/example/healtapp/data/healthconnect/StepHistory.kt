@@ -14,7 +14,3 @@ internal fun normalizeDailySteps(total: Long?): Int? =
     total?.coerceIn(0L, Int.MAX_VALUE.toLong())?.toInt()
 
 internal fun resolveObservedSteps(observed: Int?, fallback: Int): Int = observed ?: fallback
-
-internal fun com.example.healtapp.data.network.dto.dataimport.ImportBatchRequestDto.hasImportableRecords(): Boolean =
-    hydration.isNotEmpty() || meals.isNotEmpty() || sleeps.isNotEmpty() ||
-        activities.isNotEmpty() || health_samples.isNotEmpty()
