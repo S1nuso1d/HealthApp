@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
 import com.example.healtapp.core.common.CalorieBurnCalculator
-import com.example.healtapp.data.healthconnect.resolveObservedSteps
+import com.example.healtapp.data.network.api.DashboardApi
 import com.example.healtapp.data.healthconnect.HealthConnectForegroundSync
 import com.example.healtapp.data.healthconnect.HealthConnectReader
 import com.example.healtapp.data.preferences.TrainingPrefs
@@ -27,11 +27,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 @HiltViewModel
 class ActivityViewModel @Inject constructor(
     private val repository: ActivityRepository,
+    private val dashboardApi: DashboardApi,
     private val importRepository: ImportRepository,
     private val profileRepository: ProfileRepository,
     private val wellnessRepository: WellnessRepository,
@@ -114,9 +116,16 @@ class ActivityViewModel @Inject constructor(
             val hcStepsByDay = runCatching { healthConnectReader.readStepsAggregatedForLastDays(7) }
                 .getOrDefault(emptyMap())
             ensureActive()
-            val todayKey = java.time.LocalDate.now().toString()
+            val today = LocalDate.now()
+            val todayKey = today.toString()
+            val calendarSteps = listOf(YearMonth.from(today.minusDays(6)), YearMonth.from(today)).distinct()
+                .flatMap { month ->
+                    runCatching { dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue).days }
+                        .getOrDefault(emptyList())
+                }.associateBy { it.date }
+            ensureActive()
             val hcSteps = hcStepsByDay[todayKey]
-            val stepsToday = resolveObservedSteps(hcSteps, ActivityStepsHelper.stepsToday(all))
+            val stepsToday = displaySteps(hcSteps, calendarSteps[todayKey], ActivityStepsHelper.stepsToday(all), false).count
             val trainingToday = ActivityStepsHelper.trainingHistory(all)
                 .filter { ActivityStepsHelper.activityDateKey(it.start_time) == todayKey }
             val trainingMinutes = trainingToday.sumOf { it.duration_minutes.toLong() }.toInt()
@@ -135,10 +144,10 @@ class ActivityViewModel @Inject constructor(
             val totalBurned = CalorieBurnCalculator.totalBurnedToday(all, stepsToday)
 
             val weeklySteps = ActivityStepsHelper.weeklySteps(all, days = 7).map { day ->
-                val measured = hcStepsByDay[day.dateKey]
+                val reading = displaySteps(hcStepsByDay[day.dateKey], calendarSteps[day.dateKey], day.steps, day.recorded)
                 day.copy(
-                    steps = resolveObservedSteps(measured, day.steps),
-                    recorded = measured != null || day.recorded,
+                    steps = reading.count,
+                    recorded = reading.recorded,
                 )
             }
 

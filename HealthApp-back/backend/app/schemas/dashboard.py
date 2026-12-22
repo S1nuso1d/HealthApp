@@ -55,6 +55,8 @@ class GoalsCalendarDay(BaseModel):
     sleep_hours: float = 0.0
     water_ml: int = 0
     steps: int = 0
+    steps_observed: bool = False
+    steps_recorded: bool = False
     calories: float = 0.0
     calories_burned: float = 0.0
     calories_consumed: float = 0.0

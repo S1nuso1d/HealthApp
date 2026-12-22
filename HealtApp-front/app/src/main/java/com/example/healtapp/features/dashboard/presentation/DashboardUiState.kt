@@ -31,6 +31,7 @@ data class DashboardUiState(
     val caffeineToday: Float = 0f,
 
     val stepsToday: Int = 0,
+    val stepsTodayRecorded: Boolean = false,
     val stepsGoal: Int = 10_000,
     val activityMinutesToday: Int = 0,
     val caloriesBurnedToday: Int = 0,

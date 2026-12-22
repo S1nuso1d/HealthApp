@@ -14,13 +14,14 @@ object GoalsCalendarLiveMerge {
         todayKey: String,
         stepsToday: Int,
         stepsGoal: Int,
+        stepsTodayRecorded: Boolean,
         caloriesBurnedToday: Float,
         burnGoal: Float,
     ): List<GoalsCalendarDayDto> {
-        if (stepsToday <= 0 && caloriesBurnedToday <= 0f) return days
+
         return days.map { day ->
             if (day.date != todayKey) day
-            else patchDay(day, stepsToday, stepsGoal, caloriesBurnedToday, burnGoal)
+            else patchDay(day, stepsToday, stepsGoal, stepsTodayRecorded, caloriesBurnedToday, burnGoal)
         }
     }
 
@@ -28,13 +29,14 @@ object GoalsCalendarLiveMerge {
         day: GoalsCalendarDayDto,
         stepsToday: Int,
         stepsGoal: Int,
+        stepsTodayRecorded: Boolean,
         caloriesBurnedToday: Float,
         burnGoal: Float,
     ): GoalsCalendarDayDto {
-        val steps = maxOf(day.steps, stepsToday)
+        val steps = stepsToday
         val burned = maxOf(day.calories_burned, caloriesBurnedToday)
 
-        val hasSteps = steps > 0
+        val hasSteps = stepsTodayRecorded || steps > 0
         val hasBurned = burned > 0f
         val hasSleep = day.sleep_hours > 0f
         val hasWater = day.water_ml > 0
@@ -60,6 +62,7 @@ object GoalsCalendarLiveMerge {
 
         return day.copy(
             steps = steps,
+            steps_recorded = stepsTodayRecorded,
             activity_progress = stepsProg,
             activity_met = stepsOk,
             calories_burned = burned,

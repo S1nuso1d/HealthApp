@@ -233,6 +233,7 @@ def _empty_day_metrics() -> dict:
         "water": 0,
         "steps": 0,
         "steps_observed": False,
+        "steps_recorded": False,
         "burned": 0.0,
         "consumed": 0.0,
         "protein": 0.0,
@@ -308,11 +309,13 @@ def _aggregate_calendar_metrics(
     for day, recs in activities_by_day.items():
         step_records = nonlegacy_steps_records(recs) if day in deleted_days else recs
         metrics[day]["steps"] = _steps_from_activities(step_records)
+        metrics[day]["steps_recorded"] = any(record.steps is not None for record in step_records)
         metrics[day]["burned"] = round(sum(float(r.calories_burned or 0) for r in recs), 1)
 
     for observed_day, steps in observed_steps_by_day(db, user_id, start_date, end_date).items():
         metrics[observed_day]["steps"] = steps
         metrics[observed_day]["steps_observed"] = True
+        metrics[observed_day]["steps_recorded"] = True
 
     for rec in (
         db.query(MealRecord)
@@ -396,7 +399,7 @@ def get_goals_calendar(
 
         has_sleep = sleep_h > 0
         has_water = water > 0
-        has_steps = bool(raw["steps_observed"]) or steps > 0
+        has_steps = bool(raw["steps_recorded"])
         has_burned = calories_burned > 0
         has_consumed = cals_consumed > 0
         has_any = has_sleep or has_water or has_steps or has_burned or has_consumed
@@ -428,6 +431,8 @@ def get_goals_calendar(
                 sleep_hours=round(sleep_h, 2),
                 water_ml=water,
                 steps=steps,
+                steps_observed=bool(raw["steps_observed"]),
+                steps_recorded=has_steps,
                 calories=round(cals_consumed, 1),
                 calories_burned=calories_burned,
                 calories_consumed=round(cals_consumed, 1),

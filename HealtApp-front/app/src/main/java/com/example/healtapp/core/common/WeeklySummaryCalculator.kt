@@ -5,6 +5,8 @@ import com.example.healtapp.data.network.dto.hydration.HydrationDto
 import com.example.healtapp.data.network.dto.meal.MealDto
 import com.example.healtapp.data.network.dto.sleep.SleepDto
 import com.example.healtapp.features.activity.presentation.ActivityStepsHelper
+import com.example.healtapp.features.activity.presentation.displaySteps
+import com.example.healtapp.data.network.dto.dashboard.GoalsCalendarDayDto
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -47,6 +49,7 @@ object WeeklySummaryCalculator {
         activityHistory: List<ActivityDto>,
         mealHistory: List<MealDto>,
         liveStepsToday: Int? = null,
+        serverSteps: Map<String, GoalsCalendarDayDto> = emptyMap(),
     ): Result {
         val weekStart = currentWeekMonday(today)
         val weekEnd = weekStart.plusDays(6)
@@ -81,11 +84,9 @@ object WeeklySummaryCalculator {
         var day = weekStart
         while (!day.isAfter(periodEnd)) {
             val key = day.toString()
-            val steps = when {
-                day == today && liveStepsToday != null && liveStepsToday > 0 -> liveStepsToday
-                else -> ActivityStepsHelper.sumStepsForDate(activityHistory, key)
-            }
-            if (steps > 0) stepsByDay[day] = steps
+            val fallback = ActivityStepsHelper.sumStepsForDate(activityHistory, key)
+            val reading = displaySteps(liveStepsToday.takeIf { day == today }, serverSteps[key], fallback, fallback > 0)
+            if (reading.recorded) stepsByDay[day] = reading.count
             day = day.plusDays(1)
         }
 
@@ -105,7 +106,7 @@ object WeeklySummaryCalculator {
             buildMetric("water", "Вода", waterByDay.values, daysInPeriod) { v ->
                 "${"%,d".format(v.roundToInt()).replace(',', ' ')} мл / день"
             },
-            buildMetric("steps", "Шаги", stepsByDay.values.map { it.toFloat() }, daysInPeriod) { v ->
+            buildMetric("steps", "Шаги", stepsByDay.values.map { it.toFloat() }, daysInPeriod, allowZero = true) { v ->
                 "${"%,d".format(v.roundToInt()).replace(',', ' ')} / день"
             },
             buildMetric("calories", "Калории", caloriesByDay.values.map { it.toFloat() }, daysInPeriod) { v ->
@@ -126,9 +127,10 @@ object WeeklySummaryCalculator {
         label: String,
         values: Collection<Float>,
         daysInPeriod: Int,
+        allowZero: Boolean = false,
         formatAvg: (Float) -> String,
     ): Metric {
-        val filtered = values.filter { it > 0f }
+        val filtered = if (allowZero) values.filter { it >= 0f } else values.filter { it > 0f }
         val daysLogged = filtered.size
         val avg = if (filtered.isEmpty()) null else filtered.sum() / filtered.size
         return Metric(

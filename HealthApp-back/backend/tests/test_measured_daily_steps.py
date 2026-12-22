@@ -45,6 +45,8 @@ def test_measured_zero_replaces_legacy_step_estimate(client, test_user, db_sessi
     _measure(client, test_user, 0)
     assert _day(client, test_user)["steps"] == 0
     assert _day(client, test_user)["has_any_data"]
+    assert _day(client, test_user)["steps_recorded"]
+    assert _day(client, test_user)["steps_observed"]
     assert DailySummaryService.rebuild_summary_for_day(db_session, test_user.id, DAY).total_steps == 0
     assert db_session.query(ActivityRecord).count() == 1
 
@@ -59,6 +61,8 @@ def test_explicit_measurement_without_activity_and_legacy_unlinked_ignored(clien
     _measure(client, test_user, 321)
     assert _day(client, test_user)["steps"] == 321
     assert _day(client, test_user)["has_any_data"]
+    assert _day(client, test_user)["steps_recorded"]
+    assert _day(client, test_user)["steps_observed"]
     assert DailySummaryService.rebuild_summary_for_day(db_session, test_user.id, DAY).total_steps == 321
 
 
@@ -86,3 +90,28 @@ def test_deleted_daily_measurement_does_not_resurrect_stale_imported_walk(client
     assert _day(client, test_user)["steps"] == 123
     assert DailySummaryService.rebuild_summary_for_day(db_session, test_user.id, DAY).total_steps == 123
     assert db_session.query(ActivityRecord).count() == 2
+
+
+def test_deleted_only_steps_becomes_unrecorded(client, test_user, db_session):
+    db_session.add(ActivityRecord(
+        user_id=test_user.id, activity_type="walk", source="health_connect",
+        start_time=datetime(2025, 1, 2, 0, 1), end_time=datetime(2025, 1, 2, 23, 59),
+        duration_minutes=60, steps=900,
+    ))
+    db_session.commit()
+    _measure(client, test_user, 21)
+    assert _day(client, test_user)["steps_observed"]
+    response = client.post("/import/health-connect/v1", headers=_auth(test_user), json={
+        "expected_user_id": test_user.id,
+        "changes": [{
+            "op": "delete", "source_type": "health_connect", "source_provider": "android",
+            "record_type": "StepsDaily", "external_id": DAY.isoformat(),
+            "modified_at": "2025-01-04T00:00:00Z", "entity_type": "health_samples",
+        }],
+    })
+    assert response.status_code == 200 and not response.json()["errors"]
+    day = _day(client, test_user)
+    assert day["steps"] == 0
+    assert day["steps_observed"] is False
+    assert day["steps_recorded"] is False
+    assert db_session.query(ActivityRecord).count() == 1

@@ -31,6 +31,8 @@ import com.example.healtapp.features.recommendations.presentation.Recommendation
 import com.example.healtapp.data.network.dto.dashboard.GoalsCalendarDayDto
 import com.example.healtapp.domain.repository.WellnessRepository
 import com.example.healtapp.features.activity.presentation.ActivityStepsHelper
+import com.example.healtapp.features.activity.presentation.DisplayedSteps
+import com.example.healtapp.features.activity.presentation.displaySteps
 import com.example.healtapp.features.activity.presentation.isWalkLikeApi
 import com.example.healtapp.features.sleep.presentation.SleepHelper
 import com.example.healtapp.features.profile.ProfileRus
@@ -140,6 +142,7 @@ class DashboardViewModel @Inject constructor(
         }
     }
     private var cachedActivityHistory: List<ActivityDto> = emptyList()
+    private var serverStepDays: Map<String, GoalsCalendarDayDto> = emptyMap()
     private var cachedSleepList: List<com.example.healtapp.data.network.dto.sleep.SleepDto> = emptyList()
     private var cachedHydrationHistory: List<HydrationDto> = emptyList()
     private var cachedMealHistory: List<com.example.healtapp.data.network.dto.meal.MealDto> = emptyList()
@@ -186,18 +189,18 @@ class DashboardViewModel @Inject constructor(
         _uiState.update { it.copy(goalsCalendarDetailDate = null) }
     }
 
-    private fun loadGoalsCalendar(month: YearMonth) {
+    private fun loadGoalsCalendar(month: YearMonth, currentDays: List<GoalsCalendarDayDto>? = null) {
         calendarJob?.cancel()
         calendarJob = viewModelScope.launch {
             _uiState.update { it.copy(goalsCalendarLoading = true) }
             runCatching {
-                val current = dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue)
+                val current = currentDays ?: dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue).days
                 val previous = month.minusMonths(1)
                 val overlap = if (previous.year >= 2020 && month.atDay(1).dayOfWeek.value > 1) {
                     runCatching { dashboardApi.getGoalsCalendar(previous.year, previous.monthValue).days }
                         .getOrDefault(emptyList()).takeLast(6)
                 } else emptyList()
-                overlap + current.days
+                overlap + current
             }.onSuccess { days ->
                 if (!isActive || _uiState.value.goalsCalendarMonth != month) return@launch
                 _uiState.update { state ->
@@ -223,17 +226,17 @@ class DashboardViewModel @Inject constructor(
             val todayKey = LocalDate.now().toString()
             val fromRecords = ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, todayKey)
             val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-            val stepsToday = resolveStepsToday(fromRecords, hcSteps, _uiState.value.stepsToday)
+            val reading = resolveStepsToday(todayKey, fromRecords, hcSteps, _uiState.value)
             if (showMessage) {
-                val text = if (stepsToday > 0) {
-                    "Шаги с часов: $stepsToday"
+                val text = if (reading.recorded) {
+                    "Шаги за сегодня: ${reading.count}"
                 } else {
-                    "Пока нет шагов с часов"
+                    "Пока нет записей о шагах"
                 }
                 _uiState.update { it.copy(quickActionMessage = text) }
             }
-            if (stepsToday == _uiState.value.stepsToday) return@launch
-            applyStepsTodayUpdate(stepsToday)
+            if (reading.count == _uiState.value.stepsToday && reading.recorded == _uiState.value.stepsTodayRecorded) return@launch
+            applyStepsTodayUpdate(reading)
         }
     }
 
@@ -389,7 +392,16 @@ class DashboardViewModel @Inject constructor(
             }
 
             try {
+                val today = LocalDate.now()
+                val currentMonth = YearMonth.from(today)
                 val phase1 = coroutineScope {
+                    val calendarDeferred = async {
+                        listOf(YearMonth.from(today.minusDays(6)), currentMonth).distinct().mapNotNull { month ->
+                            runCatching { dashboardApi.getGoalsCalendar(year = month.year, month = month.monthValue).days }
+                                .getOrNull()
+                        }.flatten()
+
+                    }
                     val profileDeferred = async { profileRepository.getMyProfile() }
                     val hydrationTodayDeferred = async { hydrationRepository.getTodayHydrationSummary() }
                     val activityDeferred = async { activityRepository.getActivityHistory() }
@@ -399,6 +411,7 @@ class DashboardViewModel @Inject constructor(
                         hydrationResult = hydrationTodayDeferred.await(),
                         activityResult = activityDeferred.await(),
                         mealResult = mealDeferred.await(),
+                        stepCalendar = calendarDeferred.await(),
                     )
                 }
 
@@ -421,7 +434,9 @@ class DashboardViewModel @Inject constructor(
                 launch { refreshStepsFromHealthConnect() }
                 launch { loadDashboardExtras(phase1.profileResult.getOrNull()) }
                 launch { loadTonightContext() }
-                loadGoalsCalendar(_uiState.value.goalsCalendarMonth)
+                val selectedMonth = _uiState.value.goalsCalendarMonth
+                loadGoalsCalendar(selectedMonth, phase1.stepCalendar.filter { it.date.startsWith(selectedMonth.toString()) }
+                    .takeIf { it.isNotEmpty() })
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -496,7 +511,11 @@ class DashboardViewModel @Inject constructor(
         }
         val stepsFromRecords = ActivityStepsHelper.sumStepsForDate(activityHistory, todayKey)
         val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-        val stepsToday = resolveStepsToday(stepsFromRecords, hcSteps, previous.stepsToday)
+        if (phase1.stepCalendar.isNotEmpty()) {
+            serverStepDays = phase1.stepCalendar.associateBy { it.date }
+        }
+        val stepReading = resolveStepsToday(todayKey, stepsFromRecords, hcSteps, previous)
+        val stepsToday = stepReading.count
 
         val waterTargetBase = profile?.target_water_ml?.toInt() ?: 2500
         val stepsGoalBase = profile?.target_steps?.takeIf { it > 0 } ?: 10_000
@@ -556,6 +575,7 @@ class DashboardViewModel @Inject constructor(
             carbsToday = meal?.carbs_g,
             caffeineToday = meal?.caffeine_mg ?: 0f,
             stepsToday = stepsToday,
+            stepsTodayRecorded = stepReading.recorded,
             stepsGoal = stepsGoal,
             activityMinutesToday = todayActivities
                 .filter { !isWalkLikeApi(it.activity_type) }
@@ -609,14 +629,14 @@ class DashboardViewModel @Inject constructor(
     }
 
     private fun resolveStepsToday(
+        day: String,
         fromRecords: Int,
         hcSteps: Int?,
-        previousSteps: Int,
-    ): Int = when {
-        hcSteps != null -> hcSteps
-        fromRecords > 0 -> fromRecords
-        previousSteps > 0 -> previousSteps
-        else -> 0
+        previous: DashboardUiState,
+    ): DisplayedSteps {
+        val fallback = if (fromRecords > 0) fromRecords else previous.stepsToday
+        return displaySteps(hcSteps, serverStepDays[day], fallback,
+            fromRecords > 0 || previous.stepsTodayRecorded || fallback > 0)
     }
 
     private fun applyLiveDashboardPatches(state: DashboardUiState): DashboardUiState {
@@ -626,16 +646,18 @@ class DashboardViewModel @Inject constructor(
             todayKey = todayKey,
             stepsToday = state.stepsToday,
             stepsGoal = state.stepsGoal,
+            stepsTodayRecorded = state.stepsTodayRecorded,
             caloriesBurnedToday = state.caloriesBurnedToday.toFloat(),
             burnGoal = state.caloriesBurnGoal.toFloat(),
         )
-        val weekly = if (cachedActivityHistory.isNotEmpty()) {
+        val weekly = if (cachedActivityHistory.isNotEmpty() || serverStepDays.isNotEmpty()) {
             val result = WeeklySummaryCalculator.compute(
                 sleeps = cachedSleepList,
                 hydrationHistory = cachedHydrationHistory,
                 activityHistory = cachedActivityHistory,
                 mealHistory = cachedMealHistory,
-                liveStepsToday = state.stepsToday.takeIf { it > 0 },
+                liveStepsToday = state.stepsToday.takeIf { state.stepsTodayRecorded },
+                serverSteps = serverStepDays,
             )
             WeeklySummaryUi(
                 periodLabel = result.periodLabel,
@@ -664,7 +686,8 @@ class DashboardViewModel @Inject constructor(
         )
     }
 
-    private suspend fun applyStepsTodayUpdate(stepsToday: Int) {
+    private suspend fun applyStepsTodayUpdate(reading: DisplayedSteps) {
+        val stepsToday = reading.count
         val todayKey = LocalDate.now().toString()
         val todayActivities = cachedActivityHistory.filter {
             ActivityStepsHelper.activityDateKey(it.start_time) == todayKey
@@ -677,6 +700,7 @@ class DashboardViewModel @Inject constructor(
             applyLiveDashboardPatches(
                 current.copy(
                     stepsToday = stepsToday,
+                    stepsTodayRecorded = reading.recorded,
                     caloriesBurnedToday = caloriesBurned,
                     caloriesBurnGoal = burnGoal,
                 ),
@@ -820,7 +844,8 @@ class DashboardViewModel @Inject constructor(
             hydrationHistory = extras.hydrationHistory,
             activityHistory = activityHistory,
             mealHistory = extras.mealHistory,
-            liveStepsToday = stepsToday.takeIf { it > 0 },
+            liveStepsToday = stepsToday.takeIf { _uiState.value.stepsTodayRecorded },
+            serverSteps = serverStepDays,
         )
         val weeklySummary = WeeklySummaryUi(
             periodLabel = weekly.periodLabel,
@@ -895,9 +920,9 @@ class DashboardViewModel @Inject constructor(
         val todayKey = LocalDate.now().toString()
         val fromRecords = ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, todayKey)
         val hcSteps = runCatching { healthConnectReader.readTodaySteps() }.getOrNull()
-        val stepsToday = resolveStepsToday(fromRecords, hcSteps, _uiState.value.stepsToday)
-        if (stepsToday <= _uiState.value.stepsToday) return
-        applyStepsTodayUpdate(stepsToday)
+        val reading = resolveStepsToday(todayKey, fromRecords, hcSteps, _uiState.value)
+        if (reading.count == _uiState.value.stepsToday && reading.recorded == _uiState.value.stepsTodayRecorded) return
+        applyStepsTodayUpdate(reading)
     }
 
     private suspend fun loadAiRecommendations(days: Int = 7) {
@@ -985,6 +1010,7 @@ class DashboardViewModel @Inject constructor(
         val hydrationResult: Result<com.example.healtapp.data.network.dto.hydration.HydrationSummaryDto>,
         val activityResult: Result<List<ActivityDto>>,
         val mealResult: Result<com.example.healtapp.data.network.dto.meal.MealDto?>,
+        val stepCalendar: List<GoalsCalendarDayDto>,
     )
 
     private data class ExtrasResults(
@@ -1104,7 +1130,8 @@ class DashboardViewModel @Inject constructor(
         var streak = 1
         var day = LocalDate.now().minusDays(1)
         while (true) {
-            val steps = ActivityStepsHelper.sumStepsForDate(activityHistory, day.toString())
+            val fallback = ActivityStepsHelper.sumStepsForDate(activityHistory, day.toString())
+            val steps = displaySteps(null, serverStepDays[day.toString()], fallback, fallback > 0).count
             if (steps >= goal) {
                 streak++
                 day = day.minusDays(1)

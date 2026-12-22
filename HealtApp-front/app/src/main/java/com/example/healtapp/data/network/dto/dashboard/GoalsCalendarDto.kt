@@ -25,6 +25,8 @@ data class GoalsCalendarDayDto(
     val sleep_hours: Float = 0f,
     val water_ml: Int = 0,
     val steps: Int = 0,
+    val steps_observed: Boolean? = null,
+    val steps_recorded: Boolean? = null,
     val calories: Float = 0f,
     val calories_burned: Float = 0f,
     val calories_consumed: Float = 0f,
