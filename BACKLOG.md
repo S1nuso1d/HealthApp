@@ -100,3 +100,6 @@
 
 - [x] Iteration 12 appearance hub, 30 completed synthetic days, QA social demo, two inactive pills, 8 local weight dates; API calendar/overview, real rebuild and idempotency verified.
 - [ ] Physical appearance and weekly/social screens manual review; fix historical diary write summary invalidation/coverage and inspect state score scale; historical weekly picker, per-account pill adherence/historical logging. New demo profile registration only with verified local mail-disabled flow; two existing synthetic peers used.
+
+- [x] Iteration 13 theme and chart preview cards, appearance accordion, animated dismiss, QA installed.
+- [ ] Physical manual verification of accordion, preview layout and reduced motion; run compiled Compose test when UI test activity can launch reliably.

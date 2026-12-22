@@ -85,3 +85,5 @@
 - Added independent strict monochrome color mode with grayscale area roles and ring order labels; retains classic and custom accent. 133 Android tests passed; QA installed.
 
 - Combined appearance settings into one three-section sheet. Added guarded local QA data scripts and opt-in instrumented weight history fixture (test only). QA 133 unit tests, lint 0 errors, instrumented test PASS twice; no production changes.
+
+- Appearance: outlined preview cards and single animated accordion; collapsed again after reopening. 133 Android tests passed and exact QA launched; isolated UI test host blocked.

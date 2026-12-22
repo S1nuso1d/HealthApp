@@ -20,7 +20,7 @@ import com.example.healtapp.data.preferences.ProfileLayoutStyle
 internal fun ProfileThemePreview(mode: ThemeMode) {
     val light = Color(0xFFF4F3EA)
     val dark = Color(0xFF202928)
-    Canvas(Modifier.size(34.dp, 23.dp)) {
+    Canvas(Modifier.size(40.dp, 28.dp)) {
         fun sample(x: Float, width: Float, bg: Color, fg: Color) {
             block(bg, x, .03f, width, .94f)
             block(fg, x + width * .12f, .22f, width * .52f, .12f)
@@ -42,7 +42,7 @@ internal fun ProfileNavPreview(white: Boolean) {
     val background = if (white) Color(0xFFF8F8F5) else Color(0xFF111312)
     val foreground = if (white) Color(0xFF344544) else Color(0xFFE0EEEC)
     val border = MaterialTheme.colorScheme.outlineVariant
-    Canvas(Modifier.size(38.dp, 22.dp)) {
+    Canvas(Modifier.size(44.dp, 26.dp)) {
         block(border, .0f, .24f, 1f, .60f)
         block(background, .03f, .28f, .94f, .52f)
         for (index in 0..3) {
@@ -56,7 +56,7 @@ internal fun ProfileNavPreview(white: Boolean) {
 @Composable
 internal fun ProfileChartPreview(style: ChartStyle) {
     val line = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.size(24.dp, 18.dp)) {
+    Canvas(Modifier.size(36.dp, 26.dp)) {
         val heights = listOf(.34f, .65f, .49f, .82f)
         if (style == ChartStyle.BARS) {
             heights.forEachIndexed { index, height ->

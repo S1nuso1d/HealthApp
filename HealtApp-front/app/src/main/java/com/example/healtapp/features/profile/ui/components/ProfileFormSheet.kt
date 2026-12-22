@@ -25,6 +25,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import com.example.healtapp.core.ui.animation.appMotionEnabled
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Modifier
@@ -44,13 +53,27 @@ fun ProfileFormSheet(
     limitHeight: Boolean = false,
     submitError: String? = null,
     scrollState: ScrollState? = null,
+    animateDismiss: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
+    val scope = rememberCoroutineScope()
+    val focus = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val motion = animateDismiss && appMotionEnabled()
+    var isClosing by remember { mutableStateOf(false) }
+    var dismissalSent by remember { mutableStateOf(false) }
+    val dismissOnce: () -> Unit = {
+        if (!dismissalSent) {
+            dismissalSent = true
+            onDismiss()
+        }
+    }
+
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = if (animateDismiss) dismissOnce else onDismiss,
         modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top)),
         sheetState = sheetState,
         containerColor = screenBackgroundGradient().first(),
@@ -84,7 +107,30 @@ fun ProfileFormSheet(
                         )
                     }
                 }
-                IconButton(onClick = onDismiss) {
+                IconButton(
+                    enabled = !isClosing,
+                    onClick = {
+                        if (!animateDismiss) {
+                            onDismiss()
+                        } else if (!isClosing && !dismissalSent) {
+                            focus.clearFocus()
+                            keyboard?.hide()
+                            if (!motion) {
+                                dismissOnce()
+                            } else {
+                                isClosing = true
+                                scope.launch {
+                                    try {
+                                        sheetState.hide()
+                                        if (!sheetState.isVisible) dismissOnce()
+                                    } finally {
+                                        isClosing = false
+                                    }
+                                }
+                            }
+                        }
+                    },
+                ) {
                     Icon(Icons.Filled.Close, contentDescription = "Закрыть")
                 }
             }
