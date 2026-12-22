@@ -229,3 +229,52 @@ def test_historical_meal_updates_and_deletes_both_calendar_days(client, test_use
     deletion = dict(update, op="delete", data=None, modified_at="2025-01-05T00:00:00Z")
     assert send(client, test_user, deletion).json()["errors"] == []
     assert summary(date(2025, 1, 3)).total_calories == 0
+
+
+def test_offset_record_is_stored_in_utc_and_rebuilt_on_utc_day(client, test_user, db_session):
+    from app.models.meal import MealRecord
+    from app.models.daily_health_summary import DailyHealthSummary
+    from datetime import date
+
+    meal = dict(_weight_change(), record_type="NutritionRecord", entity_type="meals", external_id="offset-meal",
+                data={"source": "health_connect", "meal_type": "lunch", "name": "QA meal",
+                      "meal_time": "2025-01-03T01:00:00+03:00", "calories": 120})
+    assert send(client, test_user, meal).json()["errors"] == []
+    assert db_session.query(MealRecord).one().meal_time.replace(tzinfo=None) == datetime(2025, 1, 2, 22)
+    assert db_session.query(DailyHealthSummary).filter_by(
+        user_id=test_user.id, summary_date=date(2025, 1, 2)).one().total_calories == 120
+
+
+def test_future_health_sample_and_invalid_activity_interval_rejected(client, test_user, db_session):
+    from app.models.activity import ActivityRecord
+    future = _weight_change()
+    future["data"]["recorded_at"] = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    backwards = dict(future, record_type="ExerciseSessionRecord", entity_type="activities", external_id="bad-workout",
+                     data={"source": "health_connect", "activity_type": "walk", "duration_minutes": 1,
+                           "start_time": "2025-01-02T10:00:00Z", "end_time": "2025-01-02T09:00:00Z"})
+    result = send(client, test_user, future, backwards).json()
+    assert result["applied"] == 0 and len(result["errors"]) == 2
+    assert db_session.query(HealthSample).count() == 0
+    assert db_session.query(ActivityRecord).count() == 0
+
+
+def test_future_modified_version_cannot_poison_external_id(client, test_user, db_session):
+    bad = dict(_weight_change(), modified_at=(datetime.now(timezone.utc) + timedelta(days=7)).isoformat())
+    assert send(client, test_user, bad).json()["applied"] == 0
+    assert send(client, test_user, _weight_change()).json()["health_samples_created"] == 1
+    assert db_session.query(HealthSample).one().value1 == 74.0
+
+
+def test_unrelated_manual_meal_at_same_time_is_not_a_collision(client, test_user, db_session):
+    from app.models.meal import MealRecord
+
+    manual = MealRecord(user_id=test_user.id, meal_type="lunch", name="QA tea",
+                        meal_time=datetime(2025, 1, 2, 12), calories=20, source="manual")
+    db_session.add(manual)
+    db_session.commit()
+    meal = dict(_weight_change(), record_type="NutritionRecord", entity_type="meals", external_id="hc-lunch",
+                data={"source": "health_connect", "meal_type": "lunch", "name": "QA soup",
+                      "meal_time": "2025-01-02T12:00:00Z", "calories": 120})
+    assert send(client, test_user, meal).json()["meals_created"] == 1
+    assert db_session.query(MealRecord).count() == 2
+    assert manual.source == "manual" and manual.health_connect_id is None

@@ -99,6 +99,20 @@ def _values(item: HealthConnectChange) -> dict | None:
         raise ValueError
     _, schema = ENTITIES[item.entity_type]
     data = schema.model_validate(item.data, extra="forbid")
+    # SQLite drops offsets when persisting datetime; canonicalize before comparison,
+    # storage and calendar-day calculation. Old naive client payloads mean UTC.
+    if not daily:
+        timestamps = {
+            key: value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
+            for key, value in data.model_dump().items() if isinstance(value, datetime)
+        }
+        if any(value > datetime.now(timezone.utc) for value in timestamps.values()):
+            raise ValueError
+        data = data.model_copy(update=timestamps)
+        if isinstance(data, ActivityCreate) and data.end_time <= data.start_time:
+            raise ValueError
+        if isinstance(data, HealthSampleCreate) and data.period_end is not None and data.period_end < data.recorded_at:
+            raise ValueError
     if isinstance(data, SleepCreate):
         return sleep_values(data)
     values = data.model_dump()
@@ -146,7 +160,7 @@ def _legacy_candidate(db: Session, owner: int, model, item: HealthConnectChange,
             model.start_time == values["start_time"], model.activity_type == values["activity_type"],
         )
     elif model is MealRecord:
-        candidates = candidates.filter(model.meal_time == values["meal_time"])
+        candidates = candidates.filter(model.meal_time == values["meal_time"], model.meal_type == values["meal_type"])
     elif model is HealthSample:
         candidates = candidates.filter(
             model.recorded_at == values["recorded_at"], model.metric == values["metric"],
@@ -154,7 +168,11 @@ def _legacy_candidate(db: Session, owner: int, model, item: HealthConnectChange,
     else:
         return None
 
-    matches = candidates.limit(2).all()
+    if model is MealRecord:
+        name = " ".join(values["name"].casefold().split())
+        matches = [row for row in candidates if " ".join(row.name.casefold().split()) == name][:2]
+    else:
+        matches = candidates.limit(2).all()
     if not matches:
         return None
     if len(matches) != 1 or matches[0].source != "health_connect":
@@ -172,6 +190,8 @@ SUMMARY_FIELDS = {ActivityRecord: "start_time", SleepRecord: "sleep_end", MealRe
 def _apply_one(db: Session, owner: int, item: HealthConnectChange, days: set[date]) -> tuple[bool, bool]:
     """Return whether a diary row changed and whether it was created."""
     instant = _utc_instant(item.modified_at)
+    if datetime.fromisoformat(instant.replace("Z", "+00:00")) > datetime.now(timezone.utc) + timedelta(days=1):
+        raise ValueError
     values = _values(item)
     model, _ = ENTITIES[item.entity_type]
     summary_field = SUMMARY_FIELDS.get(model)
@@ -196,7 +216,6 @@ def _apply_one(db: Session, owner: int, item: HealthConnectChange, days: set[dat
     link.deleted = item.op == "delete"
     link.source_application = item.source_application if not link.deleted else None
     db.flush()
-    model, _ = ENTITIES[item.entity_type]
     row = db.query(model).filter_by(user_id=owner, health_connect_id=link.id).one_or_none()
     if row is not None and summary_field:
         days.add(_normalized_value(getattr(row, summary_field)).date())
