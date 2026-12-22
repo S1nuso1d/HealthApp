@@ -123,11 +123,9 @@ import com.example.healtapp.data.network.dto.social.ClubResponseDto
 import com.example.healtapp.data.network.dto.social.FeedActivityDto
 import com.example.healtapp.data.network.dto.social.FeedCommentDto
 import com.example.healtapp.data.network.dto.social.FeedPostDto
-import com.example.healtapp.data.network.dto.social.FeedReactionDto
 import com.example.healtapp.data.network.dto.social.FeedStoryDto
 import com.example.healtapp.data.network.dto.social.UserCardDto
 import com.example.healtapp.features.activity.presentation.activityTitleFromApi
-import com.example.healtapp.features.social.presentation.COMMUNITY_REACTIONS
 
 enum class PostShareKind(
     val label: String,
@@ -527,6 +525,8 @@ fun CommunityFeedPostCard(
     onCommentClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    reactionPending: Boolean = false,
+    interactionsEnabled: Boolean = true,
 ) {
     val kind = inferPostKind(post)
     val interactionSource = remember { MutableInteractionSource() }
@@ -614,13 +614,12 @@ fun CommunityFeedPostCard(
                 Spacer(Modifier.height(8.dp))
             }
 
-            CommunityReactionRow(
-                reactions = post.reactions,
-                total = post.reaction_total,
-                myReaction = post.my_reaction,
-                commentsCount = post.comments_count,
+            CommunityPostInteractions(
+                post = post,
+                reactionPending = reactionPending,
+                interactive = interactionsEnabled,
                 onReaction = onReaction,
-                onCommentClick = onCommentClick,
+                onOpenComments = onCommentClick,
             )
         }
     }
@@ -761,88 +760,6 @@ private fun CommunityLinkedActivityChip(activity: FeedActivityDto) {
 }
 
 @Composable
-private fun CommunityReactionRow(
-    reactions: List<FeedReactionDto>,
-    total: Int,
-    myReaction: String?,
-    commentsCount: Int,
-    onReaction: (String) -> Unit,
-    onCommentClick: () -> Unit,
-) {
-    var showReactions by remember { mutableStateOf(false) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = { showReactions = !showReactions }) {
-                    Icon(
-                        Icons.Outlined.FavoriteBorder,
-                        contentDescription = if (showReactions) "Скрыть выбор реакции" else "Открыть выбор реакции",
-                        tint = if (myReaction != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onCommentClick) {
-                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Комментарии")
-                }
-                if (commentsCount > 0) {
-                    Text(
-                        commentsCount.toString(),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.align(Alignment.CenterVertically),
-                    )
-                }
-            }
-            if (total > 0) {
-                Text(
-                    reactions.joinToString("  ") { "${it.emoji} ${it.count}" },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = showReactions,
-            enter = fadeIn(AppMotion.tweenShort()) + slideInVertically(AppMotion.tweenShort()) { it / 2 },
-        ) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(COMMUNITY_REACTIONS) { emoji ->
-                    val selected = myReaction == emoji
-                    val scale by animateFloatAsState(
-                        targetValue = if (selected) 1.12f else 1f,
-                        animationSpec = spring(stiffness = 500f),
-                        label = "emojiScale",
-                    )
-                    Surface(
-                        onClick = { onReaction(emoji) },
-                        shape = CircleShape,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                        },
-                        modifier = Modifier.scale(scale),
-                    ) {
-                        Text(
-                            emoji,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun formatFeedTime(iso: String): String {
-    return iso.take(16).replace('T', ' ')
-}
-
-@Composable
 fun CommunityStoryComposeSheet(
     onPublish: (Uri) -> Unit,
     onDismiss: () -> Unit,
@@ -940,6 +857,7 @@ private fun MediaPickerRow(
 fun CommunityCommentsSheet(
     comments: List<FeedCommentDto>,
     onSendComment: (String) -> Unit,
+    commentsEnabled: Boolean = true,
 ) {
     var commentText by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
@@ -967,7 +885,7 @@ fun CommunityCommentsSheet(
             if (comments.isEmpty()) {
                 item {
                     Text(
-                        "Пока нет комментариев. Будьте первым!",
+                        if (commentsEnabled) "Пока нет комментариев. Будьте первым!" else "Комментариев пока нет.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(vertical = 20.dp),
@@ -976,7 +894,7 @@ fun CommunityCommentsSheet(
             } else {
                 items(comments, key = { it.id }) { comment ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        PersonAvatar(name = comment.author.display_name, size = 36.dp)
+                        SocialUserAvatar(user = comment.author, size = 36.dp)
                         Column(Modifier.weight(1f)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1002,7 +920,7 @@ fun CommunityCommentsSheet(
             }
         }
 
-        Row(
+        if (commentsEnabled) Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
@@ -1144,3 +1062,5 @@ fun CommunityClubPostCard(
         }
     }
 }
+
+private fun formatFeedTime(iso: String): String = iso.take(16).replace('T', ' ')

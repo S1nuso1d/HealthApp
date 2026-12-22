@@ -85,7 +85,7 @@ fun ClubsScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
-                    contentPadding = PaddingValues(bottom = Dimens.SpaceM),
+                    contentPadding = PaddingValues(bottom = Dimens.SpaceM + LocalSocialBottomBarPadding.current),
                 ) {
                     item("search") {
                         AppTextField(

@@ -104,7 +104,7 @@ fun FriendsScreen(
                 }
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp + LocalSocialBottomBarPadding.current),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     uiState.message?.let { message -> item(key = "message") { FeatureInlineNotice(text = message) } }

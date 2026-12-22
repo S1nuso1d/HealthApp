@@ -111,7 +111,7 @@ fun CommunityFeedScreen(
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
-                    contentPadding = PaddingValues(bottom = Dimens.SpaceL),
+                    contentPadding = PaddingValues(bottom = Dimens.SpaceL + LocalSocialBottomBarPadding.current),
                 ) {
                     item(key = "stories") {
                         CommunityStoryStrip(
@@ -175,6 +175,7 @@ fun CommunityFeedScreen(
                                         post = item.post,
                                         onAuthorClick = { onOpenFriend(item.post.author.user_id) },
                                         onReaction = { emoji -> viewModel.toggleReaction(item.post.id, emoji) },
+                                        reactionPending = item.post.id in uiState.pendingReactionPostIds,
                                         onCommentClick = { viewModel.openComments(item.post.id) },
                                         onLongPress = if (item.post.author.is_self) {
                                             { viewModel.openDeleteOverlay(item.post) }
@@ -245,6 +246,7 @@ fun CommunityFeedScreen(
             CommunityCommentsSheet(
                 comments = uiState.postComments[postId].orEmpty(),
                 onSendComment = { text -> viewModel.postComment(postId, text) },
+                commentsEnabled = uiState.feed.firstOrNull { it.id == postId }?.commentsEnabled() ?: false,
             )
         }
     }
@@ -263,6 +265,12 @@ fun CommunityFeedScreen(
             isLoading = uiState.isLoading,
             currentUser = currentUser,
             error = uiState.error,
+            interactionSettings = uiState.postInteractions,
+            interactionSettingsSupported = uiState.feedInteractionSettingsSupported,
+            onCommentsEnabledChange = viewModel::updatePostCommentsEnabled,
+            onReactionsEnabledChange = viewModel::updatePostReactionsEnabled,
+            onReactionChoice = viewModel::togglePostReactionChoice,
+            onResetInteractionSettings = viewModel::resetPostInteractionSettings,
         )
     }
 

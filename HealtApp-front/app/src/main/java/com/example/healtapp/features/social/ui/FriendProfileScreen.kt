@@ -157,6 +157,7 @@ private fun FriendProfilePostCard(post: FeedPostDto) {
         onAuthorClick = {},
         onReaction = {},
         onCommentClick = {},
+        interactionsEnabled = false,
     )
 }
 

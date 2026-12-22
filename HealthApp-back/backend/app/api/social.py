@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 import anyio.to_thread
 from fastapi import APIRouter, Depends, HTTPException, Query, File, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
@@ -58,12 +58,36 @@ class FriendRequestBody(BaseModel):
     user_id: int
 
 
+DEFAULT_FEED_REACTIONS = ("👍", "❤️", "🔥", "👏", "😊")
+FEED_REACTION_CATALOG = frozenset((
+    *DEFAULT_FEED_REACTIONS,
+    "😂", "😍", "😮", "😢", "😡", "🤔", "🙌", "💪", "🎉", "🥳", "💯", "✨", "🤩",
+    "😎", "🙏", "👀", "🤝", "🫶", "💚", "💙", "⚡", "🏆", "😴", "🍀", "🚀",
+))
+
+
+def _allowed_feed_reactions(post: FeedPost) -> list[str]:
+    return list(DEFAULT_FEED_REACTIONS) if post.allowed_reactions is None else post.allowed_reactions
+
+
 class FeedPostCreate(BaseModel):
     body: str | None = None
     media_url: str | None = None
     media_type: str | None = Field(default=None, pattern="^(image|video)$")
     activity_id: int | None = None
     visibility: str = Field(default="friends", pattern="^(public|friends|private)$")
+    comments_enabled: bool = Field(default=True, strict=True)
+    allowed_reactions: list[str] | None = Field(default=None, max_length=7)
+
+    @field_validator("allowed_reactions")
+    @classmethod
+    def validate_allowed_reactions(cls, reactions: list[str] | None) -> list[str] | None:
+        if reactions is not None and (
+            len(set(reactions)) != len(reactions) or any(item not in FEED_REACTION_CATALOG for item in reactions)
+        ):
+            raise ValueError("Choose distinct emoji from the supported reaction catalog.")
+        return reactions
+
 
 
 class FeedReactionBody(BaseModel):
@@ -73,8 +97,6 @@ class FeedReactionBody(BaseModel):
 class FeedCommentCreate(BaseModel):
     text: str = Field(..., min_length=1, max_length=1000)
 
-
-ALLOWED_REACTIONS = frozenset({"👍", "❤️", "🔥", "👏", "😊"})
 
 class ChallengeCreate(BaseModel):
     title: str = Field(min_length=1, max_length=128)
@@ -396,6 +418,8 @@ def _serialize_post(
         "reaction_total": meta["total"],
         "my_reaction": meta["my_reaction"],
         "comments_count": comments_count,
+        "comments_enabled": p.comments_enabled,
+        "allowed_reactions": _allowed_feed_reactions(p),
     }
 
 
@@ -686,7 +710,7 @@ def get_feed(
         )
         for p, author in visible
     ]
-    return {"posts": items}
+    return {"posts": items, "interaction_settings_supported": True}
 
 
 class StoryCreate(BaseModel):
@@ -864,13 +888,16 @@ def toggle_feed_reaction(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if body.emoji not in ALLOWED_REACTIONS:
-        raise HTTPException(400, detail="Недопустимая реакция")
     post = db.query(FeedPost).filter(FeedPost.id == post_id).first()
     if not post:
         raise HTTPException(404, detail="Публикация не найдена")
     if not _can_view_feed(db, current_user.id, post.user_id, post.visibility):
         raise HTTPException(403, detail="Нет доступа к публикации")
+    allowed = _allowed_feed_reactions(post)
+    if not allowed:
+        raise HTTPException(403, detail="Реакции отключены автором")
+    if body.emoji not in allowed:
+        raise HTTPException(400, detail="Недопустимая реакция")
     existing = (
         db.query(FeedReaction)
         .filter(FeedReaction.post_id == post_id, FeedReaction.user_id == current_user.id)
@@ -927,6 +954,8 @@ def create_post_comment(
     if not _can_view_feed(db, current_user.id, post.user_id, post.visibility):
         raise HTTPException(403, detail="Нет доступа к публикации")
     
+    if not post.comments_enabled:
+        raise HTTPException(403, detail="Комментарии отключены автором")
     comment = FeedComment(
         post_id=post_id,
         user_id=current_user.id,
@@ -972,6 +1001,8 @@ def create_post(
         media_type=body.media_type,
         activity_id=body.activity_id,
         visibility=body.visibility,
+        comments_enabled=body.comments_enabled,
+        allowed_reactions=body.allowed_reactions,
     )
     db.add(row)
     db.commit()

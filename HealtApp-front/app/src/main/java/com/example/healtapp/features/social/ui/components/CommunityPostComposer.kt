@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,11 +37,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,6 +63,9 @@ import com.example.healtapp.core.ui.components.AppMessageType
 import com.example.healtapp.data.network.dto.social.FeedActivityDto
 import com.example.healtapp.data.network.dto.social.UserCardDto
 import com.example.healtapp.features.activity.presentation.activityTitleFromApi
+import com.example.healtapp.features.social.presentation.MAX_POST_REACTIONS
+import com.example.healtapp.features.social.presentation.POST_REACTION_CHOICES
+import com.example.healtapp.features.social.presentation.PostInteractionDraft
 
 @Composable
 fun CommunityComposeSheet(
@@ -71,6 +81,12 @@ fun CommunityComposeSheet(
     isLoading: Boolean,
     currentUser: UserCardDto? = null,
     error: String? = null,
+    interactionSettings: PostInteractionDraft,
+    interactionSettingsSupported: Boolean,
+    onCommentsEnabledChange: (Boolean) -> Unit,
+    onReactionsEnabledChange: (Boolean) -> Unit,
+    onReactionChoice: (String) -> Unit,
+    onResetInteractionSettings: () -> Unit,
 ) {
     val openCamera = rememberSocialCameraLauncher(filePrefix = "feed_post", onCaptured = onMediaChange)
     val gallery = rememberLauncherForActivityResult(
@@ -104,7 +120,11 @@ fun CommunityComposeSheet(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    TextButton(onClick = onPublish, enabled = hasDraft && !isLoading) {
+                    TextButton(
+                        onClick = onPublish,
+                        enabled = hasDraft && !isLoading &&
+                            (interactionSettingsSupported || !interactionSettings.hasCustomSettings()),
+                    ) {
                         Text(if (isLoading) "Публикация…" else "Опубликовать")
                     }
                 }
@@ -207,6 +227,16 @@ fun CommunityComposeSheet(
                             }
                         }
                     }
+                    HorizontalDivider()
+                    ComposerInteractionSettings(
+                        settings = interactionSettings,
+                        supported = interactionSettingsSupported,
+                        enabled = !isLoading,
+                        onCommentsEnabledChange = onCommentsEnabledChange,
+                        onReactionsEnabledChange = onReactionsEnabledChange,
+                        onReactionChoice = onReactionChoice,
+                        onResetInteractionSettings = onResetInteractionSettings,
+                    )
                     if (hasDraft) {
                         Text(
                             "Если закрыть окно, черновик останется в этой сессии.",
@@ -214,6 +244,72 @@ fun CommunityComposeSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ComposerInteractionSettings(
+    settings: PostInteractionDraft,
+    supported: Boolean,
+    enabled: Boolean,
+    onCommentsEnabledChange: (Boolean) -> Unit,
+    onReactionsEnabledChange: (Boolean) -> Unit,
+    onReactionChoice: (String) -> Unit,
+    onResetInteractionSettings: () -> Unit,
+) {
+    var showChoices by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Настройки публикации", style = MaterialTheme.typography.titleMedium)
+        if (!supported) {
+            Text(
+                if (settings.hasCustomSettings()) "Сервер не подтвердил настройки. Черновик сохранён."
+                else "На этой версии сервера доступны стандартные комментарии и реакции.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (settings.hasCustomSettings()) {
+                TextButton(
+                    enabled = enabled,
+                    onClick = onResetInteractionSettings,
+                ) { Text("Вернуть стандартные настройки") }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Разрешить комментарии", modifier = Modifier.weight(1f))
+                Switch(checked = settings.commentsEnabled, onCheckedChange = onCommentsEnabledChange, enabled = enabled)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Разрешить реакции", modifier = Modifier.weight(1f))
+                Switch(checked = settings.reactionsEnabled, onCheckedChange = onReactionsEnabledChange, enabled = enabled)
+            }
+            if (settings.reactionsEnabled) {
+                TextButton(onClick = { showChoices = !showChoices }, enabled = enabled) {
+                    Text(if (showChoices) "Свернуть выбор" else "Выбрать реакции · ${settings.choices.size}")
+                }
+                if (showChoices) {
+                    Text(
+                        "Выберите от 1 до $MAX_POST_REACTIONS · ${settings.choices.size}/$MAX_POST_REACTIONS",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        POST_REACTION_CHOICES.forEach { emoji ->
+                            val selected = emoji in settings.choices
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onReactionChoice(emoji) },
+                                enabled = enabled && (if (selected) settings.choices.size > 1
+                                    else settings.choices.size < MAX_POST_REACTIONS),
+                                label = { Text(emoji) },
+                            )
+                        }
+                    }
+                } else {
+                    Text(settings.choices.joinToString("  "), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

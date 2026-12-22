@@ -9,7 +9,6 @@ import com.example.healtapp.data.network.dto.social.FeedPostCreateDto
 import com.example.healtapp.data.network.dto.social.FeedPostDto
 import com.example.healtapp.data.network.dto.social.FeedCommentDto
 import com.example.healtapp.data.network.dto.social.FeedCommentCreateDto
-import com.example.healtapp.data.network.dto.social.FeedReactionDto
 import com.example.healtapp.data.network.dto.social.FeedStoryDto
 import com.example.healtapp.data.network.dto.social.PendingFriendDto
 import com.example.healtapp.data.network.dto.social.PrivacyUpdateDto
@@ -27,8 +26,6 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 
-val COMMUNITY_REACTIONS = listOf("👍", "❤️", "🔥", "👏", "😊")
-
 data class SocialUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
@@ -43,6 +40,9 @@ data class SocialUiState(
     val searchQuery: String = "",
     val searchResults: List<UserCardDto> = emptyList(),
     val newPostText: String = "",
+    val postInteractions: PostInteractionDraft = PostInteractionDraft(),
+    val feedInteractionSettingsSupported: Boolean = false,
+    val pendingReactionPostIds: Set<Int> = emptySet(),
     val selectedMediaUri: android.net.Uri? = null,
     val showComposeSheet: Boolean = false,
     val showStoryComposeSheet: Boolean = false,
@@ -95,6 +95,22 @@ class SocialViewModel @Inject constructor(
 
     fun updateNewPostText(t: String) {
         _uiState.update { it.copy(newPostText = t) }
+    }
+
+    fun resetPostInteractionSettings() {
+        _uiState.update { it.copy(postInteractions = PostInteractionDraft()) }
+    }
+
+    fun updatePostCommentsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(postInteractions = it.postInteractions.copy(commentsEnabled = enabled)) }
+    }
+
+    fun updatePostReactionsEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(postInteractions = it.postInteractions.copy(reactionsEnabled = enabled)) }
+    }
+
+    fun togglePostReactionChoice(emoji: String) {
+        _uiState.update { it.copy(postInteractions = it.postInteractions.toggleChoice(emoji)) }
     }
 
     fun updateSelectedMediaUri(uri: android.net.Uri?) {
@@ -167,7 +183,8 @@ class SocialViewModel @Inject constructor(
 
     fun refresh() {
         viewModelScope.launch {
-            val wasLoaded = !_uiState.value.isLoading && _uiState.value.feed.isNotEmpty()
+            val beforeRefresh = _uiState.value
+            val wasLoaded = !beforeRefresh.isLoading && beforeRefresh.feed.isNotEmpty()
             _uiState.update {
                 it.copy(
                     isLoading = !wasLoaded,
@@ -199,23 +216,28 @@ class SocialViewModel @Inject constructor(
             val clubsList = clubsResult.getOrNull().orEmpty()
             val clubFeedEntries = loadClubFeedEntries(clubsList)
             
-            _uiState.value = SocialUiState(
-                isLoading = false,
-                isRefreshing = false,
-                feed = feed.posts,
-                stories = filterActiveStories(storiesResult.getOrNull()?.stories.orEmpty()),
-                linkableActivities = activitiesResult.getOrNull().orEmpty(),
-                friends = friends.friends,
-                pending = pending.incoming,
-                weeklyChallenge = challenge,
-                challenges = challengesList,
-                clubs = clubsList,
-                clubFeedEntries = clubFeedEntries,
-                profileVisibility = privacy?.profile_visibility ?: "friends",
-                feedVisibility = privacy?.feed_visibility ?: "friends",
-                showActivity = privacy?.show_activity_to_friends ?: true,
-                showAchievements = privacy?.show_achievements_to_friends ?: true,
-            )
+            _uiState.update { previous ->
+                previous.copy(
+                    isLoading = false,
+                    isRefreshing = false,
+                    error = null,
+                    message = previous.message?.takeUnless { it == beforeRefresh.message },
+                    feed = feed.posts,
+                    feedInteractionSettingsSupported = feed.interaction_settings_supported == true,
+                    stories = filterActiveStories(storiesResult.getOrNull()?.stories.orEmpty()),
+                    linkableActivities = activitiesResult.getOrNull().orEmpty(),
+                    friends = friends.friends,
+                    pending = pending.incoming,
+                    weeklyChallenge = challenge,
+                    challenges = challengesList,
+                    clubs = clubsList,
+                    clubFeedEntries = clubFeedEntries,
+                    profileVisibility = privacy?.profile_visibility ?: "friends",
+                    feedVisibility = privacy?.feed_visibility ?: "friends",
+                    showActivity = privacy?.show_activity_to_friends ?: true,
+                    showAchievements = privacy?.show_achievements_to_friends ?: true,
+                )
+            }
             
             challengesList.filter { it.my_progress != null }.forEach { loadChallengeLeaderboard(it.id) }
         }
@@ -371,13 +393,31 @@ class SocialViewModel @Inject constructor(
 
     fun publishPost(context: android.content.Context) {
         val state = _uiState.value
+        if (state.isLoading) return
+        val settings = state.postInteractions
+        if (!state.feedInteractionSettingsSupported && settings.hasCustomSettings()) {
+            _uiState.update { it.copy(error = "Сервер пока не поддерживает настройки этой публикации.") }
+            return
+        }
         val body = state.newPostText.trim().ifBlank { null }
         if (body == null && state.selectedMediaUri == null && state.selectedActivityId == null) return
         
         viewModelScope.launch {
             
-            _uiState.update { it.copy(isLoading = true) }
-            
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (settings.hasCustomSettings() &&
+                repository.getFeed().getOrNull()?.interaction_settings_supported != true
+            ) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        feedInteractionSettingsSupported = false,
+                        error = "Не удалось подтвердить настройки. Публикация не отправлена.",
+                    )
+                }
+                return@launch
+            }
+
             var mediaUrl: String? = null
             
             if (state.selectedMediaUri != null) {
@@ -409,12 +449,15 @@ class SocialViewModel @Inject constructor(
                     media_type = if (mediaUrl != null) "image" else null,
                     activity_id = state.selectedActivityId,
                     visibility = state.feedVisibility,
+                    comments_enabled = settings.commentsEnabled,
+                    allowed_reactions = settings.requestAllowedReactions(),
                 ),
             )
                 .onSuccess {
                     _uiState.update {
                         it.copy(
                             newPostText = "",
+                            postInteractions = PostInteractionDraft(),
                             selectedMediaUri = null,
                             selectedActivityId = null,
                             showComposeSheet = false,
@@ -471,10 +514,25 @@ class SocialViewModel @Inject constructor(
     }
 
     fun toggleReaction(postId: Int, emoji: String) {
+        val state = _uiState.value
+        val post = state.feed.firstOrNull { it.id == postId } ?: return
+        if (postId in state.pendingReactionPostIds || emoji !in post.allowedReactions()) return
+        _uiState.update { it.copy(pendingReactionPostIds = it.pendingReactionPostIds + postId) }
         viewModelScope.launch {
-            repository.toggleReaction(postId, emoji)
-                .onSuccess { refresh() }
-                .onFailure { e -> _uiState.update { it.copy(error = e.message) } }
+            try {
+                repository.toggleReaction(postId, emoji).onSuccess {
+                    repository.getFeed().onSuccess { response ->
+                        val updated = response.posts.firstOrNull { it.id == postId }
+                        if (updated != null) _uiState.update { latest ->
+                            latest.copy(feed = latest.feed.map { if (it.id == postId) updated else it })
+                        }
+                    }.onFailure {
+                        _uiState.update { it.copy(message = "Реакция сохранена. Обновите ленту, чтобы увидеть счётчики.") }
+                    }
+                }.onFailure { e -> _uiState.update { it.copy(error = e.message) } }
+            } finally {
+                _uiState.update { it.copy(pendingReactionPostIds = it.pendingReactionPostIds - postId) }
+            }
         }
     }
 
@@ -554,7 +612,7 @@ class SocialViewModel @Inject constructor(
 
     fun postComment(postId: Int, text: String) {
         val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
+        if (trimmed.isEmpty() || _uiState.value.feed.firstOrNull { it.id == postId }?.commentsEnabled() != true) return
         viewModelScope.launch {
             repository.createPostComment(postId, FeedCommentCreateDto(trimmed))
                 .onSuccess { newComment ->

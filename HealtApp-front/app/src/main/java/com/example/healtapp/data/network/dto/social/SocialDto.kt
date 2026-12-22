@@ -56,12 +56,16 @@ data class WeeklyChallengeResponseDto(
     val entries: List<WeeklyChallengeEntryDto> = emptyList(),
 )
 
+val FEED_DEFAULT_REACTIONS = listOf("👍", "❤️", "🔥", "👏", "😊")
+
 data class FeedPostCreateDto(
     val body: String? = null,
     val media_url: String? = null,
     val media_type: String? = null,
     val activity_id: Int? = null,
     val visibility: String = "friends",
+    val comments_enabled: Boolean = true,
+    val allowed_reactions: List<String>? = null,
 )
 
 data class MediaUploadResponseDto(val url: String)
@@ -91,7 +95,13 @@ data class FeedPostDto(
     val reaction_total: Int = 0,
     val my_reaction: String? = null,
     val comments_count: Int = 0,
-)
+    val comments_enabled: Boolean? = null,
+    val allowed_reactions: List<String>? = null,
+) {
+    // Older servers omit these fields; Gson does not necessarily call the constructor.
+    fun commentsEnabled(): Boolean = comments_enabled ?: true
+    fun allowedReactions(): List<String> = allowed_reactions ?: FEED_DEFAULT_REACTIONS
+}
 
 data class FeedCommentDto(
     val id: Int,
@@ -105,7 +115,10 @@ data class FeedCommentsResponseDto(val comments: List<FeedCommentDto> = emptyLis
 
 data class FeedCommentCreateDto(val text: String)
 
-data class FeedResponseDto(val posts: List<FeedPostDto> = emptyList())
+data class FeedResponseDto(
+    val posts: List<FeedPostDto> = emptyList(),
+    val interaction_settings_supported: Boolean? = null,
+)
 
 data class StoryCreateDto(
     val media_url: String

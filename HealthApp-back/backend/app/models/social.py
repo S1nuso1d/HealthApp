@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.sql import func
 
 from app.db.database import Base
@@ -44,6 +44,9 @@ class FeedPost(Base):
     media_type = Column(String(20), nullable=True)  # image | video
     activity_id = Column(Integer, ForeignKey("activity_records.id"), nullable=True)
     visibility = Column(String(20), nullable=False, default="friends")
+    comments_enabled = Column(Boolean, nullable=False, default=True, server_default=true())
+    # NULL keeps the existing default palette; an explicit empty JSON array disables reactions.
+    allowed_reactions = Column(JSON(none_as_null=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
