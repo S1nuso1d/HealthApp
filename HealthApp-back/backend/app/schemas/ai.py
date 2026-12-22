@@ -120,7 +120,7 @@ class AiRecognizedFoodResponse(BaseModel):
     items: List[AiRecognizedFoodItem]
 
 class AiRecognizeTextFoodRequest(BaseModel):
-    text: str = Field(description="Текст с описанием съеденного")
+    text: str = Field(min_length=1, pattern=r"\S", description="Текст с описанием съеденного")
 
 class LLMContextSnapshot(BaseModel):
     period_days: int

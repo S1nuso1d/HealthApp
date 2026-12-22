@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.models.daily_health_summary import DailyHealthSummary
 from app.models.profile import UserProfile
 from app.schemas.analytics import AnalyticsTrends
+from app.services.observed_steps import observed_steps_by_day
 
 
 def _avg(values: list[float]) -> float | None:
@@ -58,17 +59,26 @@ def compute_user_trends(
                 out.append(float(val))
         return out
 
+    observed_steps = observed_steps_by_day(db, user_id, start_date, end_date)
+
+    def _collect_steps(group: list[DailyHealthSummary]) -> list[float]:
+        return [
+            float(observed_steps[row.summary_date] if row.summary_date in observed_steps else row.total_steps)
+            for row in group
+            if row.summary_date in observed_steps or (row.total_steps or 0) > 0
+        ]
+
     sleep_all = _collect(summaries, "total_sleep_hours")
     water_all = _collect(summaries, "total_water_ml")
-    steps_all = _collect(summaries, "total_steps")
+    steps_all = _collect_steps(summaries)
     calories_all = _collect(summaries, "total_calories")
 
     sleep_first = _avg(_collect(first_half, "total_sleep_hours"))
     sleep_second = _avg(_collect(second_half, "total_sleep_hours"))
     water_first = _avg(_collect(first_half, "total_water_ml"))
     water_second = _avg(_collect(second_half, "total_water_ml"))
-    steps_first = _avg(_collect(first_half, "total_steps"))
-    steps_second = _avg(_collect(second_half, "total_steps"))
+    steps_first = _avg(_collect_steps(first_half))
+    steps_second = _avg(_collect_steps(second_half))
 
     def _day_goals_met(row: DailyHealthSummary) -> bool:
         sleep_ok = (row.total_sleep_hours or 0) >= target_sleep * 0.9

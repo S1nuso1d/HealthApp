@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app.core.security import create_access_token
 from app.models.activity import ActivityRecord
@@ -115,3 +115,45 @@ def test_deleted_only_steps_becomes_unrecorded(client, test_user, db_session):
     assert day["steps_observed"] is False
     assert day["steps_recorded"] is False
     assert db_session.query(ActivityRecord).count() == 1
+
+
+def test_overview_keeps_measured_zero_separate_from_days_without_steps(client, test_user):
+    today = date.today()
+    observed = today - timedelta(days=2)
+    water_only = today - timedelta(days=1)
+    headers = _auth(test_user)
+    import_response = client.post("/import/health-connect/v1", headers=headers, json={
+        "expected_user_id": test_user.id,
+        "changes": [{
+            "op": "upsert", "source_type": "health_connect", "source_provider": "android",
+            "record_type": "StepsDaily", "external_id": observed.isoformat(),
+            "modified_at": f"{water_only}T00:00:00Z", "entity_type": "health_samples",
+            "data": {"source": "health_connect", "metric": "steps_daily",
+                     "recorded_at": f"{observed}T00:00:00Z", "value1": 0},
+        }],
+    })
+    assert import_response.status_code == 200 and not import_response.json()["errors"]
+    water = client.post("/hydration/", headers=headers, json={
+        "amount_ml": 250, "record_time": f"{water_only}T12:00:00",
+    })
+    assert water.status_code == 200
+    overview = client.get("/analytics/overview?days=7", headers=headers)
+    assert overview.status_code == 200
+    assert overview.json()["trends"]["avg_steps"] == 0
+    assert overview.json()["trends"]["avg_water_ml"] == 250
+
+    positive = today - timedelta(days=3)
+    response = client.post("/import/health-connect/v1", headers=headers, json={
+        "expected_user_id": test_user.id,
+        "changes": [{
+            "op": "upsert", "source_type": "health_connect", "source_provider": "android",
+            "record_type": "StepsDaily", "external_id": positive.isoformat(),
+            "modified_at": f"{water_only}T00:00:00Z", "entity_type": "health_samples",
+            "data": {"source": "health_connect", "metric": "steps_daily",
+                     "recorded_at": f"{positive}T00:00:00Z", "value1": 600},
+        }],
+    })
+    assert response.status_code == 200 and not response.json()["errors"]
+    overview = client.get("/analytics/overview?days=7", headers=headers)
+    assert overview.status_code == 200
+    assert overview.json()["trends"]["avg_steps"] == 300

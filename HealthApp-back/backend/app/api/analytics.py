@@ -13,6 +13,7 @@ from app.models.saved_recommendation import SavedRecommendation
 from app.models.user import User
 from app.recommendations.recommendation_engine import RecommendationEngine
 from app.schemas.analysis_run import AnalysisRunResponse
+from app.services.analytics.user_trends_service import compute_user_trends
 from app.schemas.analytics import (
     AnalyticsEvidence,
     AnalyticsMeta,
@@ -223,6 +224,7 @@ def get_analytics_overview(
         ),
         insights=insight_items,
         recommendations=recommendation_items,
+        trends=compute_user_trends(db=db, user_id=current_user.id, days=days),
     )
 
 

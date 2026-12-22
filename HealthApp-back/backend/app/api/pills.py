@@ -50,6 +50,11 @@ def update_pill_reminder(
         raise HTTPException(status_code=404, detail="Pill reminder not found")
     
     update_data = reminder_in.model_dump(exclude_unset=True)
+    if "time_of_day" in update_data and update_data["time_of_day"] is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Время напоминания не может быть пустым",
+        )
     for key, value in update_data.items():
         setattr(reminder, key, value)
         

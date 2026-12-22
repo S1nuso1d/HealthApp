@@ -185,10 +185,10 @@ def update_hydration_record(
             detail="Запись гидратации не найдена"
         )
 
-    record.amount_ml = float(data.amount_ml)
     if data.record_time is not None:
         ensure_datetime_not_future(data.record_time)
         record.record_time = data.record_time
+    record.amount_ml = data.amount_ml
     if data.source is not None:
         record.source = data.source
 

@@ -1,11 +1,15 @@
+import json
 from datetime import date, datetime, time
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
+from app.api.idempotency import IdempotencyGuard, IdempotentReplay
 from app.api.pagination import Page, page_params
 from app.db.database import get_db
+from app.models.idempotency_key import IdempotencyKey
 from app.models.meal import MealRecord
 from app.models.saved_dish import SavedDish
 from app.models.user import User
@@ -348,12 +352,47 @@ def _upcoming_sleep_starts(db: Session, user_id: int) -> list:
     return [r[0] for r in rows]
 
 
+def _commit_new_meal(db: Session, meal: MealRecord, idem: IdempotencyGuard) -> MealOut:
+    """Commit a meal and its optional replay receipt together."""
+    db.add(meal)
+    try:
+        # Assign id and server defaults before serializing the response.
+        db.flush()
+        db.refresh(meal)
+        output = MealOut.model_validate(meal)
+        if idem.key:
+            db.add(IdempotencyKey(
+                user_id=idem.user_id,
+                key=idem.key,
+                scope=idem.scope,
+                response_json=output.model_dump_json(),
+            ))
+            try:
+                db.flush()
+            except IntegrityError:
+                # A concurrent request may have committed the same key. Our
+                # meal must roll back too before we look up its receipt.
+                db.rollback()
+                previous = db.query(IdempotencyKey).filter_by(
+                    user_id=idem.user_id, key=idem.key, scope=idem.scope,
+                ).first()
+                if previous is not None:
+                    raise IdempotentReplay(json.loads(previous.response_json))
+                raise
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return output
+
+
 @router.post("/", response_model=MealOut)
 def create_meal(
     data: MealCreate,
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    idem: IdempotencyGuard = Depends(IdempotencyGuard),
 ):
     ensure_datetime_not_future(data.meal_time)
     sleep_starts = _upcoming_sleep_starts(db, current_user.id)
@@ -384,9 +423,7 @@ def create_meal(
         notes=data.notes,
         source=data.source,
     )
-    db.add(meal)
-    db.commit()
-    db.refresh(meal)
+    output = _commit_new_meal(db, meal, idem)
 
     rebuild_user_analytics(db, current_user.id, days=7)
     generate_smart_triggers_and_reminders(db, current_user.id, period_days=7)
@@ -399,4 +436,4 @@ def create_meal(
         "Обновлены данные питания",
     )
 
-    return meal
+    return output

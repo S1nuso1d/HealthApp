@@ -990,6 +990,9 @@ def delete_post(
         raise HTTPException(404, detail="Публикация не найдена")
     if post.user_id != current_user.id:
         raise HTTPException(403, detail="Можно удалять только свои публикации")
+    # SQLite deployments may run without foreign-key cascades enabled.
+    db.query(FeedComment).filter(FeedComment.post_id == post.id).delete()
+    db.query(FeedReaction).filter(FeedReaction.post_id == post.id).delete()
     db.delete(post)
     db.commit()
     return {"status": "deleted"}
@@ -1820,8 +1823,8 @@ def create_club_post(
     votes_json = None
     if payload.post_type == "poll":
         opts = [o.strip() for o in (payload.poll_options or []) if o.strip()]
-        if len(opts) < 2:
-            raise HTTPException(status_code=400, detail="Опрос должен содержать минимум 2 варианта")
+        if len(opts) < 2 or len(set(opts)) != len(opts):
+            raise HTTPException(status_code=400, detail="Опрос должен содержать минимум 2 разных варианта без повторов")
         options_json = json.dumps(opts, ensure_ascii=False)
         votes_json = json.dumps({opt: [] for opt in opts}, ensure_ascii=False)
     post = ClubPost(

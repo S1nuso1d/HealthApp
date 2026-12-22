@@ -742,6 +742,11 @@ def get_workout_plan(
             generated_at=datetime.now(timezone.utc),
             workouts=data.get("workouts", [])
         )
+    except LLMClientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ИИ временно недоступен",
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -784,19 +789,16 @@ def get_dashboard_hints(
             if profile_implies_vegetarian(profile.is_vegetarian, profile.allergies_text if profile.has_allergies else None):
                 hints = [h for h in hints if not contains_meat_or_fish(str(h))]
         return DashboardHintsResponse(hints=hints)
+    except LLMClientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ИИ временно недоступен",
+        ) from exc
     except Exception as exc:
-        if settings.AI_FALLBACK_ENABLED:
-            data = json.loads(service._build_fallback_dashboard_hints(analytics))
-            hints = [
-                _shorten_dashboard_hint(h)
-                for h in data.get("hints", [])
-                if str(h).strip()
-            ][:3]
-            return DashboardHintsResponse(hints=hints)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Ошибка генерации подсказок: {exc}"
-        )
+            detail=f"Ошибка генерации подсказок: {exc}",
+        ) from exc
 
 @router.get(
     "/proactive-tip",
@@ -830,6 +832,11 @@ def get_proactive_tip(
             tip=tip_text,
             generated_at=datetime.now(timezone.utc)
         )
+    except LLMClientError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="ИИ временно недоступен",
+        ) from exc
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

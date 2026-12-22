@@ -159,9 +159,17 @@ def install_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(request: Request, exc: RequestValidationError):
+        # Do not echo raw submitted values (passwords, tokens, health data), or
+        # serialize arbitrary objects in Pydantic's context (e.g. ValueError).
+        public_errors = [
+            {"loc": list(error.get("loc", ())),
+             "msg": str(error.get("msg", "Некорректное значение")),
+             "type": str(error.get("type", "validation_error"))}
+            for error in exc.errors()
+        ]
         return envelope(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            exc.errors(),
+            public_errors,
             current_request_id(),
         )
 

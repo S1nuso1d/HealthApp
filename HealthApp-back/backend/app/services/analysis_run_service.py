@@ -50,7 +50,7 @@ class AnalysisRunService:
         return (
             db.query(AnalysisRun)
             .filter(AnalysisRun.user_id == user_id)
-            .order_by(AnalysisRun.created_at.desc())
+            .order_by(AnalysisRun.created_at.desc(), AnalysisRun.id.desc())
             .limit(limit)
             .all()
         )

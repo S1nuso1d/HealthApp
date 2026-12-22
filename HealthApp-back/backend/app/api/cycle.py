@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 from typing import List
@@ -26,6 +28,14 @@ def _check_female(db: Session, user_id: int):
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Cycle tracking is only available for female users."
         )
+
+def _validate_cycle_dates(start_date: date, end_date: date | None) -> None:
+    if end_date is not None and end_date < start_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Дата окончания цикла не может быть раньше даты начала",
+        )
+
 
 @router.get(
     "/insights",
@@ -61,6 +71,7 @@ def create_cycle_entry(
     current_user: User = Depends(get_current_user),
 ):
     _check_female(db, current_user.id)
+    _validate_cycle_dates(entry_in.start_date, entry_in.end_date)
     new_entry = CycleEntry(
         user_id=current_user.id,
         start_date=entry_in.start_date,
@@ -85,6 +96,8 @@ def update_cycle_entry(
     if not entry:
         raise HTTPException(status_code=404, detail="Cycle entry not found")
     
+    _validate_cycle_dates(entry_in.start_date or entry.start_date, entry_in.end_date or entry.end_date)
+
     if entry_in.start_date is not None:
         entry.start_date = entry_in.start_date
     if entry_in.end_date is not None:
