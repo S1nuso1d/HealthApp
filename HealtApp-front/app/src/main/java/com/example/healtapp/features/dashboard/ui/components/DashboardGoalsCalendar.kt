@@ -26,6 +26,8 @@ import com.example.healtapp.features.dashboard.presentation.CalendarRecord
 import com.example.healtapp.features.dashboard.presentation.CalendarRecords
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -172,7 +174,7 @@ internal fun DashboardGoalsCalendarBlock(
                 fontWeight = FontWeight.SemiBold,
             )
         }
-        AppCard(quiet = true) {
+        AppCard(quiet = true, contentPadding = if (showMonth) PaddingValues(Dimens.SpaceL) else PaddingValues(horizontal = 6.dp, vertical = Dimens.SpaceL)) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!showMonth) {
                     val pagerState = rememberPagerState(
@@ -193,7 +195,7 @@ internal fun DashboardGoalsCalendarBlock(
                         val pageStart = firstMonday.plusWeeks(page.toLong())
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             (0L..6L).map { pageStart.plusDays(it) }.forEach { date ->
                                 val dto = byDate[date.toString()]
@@ -338,32 +340,37 @@ private fun WeekDayDot(
                 else -> MaterialTheme.colorScheme.onSurfaceVariant
             },
         )
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(fill)
-                .border(1.5.dp, ring, CircleShape),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center,
         ) {
-            WeekProgressRings(
-                sleep = dto?.sleep_progress,
-                water = dto?.hydration_progress,
-                steps = dto?.activity_progress,
-                food = foodProgress,
-                future = future,
-                modifier = Modifier.matchParentSize().padding(2.dp),
-            )
-            Text(
-                text = date.dayOfMonth.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = when {
-                    date > LocalDate.now() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                    selected -> MaterialTheme.colorScheme.onPrimaryContainer
-                    else -> MaterialTheme.colorScheme.onSurface
-                },
-            )
+            Box(
+                modifier = Modifier
+                    .size(maxWidth.coerceAtMost(54.dp))
+                    .clip(CircleShape)
+                    .background(fill)
+                    .border(1.5.dp, ring, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                WeekProgressRings(
+                    sleep = dto?.sleep_progress,
+                    water = dto?.hydration_progress,
+                    steps = dto?.activity_progress,
+                    food = foodProgress,
+                    future = future,
+                    modifier = Modifier.matchParentSize().padding(1.dp),
+                )
+                Text(
+                    text = date.dayOfMonth.toString(),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = when {
+                        date > LocalDate.now() -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        selected -> MaterialTheme.colorScheme.onPrimaryContainer
+                        else -> MaterialTheme.colorScheme.onSurface
+                    },
+                )
+            }
         }
         if (cycleMark) {
             Box(
@@ -387,8 +394,8 @@ private fun WeekProgressRings(
     val foodValue by animateFloatAsState(food?.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f, tween(420), label = "foodRing")
     val metrics = listOf(moveValue to areaMoveColor(), foodValue to areaFoodColor(), waterValue to areaWaterColor(), sleepValue to areaSleepColor())
     Canvas(modifier) {
-        val stroke = size.minDimension * 0.05f
-        val gap = size.minDimension * 0.066f
+        val stroke = size.minDimension * 0.061f
+        val gap = size.minDimension * 0.075f
         metrics.forEachIndexed { index, (progress, color) ->
             val radius = size.minDimension / 2f - stroke / 2f - index * gap
             if (radius > 0f) {

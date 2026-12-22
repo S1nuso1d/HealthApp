@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +30,7 @@ fun AppCard(
     enterDelayMillis: Int = 0,
     quiet: Boolean = false,
     highlight: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(Dimens.SpaceL),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val outline = when {
@@ -66,7 +68,7 @@ fun AppCard(
                         Modifier
                     },
                 )
-            Column(modifier = columnModifier.padding(Dimens.SpaceL), content = content)
+            Column(modifier = columnModifier.padding(contentPadding), content = content)
         }
     }
 
