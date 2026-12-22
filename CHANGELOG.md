@@ -148,3 +148,8 @@
 - Centered the title in the pinned compact header using the existing ScreenHeader centering; Back stays on the left, decorative badge omitted to reserve room. Other feature headers unchanged.
 - Removed the four user-selected captions (header subtitle, story basis, averages explanation, UTC/minimum-coverage paragraph). Retained exact period labels, recorded-day coverage, logged-food metric label, unavailable/insufficient-data states and non-medical disclaimer. No analytics, API or data changes.
 - Verification: docs/audit/product-quality/ITERATION_25_WEEKLY_REVIEW_QA.md.
+
+## Iteration 26 — analytics, meal diary, achievements and seasonal settings polish (22.12.2026)
+- Centered the Connections title and removed the two requested captions and evidence-expansion button. Kept observed factor descriptions, actual group counts/values, proof line, confidence and experiment actions; no causal assertions or calculation changes. The shared formatter translates score_1_10 (including the legacy double underscore variant) to a ten-point scale in comparison cells, proof strings and recommendation evidence/consent display; requests keep their canonical unit. Known measurement units are localized and unknown codes are not shown as units.
+- Empty meal slots no longer show redundant add prompts; the plus action and actual populated summaries/entries remain. Removed the separate season rank thresholds card, not the current rank or progress. Rewards/Tournaments now use two equal-weight, themed accessible segments. Holiday palette and mode radio controls are on the right, with full-row selection and settings unchanged.
+- Verification: docs/audit/product-quality/ITERATION_26_ANALYTICS_MEAL_ACHIEVEMENTS_QA.md.

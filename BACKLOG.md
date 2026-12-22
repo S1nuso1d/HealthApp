@@ -134,3 +134,6 @@
 
 - [x] Iteration 25: remove four weekly review captions, center the pinned title; QA APK installed.
 - [ ] Physical acceptance: weekly review layout on a confirmed synthetic account; no inspection of personal analytics.
+
+- [x] Iteration 26: Connections copy and units, meal slot placeholders, achievement segments/rank card, right-aligned holiday selection.
+- [ ] Physical acceptance: populated/empty meal slot, Connections cards, both achievement segments and holiday palettes on a verified synthetic account.

@@ -9,6 +9,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import com.example.healtapp.core.common.analyticsUnitLabel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -142,7 +143,7 @@ fun RecommendationsScreen(
                 text = {
                     Text("ИИ‑сервису будет передан только этот показатель из дневника: " +
                         "${evidenceSnapshot.label} (${evidenceSnapshot.metric}): " +
-                        "${evidenceSnapshot.value} ${evidenceSnapshot.unit}, " +
+                        "${evidenceSnapshot.value} ${analyticsUnitLabel(evidenceSnapshot.unit)}, " +
                         "период ${explanationSnapshot.window_days} дн. " +
                         "Имя, идентификатор аккаунта, отдельные записи и история не передаются. " +
                         "Если ИИ недоступен, останется исходная формулировка.")
@@ -180,14 +181,7 @@ fun RecommendationsScreen(
                         Text("Источник: анализ записей дневника. Окно анализа: ${explanation.window_days} дн.")
                         for (evidence in explanation.evidence) {
                             val value = NumberFormat.getNumberInstance().format(evidence.value)
-                            val unit = when (evidence.unit) {
-                                "hours" -> "ч"
-                                "ml" -> "мл"
-                                "mg" -> "мг"
-                                "steps" -> "шагов"
-                                "score_1_10" -> "из 10"
-                                else -> ""
-                            }
+                            val unit = analyticsUnitLabel(evidence.unit)
                             Text("${evidence.label}: $value $unit".trim())
                         }
                     }

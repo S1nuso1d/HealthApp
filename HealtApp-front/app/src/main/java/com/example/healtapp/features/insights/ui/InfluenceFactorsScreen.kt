@@ -1,7 +1,5 @@
 package com.example.healtapp.features.insights.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,20 +10,16 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.example.healtapp.R
+import com.example.healtapp.core.common.analyticsUnitLabel
+import com.example.healtapp.core.common.localizeAnalyticsScoreText
 import com.example.healtapp.core.ui.design.ConfidenceMeter
-import com.example.healtapp.data.network.dto.analytics.InfluenceComparisonDto
 import com.example.healtapp.features.insights.presentation.ConfidenceWords
-import java.util.Locale
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -57,11 +51,12 @@ fun InfluenceFactorsScreen(
 
     FeatureScreenShell(
         title = "Связи в записях",
-        subtitle = "Наблюдения из дневника, не медицинский вывод",
+        subtitle = "",
         icon = Icons.Filled.Insights,
         onBack = onBack,
         scrollStateKey = "influence_factors",
         compactHeader = true,
+        centerTitle = true,
     ) {
         val notice = uiState.notice
         LaunchedEffect(notice) {
@@ -94,7 +89,7 @@ fun InfluenceFactorsScreen(
             }
         }
         if (uiState.data != null) {
-            FeatureSectionTitle(title = "Наблюдения", subtitle = "Совпадение не доказывает причину")
+            FeatureSectionTitle(title = "Наблюдения")
         }
         HoursBeforeSleepCard(buckets = uiState.circadian?.hoursBeforeSleep.orEmpty())
         RecentExperimentsCard(items = uiState.recentExperiments)
@@ -152,7 +147,7 @@ private fun InfluenceFactorCard(
             }
             comparison?.proofLine?.let { proof ->
                 Text(
-                    text = proof,
+                    text = localizeAnalyticsScoreText(proof),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = contentPrimaryColor(),
@@ -190,23 +185,16 @@ private fun InfluenceFactorCard(
                         title = comparison.withDays?.let { "С фактором · $it дн." } ?: "С фактором",
                         value = comparison.withFactorValue,
                         note = comparison.withFactorNote,
-                        unit = comparison.unitLabel,
+                        unit = analyticsUnitLabel(comparison.unit ?: comparison.unitLabel),
                         modifier = Modifier.weight(1f),
                     )
                     ComparisonCell(
                         title = comparison.withoutDays?.let { "Без фактора · $it дн." } ?: "Без фактора",
                         value = comparison.withoutFactorValue,
                         note = comparison.withoutFactorNote,
-                        unit = comparison.unitLabel,
+                        unit = analyticsUnitLabel(comparison.unit ?: comparison.unitLabel),
                         modifier = Modifier.weight(1f),
                     )
-                }
-                var expanded by rememberSaveable(factor.id) { mutableStateOf(false) }
-                TextButton(onClick = { expanded = !expanded }) {
-                    Text(stringResource(if (expanded) R.string.how_we_know_hide else R.string.how_we_know_show))
-                }
-                AnimatedVisibility(visible = expanded) {
-                    EvidenceDetails(comparison)
                 }
             }
             if (factor.impact != "positive") {
@@ -224,45 +212,6 @@ private fun InfluenceFactorCard(
     }
 }
 
-/** Основание наблюдения: объём групп и разброс разницы. */
-@Composable
-private fun EvidenceDetails(comparison: InfluenceComparisonDto) {
-    val ru = Locale.forLanguageTag("ru")
-    val unit = comparison.unitLabel?.takeIf { it.isNotBlank() }?.let { " $it" }.orEmpty()
-    fun fmt(value: Double) = String.format(ru, "%.1f", value) + unit
-
-    Column(
-        modifier = Modifier.animateContentSize(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        val withValue = comparison.withFactorValue?.takeIf { it.isFinite() }
-        val withoutValue = comparison.withoutFactorValue?.takeIf { it.isFinite() }
-        if (withValue != null && withoutValue != null) {
-            val diff = withValue - withoutValue
-            val low = comparison.ciLow?.takeIf { it.isFinite() }
-            val high = comparison.ciHigh?.takeIf { it.isFinite() }
-            Text(
-                text = if (low != null && high != null) {
-                    stringResource(R.string.evidence_shift, fmt(diff), fmt(low), fmt(high))
-                } else {
-                    stringResource(R.string.evidence_shift_single, fmt(diff))
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        val withDays = comparison.withDays
-        val withoutDays = comparison.withoutDays
-        if (withDays != null && withoutDays != null) {
-            Text(stringResource(R.string.evidence_days, withDays, withoutDays), style = MaterialTheme.typography.bodyMedium)
-        }
-        Text(
-            text = stringResource(R.string.evidence_caveat),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
 @Composable
 private fun ComparisonCell(
     title: String,
@@ -274,7 +223,7 @@ private fun ComparisonCell(
     Column(modifier = modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         val formatted = value?.takeIf { it.isFinite() }?.let { v ->
-            val number = if (v % 1.0 == 0.0) v.toInt().toString() else "%.1f".format(v)
+            val number = if (v % 1.0 == 0.0) v.toInt().toString() else String.format(java.util.Locale.forLanguageTag("ru-RU"), "%.1f", v)
             if (unit.isNullOrBlank()) number else "$number $unit"
         } ?: "—"
         Text(formatted, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

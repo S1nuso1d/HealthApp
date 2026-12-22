@@ -208,12 +208,9 @@ fun MealSlotSection(
     val protein = meals.sumOf { (it.protein_g ?: 0f).toDouble() }.toFloat()
     val fat = meals.sumOf { (it.fat_g ?: 0f).toDouble() }.toFloat()
     val carbs = meals.sumOf { (it.carbs_g ?: 0f).toDouble() }.toFloat()
-    val subtitle = when {
-        meals.isEmpty() -> "Пока пусто · нажмите +, чтобы добавить"
-        else -> buildString {
-            append("${meals.size} поз. · $totalKcal ккал")
-            if (timeHint.isNotBlank()) append(" · $timeHint")
-        }
+    val subtitle = if (meals.isEmpty()) null else buildString {
+        append("${meals.size} поз. · $totalKcal ккал")
+        if (timeHint.isNotBlank()) append(" · $timeHint")
     }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -261,11 +258,13 @@ fun MealSlotSection(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    subtitle?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 TextButton(onClick = onAdd) {
                     Icon(Icons.Filled.Add, contentDescription = "Добавить", modifier = Modifier.size(20.dp))

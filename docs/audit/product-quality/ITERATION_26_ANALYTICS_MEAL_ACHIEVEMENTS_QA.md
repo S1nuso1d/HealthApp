@@ -1,0 +1,7 @@
+# Iteration 26 — analytics, meal diary, achievements and seasonal settings QA (22.12.2026)
+
+- Removed requested copy and expansion button from Connections, centered title. Comparison group values and counts, confidence, factor description, proof, and experiment controls retained. Shared display formatter localizes score wire code in cells and legacy proof text; also recommendation display/consent. Unit on actual API payload is unchanged. Correlation is still labeled as association, not causation.
+- Empty meal slot prompt absent without reserved row; actual plus/counts/entries remain. Rank threshold card removed, current rank/progress unchanged. Two equal-weight selectable role-tab segments; two festive radio groups have trailing dots, same selection callbacks.
+- Test-first check initially blocked at compile (new functions absent). After implementation the 3 formatting tests and complete 180 JVM tests / 62 suites passed, zero failures/errors/skips. testDebugUnitTest, assembleDebug, lintDebug PASS in 2m10s. Lint counts {'Warning': 189, 'Hint': 16}; graphify 9568 nodes. Source search found no removed requested headings and no direct score wire label outside formatter.
+- QA APK SHA256 B5877A7A7B71646119DECD42E3EBCAD110073E2B78C917BFCD70C310ABFF4558 (113467840 bytes), adb install -r Success, remote hash matched. QA healthz dev/database ok.
+- Physical acceptance NOT_RUN: prior active identity not confirmed as synthetic; no health records accessed or modified, no logout. User can inspect installed build. Original checkout and production unchanged.

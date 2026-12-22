@@ -161,7 +161,6 @@ private fun SeasonalOption(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected = selected, onClick = null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let {
@@ -169,5 +168,6 @@ private fun SeasonalOption(
             }
         }
         trailing()
+        RadioButton(selected = selected, onClick = null)
     }
 }

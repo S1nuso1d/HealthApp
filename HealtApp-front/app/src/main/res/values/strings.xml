@@ -36,13 +36,6 @@
     <string name="confidence_2">Возможно</string>
     <string name="confidence_3">Скорее всего</string>
     <string name="confidence_4">Довольно уверенно</string>
-    <string name="how_we_know_show">Как мы это узнали</string>
-    <string name="how_we_know_hide">Скрыть</string>
-    <string name="evidence_luck">Шанс, что это случайность: %1$s</string>
-    <string name="evidence_shift">Типичная разница: %1$s (диапазон от %2$s до %3$s)</string>
-    <string name="evidence_shift_single">Типичная разница: %1$s</string>
-    <string name="evidence_days">Сравнили %1$d и %2$d дней</string>
-    <string name="evidence_caveat">Это закономерность в ваших данных, а не доказательство причины.</string>
     <string name="label_scan_title">Таблица пищевой ценности</string>
     <string name="label_scan_hint">Сфотографируйте этикетку — заполним калории, белки, жиры и углеводы на 100 г. Обязательно проверьте числа перед сохранением.</string>
     <string name="label_scan_camera">Сфотографировать таблицу</string>

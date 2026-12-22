@@ -8,8 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,7 +35,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -42,8 +48,7 @@ import com.example.healtapp.core.ui.components.FeatureHighlightPanel
 import com.example.healtapp.core.ui.components.FeatureInlineNotice
 import com.example.healtapp.core.ui.components.FeatureScreenShell
 import com.example.healtapp.core.ui.components.FeatureSectionTitle
-import com.example.healtapp.core.ui.components.RoundedSectionTabs
-import com.example.healtapp.core.ui.components.RoundedTabItem
+import com.example.healtapp.core.ui.theme.Dimens
 import com.example.healtapp.core.ui.theme.LocalAccentAppearance
 import com.example.healtapp.core.ui.theme.MintPrimary
 import com.example.healtapp.core.ui.theme.SkyPrimary
@@ -57,7 +62,6 @@ import com.example.healtapp.data.network.dto.gamification.AchievementItemDto
 import com.example.healtapp.data.network.dto.gamification.AchievementLeaderboardEntryDto
 import com.example.healtapp.data.network.dto.gamification.AchievementPointRuleDto
 import com.example.healtapp.data.network.dto.gamification.AchievementTierDto
-import com.example.healtapp.data.network.dto.gamification.AchievementTierDefDto
 import com.example.healtapp.features.achievements.presentation.AchievementsViewModel
 import com.example.healtapp.features.achievements.ui.components.achievementIcon
 import com.example.healtapp.features.achievements.ui.components.formatAchievementProgressValue
@@ -97,16 +101,7 @@ fun AchievementsScreen(onBack: () -> Unit = {}) {
             total = uiState.totalCount,
         )
 
-        SeasonRanks(tiers = uiState.tiers, currentTierCode = uiState.tier?.code)
-
-        RoundedSectionTabs(
-            tabs = listOf(
-                RoundedTabItem(0, "Награды", Icons.Filled.EmojiEvents),
-                RoundedTabItem(1, "Турнир", Icons.Filled.Leaderboard),
-            ),
-            selected = tab,
-            onSelect = { tab = it },
-        )
+        AchievementTabs(selected = tab, onSelect = { tab = it })
 
         if (tab == 1) {
             TournamentTab(
@@ -226,19 +221,37 @@ private fun SeasonRankCard(
 }
 
 @Composable
-private fun SeasonRanks(
-    tiers: List<AchievementTierDefDto>,
-    currentTierCode: String?,
-) {
-    if (tiers.isNotEmpty()) {
-        CollapsibleAppCard(title = "Ранги сезона", subtitle = "Пороги сезонных очков") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                tiers.sortedBy { it.min_points }.forEach { tier ->
-                    TournamentDetailRow(
-                        label = if (tier.code == currentTierCode) "${tier.title} · ваш ранг" else tier.title,
-                        value = "${tier.min_points}",
-                    )
-                }
+private fun AchievementTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val segmentShape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surfaceVariant)
+            .selectableGroup()
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        listOf("Награды", "Турниры").forEachIndexed { index, title ->
+            val active = selected == index
+            Box(
+                modifier = Modifier.weight(1f)
+                    .heightIn(min = Dimens.MinTouchTarget)
+                    .clip(segmentShape)
+                    .then(if (active) Modifier.background(colors.primaryContainer) else Modifier)
+                    .selectable(selected = active, role = Role.Tab, onClick = { onSelect(index) })
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = title,
+                    color = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         }
     }
