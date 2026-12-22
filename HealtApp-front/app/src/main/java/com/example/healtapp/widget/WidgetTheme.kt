@@ -16,39 +16,49 @@ object WidgetColors {
     fun fixed(hex: Long) = ColorProvider(day = Color(hex), night = Color(hex))
 
     val Surface = ColorProvider(
-        day = Color(0xFFF8FCFF),
-        night = Color(0xFF1C1C1E),
+        day = Color(0xFFF7F5EE),
+        night = Color(0xFF192321),
     )
     val SurfaceBorder = ColorProvider(
-        day = Color(0x1A54A0FF),
-        night = Color(0x33FFFFFF),
+        day = Color(0xFFDCE3D9),
+        night = Color(0xFF354540),
     )
     val TextPrimary = ColorProvider(
-        day = Color(0xFF16324F),
-        night = Color(0xFFF5F5F5),
+        day = Color(0xFF132B27),
+        night = Color(0xFFF1F6F2),
     )
     val TextMuted = ColorProvider(
-        day = Color(0xFF5A6B7D),
-        night = Color(0xB3EBEBF5),
+        day = Color(0xFF536963),
+        night = Color(0xFFBACBC4),
     )
     val OnHero = fixed(0xFFFFFFFF)
     val HeroMuted = fixed(0xD9FFFFFF)
     val Track = ColorProvider(
-        day = Color(0xFFE8F4FC),
-        night = Color(0xFF2C2C2E),
+        day = Color(0xFFE3E7DF),
+        night = Color(0xFF35443F),
     )
-    val Accent = fixed(Sky)
-    val AccentMint = fixed(Mint)
-    val ButtonFill = fixed(Sky)
-    val ButtonText = fixed(0xFFFFFFFF)
+    val Accent = pair(0xFF126C62, 0xFF83DCCD)
+    val AccentMint = Accent
+    val ButtonFill = pair(0xFF126C62, 0xFF83DCCD)
+    val ButtonText = pair(0xFFFFFFFF, 0xFF0D302A)
     val ChipBg = ColorProvider(
-        day = Color(0xFFEAF5FF),
-        night = Color(0xFF2A2A2E),
+        day = Color(0xFFE2EFE8),
+        night = Color(0xFF293C36),
     )
     val ChipText = ColorProvider(
-        day = Color(0xFF2E86DE),
-        night = Color(0xFF54A0FF),
+        day = Color(0xFF126C62),
+        night = Color(0xFF95DED0),
     )
+    private fun pair(day: Long, night: Long) = ColorProvider(day = Color(day), night = Color(night))
+
+    val Sleep = pair(0xFF664982, 0xFFD8B8F4)
+    val Water = pair(0xFF255B82, 0xFFA8D6F4)
+    val Steps = pair(0xFF346947, 0xFFA6DAB1)
+    val Nutrition = pair(0xFF8A4F24, 0xFFF5BE8C)
+    val SleepTint = pair(0xFFF0E8F7, 0xFF342A40)
+    val WaterTint = pair(0xFFE8F1F8, 0xFF233745)
+    val StepsTint = pair(0xFFE7F0E7, 0xFF293D31)
+    val NutritionTint = pair(0xFFF7EDE0, 0xFF403128)
 }
 
 object WidgetTextStyles {

@@ -21,7 +21,7 @@ import android.os.Looper
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.healtapp.MainActivity
-import com.example.healtapp.R
+import com.example.healtapp.notifications.withHealthAppBranding
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationResult
@@ -215,7 +215,7 @@ class LiveWorkoutService : Service(), SensorEventListener {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("$title · GPS")
             .setContentText(text)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .withHealthAppBranding(this)
             .setOngoing(true)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)

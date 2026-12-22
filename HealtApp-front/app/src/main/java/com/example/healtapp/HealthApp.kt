@@ -16,12 +16,24 @@ import com.example.healtapp.notifications.ReminderScheduler
 import dagger.hilt.android.HiltAndroidApp
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import com.example.healtapp.data.preferences.TokenStorage
+import com.example.healtapp.widget.refreshAllWidgets
+import com.example.healtapp.wear.WearSnapshotSync
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @HiltAndroidApp
 class HealthApp : Application(), Configuration.Provider {
     
     @Inject
     lateinit var workerFactory: HiltWorkerFactory
+    @Inject lateinit var widgetTokens: TokenStorage
+    private val widgetSessionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     @Inject
     lateinit var connectivitySyncCoordinator: com.example.healtapp.data.network.offline.ConnectivitySyncCoordinator
@@ -43,6 +55,14 @@ class HealthApp : Application(), Configuration.Provider {
         scheduleSocialSync()
         scheduleOfflineSync()
         connectivitySyncCoordinator.start()
+        // Clear rendered launcher / wearable cache when the account or login generation changes.
+        // Event-driven only, no periodic network work.
+        widgetSessionScope.launch {
+            widgetTokens.healthConnectConsentFlow().map { it.account }.distinctUntilChanged().collect {
+                refreshAllWidgets(this@HealthApp)
+                WearSnapshotSync.clear(this@HealthApp)
+            }
+        }
     }
 
     private fun scheduleOfflineSync() {

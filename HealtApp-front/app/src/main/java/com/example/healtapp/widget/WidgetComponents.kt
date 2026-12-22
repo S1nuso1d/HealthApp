@@ -7,6 +7,10 @@ import androidx.glance.ImageProvider
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.background
+import androidx.glance.appwidget.LinearProgressIndicator
+import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.unit.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
@@ -18,7 +22,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.text.Text
 import com.example.healtapp.R
-import kotlin.math.roundToInt
 
 @Composable
 fun WidgetSurface(
@@ -28,6 +31,7 @@ fun WidgetSurface(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .appWidgetBackground()
             .background(ImageProvider(R.drawable.widget_surface_bg))
             .padding(2.dp),
     ) {
@@ -110,26 +114,14 @@ fun WidgetMetricRow(
 fun WidgetProgressBar(
     progress: Float,
     modifier: GlanceModifier = GlanceModifier,
+    accent: ColorProvider = WidgetColors.AccentMint,
 ) {
-    val clamped = progress.coerceIn(0f, 1f)
-    val filledSegments = (clamped * 20f).roundToInt().coerceIn(0, 20)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(6.dp),
-    ) {
-        repeat(20) { index ->
-            Box(
-                modifier = GlanceModifier
-                    .defaultWeight()
-                    .height(6.dp)
-                    .padding(horizontal = 1.dp)
-                    .background(
-                        if (index < filledSegments) WidgetColors.AccentMint else WidgetColors.Track,
-                    ),
-            ) {}
-        }
-    }
+    LinearProgressIndicator(
+        progress = progress.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f,
+        modifier = modifier.fillMaxWidth().height(4.dp),
+        color = accent,
+        backgroundColor = WidgetColors.Track,
+    )
 }
 
 @Composable
@@ -140,6 +132,7 @@ fun WidgetQuickChip(
 ) {
     Box(
         modifier = modifier
+            .cornerRadius(12.dp)
             .background(WidgetColors.ChipBg)
             .clickable(onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -157,6 +150,7 @@ fun WidgetActionButton(
 ) {
     Box(
         modifier = modifier
+            .cornerRadius(12.dp)
             .background(WidgetColors.ButtonFill)
             .clickable(onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),

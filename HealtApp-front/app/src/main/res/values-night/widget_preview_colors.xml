@@ -1,0 +1,6 @@
+<resources>
+    <color name="widget_preview_text">#F0F6F2</color>
+    <color name="widget_preview_muted">#BAC8C1</color>
+    <color name="widget_preview_action">#21433D</color>
+    <color name="widget_preview_action_text">#C6EEE4</color>
+</resources>

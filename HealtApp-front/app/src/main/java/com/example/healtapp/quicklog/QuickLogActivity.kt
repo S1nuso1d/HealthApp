@@ -17,8 +17,8 @@ class QuickLogActivity : ComponentActivity() {
         val amountMl = intent.getIntExtra(EXTRA_AMOUNT_ML, DEFAULT_AMOUNT_ML).coerceIn(50, 2000)
         val appContext = applicationContext
         lifecycleScope.launch {
-            WidgetHydrationActions.addWater(appContext, amountMl)
-            Toast.makeText(appContext, "Добавлено: вода $amountMl мл", Toast.LENGTH_SHORT).show()
+            val queued = WidgetHydrationActions.addWater(appContext, amountMl)
+            Toast.makeText(appContext, if (queued) "Вода $amountMl мл в очереди" else "Не удалось добавить воду. Откройте HealthApp.", Toast.LENGTH_SHORT).show()
             finish()
         }
     }

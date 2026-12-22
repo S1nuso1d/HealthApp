@@ -257,3 +257,7 @@ QA verification: see docs/audit/product-quality/ITERATION_16_17_SOCIAL_POLICY_QA
 
 ## Iteration 32 — recipe text import, private photos and 41 recipes (22.12.2026)
 - Actual local-only Ollama draft extraction from pasted text, manual edit/confirm, unknown ingredients quantified only when explicit. 41 curated recipes and full UI cuisine aliases. Personal photos are authenticated owner-only bounded bytes, no shared cache, persisted by additive 0016 migration with QA-only backup and verification. Unified meal slot card, exact direct @ReceptoriaBot link, duplicate profile row removed without deleting preferences, exact saved preference caption removed. QA installed; 201 Android/438 backend tests pass, actual synthetic local AI HTTP 200. Report: docs/audit/product-quality/ITERATION_32_RECIPE_IMPORT_PHOTOS_CATALOG_QA.md.
+
+
+## Iteration 33 — notifications and six launcher widgets (22.12.2026)
+- Actual HealthApp brand mark in notifications; redesigned summary/water/actions and new sleep/steps/nutrition Glance widgets, size-adaptive and neutral light/dark. Current observed data only, pending water separate, safe session/date guarded action and external navigation. QA backend unchanged. Mail.ru SMTP authentication previously verified and enabled on QA via local encrypted app password; manual delivery verification belongs to user. Preserve mail and local Ollama on QA restart, no secrets in repository. Report: docs/audit/product-quality/ITERATION_33_NOTIFICATIONS_WIDGETS_QA.md.

@@ -47,3 +47,6 @@ Owner-scoped `meal_preferences` and `meal_plan_entries` are HealthApp snapshots 
 
 
 - Iteration 32: authenticated local-only `/meal-planning/recipes/parse` uses bounded source text and validated draft, zero persistence until user-confirmed POST. `personal_recipe_photos`, migration 0016, composite FK owner+recipe and cascade, bounded metadata-free JPEG, authenticated POST/GET `/meal-planning/recipes/{id}/photo`, private photo revision projected to list/week. Client uses scoped streaming loader and system photo picker. No raw image or health records passed to model or external endpoint.
+
+
+- Iteration 33: six Glance providers share `WidgetSnapshotStore` captured scope, observed flags, date/timestamp, local queue-derived pending hydration. `refreshAllWidgets` uses all providers; app session flow refreshes/clears wearable snapshot. Widget hydration delegates to durable pending sync, WorkManager reconciles confirmed summary. MainActivity retains allowed external route in state flow; AppNavGraph defers until active session/non-auth route. No new dependency or backend endpoint.

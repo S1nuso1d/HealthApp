@@ -70,3 +70,6 @@ Approved nine HealthApp UX/product items implemented without main layout redesig
 
 
 - Iteration 32: recipe extraction sends only user-entered text to verified loopback Ollama, returns source-validated nonpersistent draft, cannot invent unconfirmed quantities or steps. Owner photo is a separate bounded metadata-free private JPEG keyed by owner+recipe; authenticated no-store and scope-checked UI, no shared cache. Plan snapshots retain ingredient/portions independent of photo revision. Direct user-provided Telegram URL opens only from explicit tap; integration permissions unchanged. Remove displayed duplicate profile entry, not actual preference records or ingredient checks.
+
+
+- Iteration 33: notification small icon must be platform-tinted alpha shape; large icon optional. Widgets are local-date/owner/origin/session-scoped snapshots, no defaults when unknown, no personal brief on launcher, pending entries separate from confirmed totals. Quick action never consumes stale marker, external route stays pending until an authenticated app destination. Event-based account invalidation clears local widget and wearable snapshot; OS retains RemoteViews until next refresh. QA SMTP authentication verified; encrypted local credential and config preserved on restart, no secrets or outbound test mail in repository.

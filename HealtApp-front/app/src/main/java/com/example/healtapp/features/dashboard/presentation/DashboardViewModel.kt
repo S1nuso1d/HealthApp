@@ -40,7 +40,12 @@ import com.example.healtapp.features.activity.presentation.isWalkLikeApi
 import com.example.healtapp.features.sleep.presentation.SleepHelper
 import com.example.healtapp.features.profile.ProfileRus
 import com.example.healtapp.widget.refreshAllWidgets
-import com.example.healtapp.widget.toWidgetSnapshot
+import com.example.healtapp.data.preferences.WidgetSnapshotScope
+import com.example.healtapp.widget.withObservedSteps
+import com.example.healtapp.widget.withObservedWater
+import com.example.healtapp.widget.observedWaterFor
+import com.example.healtapp.widget.withObservedSleep
+import com.example.healtapp.widget.withObservedCalories
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
@@ -423,6 +428,7 @@ class DashboardViewModel @Inject constructor(
 
             try {
                 val today = LocalDate.now()
+                val widgetScope = widgetSnapshotStore.captureScope()?.takeIf { it.date == today }
                 val currentMonth = YearMonth.from(today)
                 val phase1 = coroutineScope {
                     val calendarDeferred = async {
@@ -454,11 +460,12 @@ class DashboardViewModel @Inject constructor(
                 }
 
                 applyPhase1(phase1, diaryReads.any { it.isFailure }, reachability)
+                if (widgetScope != null) publishWidgetPhase1(widgetScope, phase1)
 
                 launch { loadDashboardHome() }
                 launch { loadAiRecommendations() }
                 launch { refreshStepsFromHealthConnect() }
-                launch { loadDashboardExtras(phase1.profileResult.getOrNull()) }
+                launch { loadDashboardExtras(phase1.profileResult.getOrNull(), widgetScope) }
                 launch { loadTonightContext() }
                 val selectedMonth = _uiState.value.goalsCalendarMonth
                 loadGoalsCalendar(selectedMonth, phase1.stepCalendar.filter { it.date.startsWith(selectedMonth.toString()) }
@@ -665,7 +672,7 @@ class DashboardViewModel @Inject constructor(
             cyclePhaseTitle = previous.cyclePhaseTitle,
             ),
         )
-        syncWidgetsFromState(_uiState.value)
+
     }
 
     private suspend fun readConsentedSteps(): Pair<Int?, HealthConnectGrant?> {
@@ -745,16 +752,42 @@ class DashboardViewModel @Inject constructor(
                 ),
             )
         }
-        syncWidgetsFromState(_uiState.value)
+
     }
 
-    private suspend fun syncWidgetsFromState(state: DashboardUiState) {
-        val day = LocalDate.now().toString()
-        val serverSteps = resolveStepsToday(day, ActivityStepsHelper.sumStepsForDate(cachedActivityHistory, day), null)
-        val snapshot = state.toWidgetSnapshot().copy(stepsToday = serverSteps.count)
-        widgetSnapshotStore.save(snapshot)
+    private suspend fun publishWidgetPhase1(scope: WidgetSnapshotScope, phase: Phase1Results) {
+        val day = scope.date.toString()
+        val activities = phase.activityResult.getOrNull()
+        val dayActivities = activities.orEmpty().filter {
+            ActivityStepsHelper.activityDateKey(it.start_time) == day
+        }
+        val server = phase.stepCalendar.firstOrNull { it.date == day }
+        val steps = displaySteps(null, server, ActivityStepsHelper.sumStepsForDate(dayActivities, day),
+            dayActivities.any { it.steps != null })
+        val water = phase.hydrationResult.getOrNull()?.observedWaterFor(scope.account.userId, day)
+        val profile = phase.profileResult.getOrNull()
+        val snapshot = widgetSnapshotStore.update(scope) { current ->
+            var next = current
+            if (server != null || activities != null) {
+                next = next.withObservedSteps(steps.count.takeIf { steps.recorded })
+            }
+            if (water != null) {
+                next = next.withObservedWater(water)
+            }
+            if (profile != null) {
+                next = next.copy(
+                    stepsGoal = profile.target_steps?.takeIf { it > 0 } ?: 0,
+                    waterGoalMl = profile.target_water_ml?.toInt()?.takeIf { it > 0 } ?: 0,
+                    caloriesTarget = profile.target_daily_calories?.takeIf { it > 0 } ?: 0,
+                    sleepTargetHours = profile.target_sleep_hours?.takeIf { it.isFinite() && it > 0 } ?: 0f,
+                )
+            }
+            next
+        } ?: return
         refreshAllWidgets(appContext)
-        runCatching { WearSnapshotSync.push(appContext, snapshot) }
+        if (widgetSnapshotStore.captureScope() == scope) {
+            runCatching { WearSnapshotSync.push(appContext, snapshot, scope.actionMarker) }
+        }
     }
 
     private suspend fun loadDashboardHome() {
@@ -821,7 +854,7 @@ class DashboardViewModel @Inject constructor(
                     topInsights = insights,
                 )
             }
-            syncWidgetsFromState(_uiState.value)
+
         }.onFailure { e ->
             _uiState.update { current ->
                 current.copy(
@@ -832,7 +865,10 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private suspend fun loadDashboardExtras(profile: com.example.healtapp.data.network.dto.profile.ProfileDto?) {
+    private suspend fun loadDashboardExtras(
+        profile: com.example.healtapp.data.network.dto.profile.ProfileDto?,
+        widgetScope: WidgetSnapshotScope?,
+    ) {
         val extras = coroutineScope {
             val sleepDeferred = async { sleepRepository.getSleepHistory() }
             val hydrationHistoryDeferred = async { hydrationRepository.getHydrationHistory() }
@@ -844,9 +880,9 @@ class DashboardViewModel @Inject constructor(
                 }
             }
             ExtrasResults(
-                sleepList = sleepDeferred.await().getOrNull().orEmpty(),
+                sleepRead = sleepDeferred.await().getOrNull(),
                 hydrationHistory = hydrationHistoryDeferred.await().getOrNull().orEmpty(),
-                mealHistory = mealHistoryDeferred.await().getOrNull().orEmpty(),
+                mealRead = mealHistoryDeferred.await().getOrNull(),
                 states = statesDeferred.await().getOrNull().orEmpty(),
                 vitalsSamples = vitalsDeferred.await().getOrNull().orEmpty(),
             )
@@ -855,6 +891,22 @@ class DashboardViewModel @Inject constructor(
         val latestSleep = extras.sleepList
             .filter { SleepHelper.wakeDateKey(it.sleep_end) == todayKey }
             .maxByOrNull { it.sleep_end }
+        if (widgetScope != null && widgetScope.date.toString() == todayKey) {
+            val owner = widgetScope.account.userId
+            val updated = widgetSnapshotStore.update(widgetScope) { current ->
+                var next = current
+                if (extras.sleepRead != null) {
+                    next = next.withObservedSleep(latestSleep?.takeIf { it.user_id == owner }?.duration_hours)
+                }
+                if (extras.mealRead != null) {
+                    val mealsToday = extras.mealHistory.filter { it.meal_time.take(10) == todayKey }
+                    val complete = mealsToday.size < 1000 && mealsToday.all { it.user_id == owner }
+                    next = next.withObservedCalories(if (complete) mealsToday.map { it.calories } else emptyList())
+                }
+                next
+            }
+            if (updated != null) refreshAllWidgets(appContext)
+        }
         val todayState = extras.states
             .filter { state ->
                 runCatching {
@@ -953,7 +1005,7 @@ class DashboardViewModel @Inject constructor(
                 ),
             )
         }
-        syncWidgetsFromState(_uiState.value)
+
     }
 
     private suspend fun refreshStepsFromHealthConnect() {
@@ -1057,12 +1109,15 @@ class DashboardViewModel @Inject constructor(
     }
 
     private data class ExtrasResults(
-        val sleepList: List<com.example.healtapp.data.network.dto.sleep.SleepDto>,
+        val sleepRead: List<com.example.healtapp.data.network.dto.sleep.SleepDto>?,
         val hydrationHistory: List<HydrationDto>,
-        val mealHistory: List<com.example.healtapp.data.network.dto.meal.MealDto>,
+        val mealRead: List<com.example.healtapp.data.network.dto.meal.MealDto>?,
         val states: List<com.example.healtapp.data.network.dto.wellness.UserStateDto>,
         val vitalsSamples: List<com.example.healtapp.data.network.dto.health.HealthSampleDto>,
-    )
+    ) {
+        val sleepList get() = sleepRead.orEmpty()
+        val mealHistory get() = mealRead.orEmpty()
+    }
 
     fun updateMood(mood: Int) {
         _uiState.update { it.copy(moodCheckIn = it.moodCheckIn.copy(mood = mood.coerceIn(1, 10))) }
@@ -1154,12 +1209,9 @@ class DashboardViewModel @Inject constructor(
         while (true) {
             val key = day.toString()
             val total = byDay[key]?.sumOf { it.amount_ml } ?: 0
-            if (total >= target) {
-                streak++
-                day = day.minusDays(1)
-            } else {
-                break
-            }
+            if (total < target) break
+            streak += 1
+            day = day.minusDays(1)
         }
         return streak
     }

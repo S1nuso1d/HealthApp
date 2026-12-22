@@ -24,10 +24,10 @@ class WaterTileService : TileService() {
 
     override fun onClick() {
         scope.launch {
-            WidgetHydrationActions.addWater(applicationContext, 250)
+            val queued = WidgetHydrationActions.addWater(applicationContext, 250)
             qsTile?.apply {
-                state = Tile.STATE_ACTIVE
-                label = "Добавлено"
+                state = if (queued) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+                label = if (queued) "В очереди" else "Откройте HealthApp"
                 updateTile()
             }
             delay(1500)

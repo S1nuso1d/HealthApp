@@ -6,6 +6,10 @@ import com.example.healtapp.features.receptoria.receptoriaRecipeFromUrl
 import com.example.healtapp.features.receptoria.validRecipeId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import com.example.healtapp.core.navigation.allowedExternalRoute
+import com.example.healtapp.data.preferences.TokenStorage
+import com.example.healtapp.notifications.HealthNotificationHelper
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -29,6 +33,21 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
     private val pendingRecipe = MutableStateFlow<String?>(null)
     val pendingReceptoriaRecipe = pendingRecipe.asStateFlow()
+    private val pendingRoute = MutableStateFlow<String?>(null)
+    val pendingExternalRoute = pendingRoute.asStateFlow()
+
+    @Inject lateinit var externalTokenStorage: TokenStorage
+    fun externalNavigationSession() = externalTokenStorage.tokenFlow().map { !it.isNullOrBlank() }
+
+    private fun acceptExternalRoute(intent: Intent?) {
+        val route = allowedExternalRoute(intent?.getStringExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE))
+        intent?.removeExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE)
+        if (route != null) pendingRoute.value = route
+    }
+
+    fun consumeExternalRoute(route: String) {
+        if (pendingRoute.value == route) pendingRoute.value = null
+    }
 
     fun retainRecipeAfterLogin(recipeId: String?) {
         if (recipeId != null && validRecipeId(recipeId)) pendingRecipe.value = recipeId
@@ -48,10 +67,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         acceptRecipeIntent(intent)
+        acceptExternalRoute(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("m04_pending_recipe", pendingRecipe.value)
+        outState.putString("pending_external_route", pendingRoute.value)
         super.onSaveInstanceState(outState)
     }
     @Inject
@@ -65,8 +86,14 @@ class MainActivity : ComponentActivity() {
         // и так обязательно при targetSdk 35, здесь выравниваем поведение и для старых версий.
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) acceptRecipeIntent(intent)
-        else retainRecipeAfterLogin(savedInstanceState.getString("m04_pending_recipe"))
+        if (savedInstanceState == null) {
+            acceptRecipeIntent(intent)
+            acceptExternalRoute(intent)
+        } else {
+            retainRecipeAfterLogin(savedInstanceState.getString("m04_pending_recipe"))
+            pendingRoute.value = allowedExternalRoute(savedInstanceState.getString("pending_external_route"))
+            acceptExternalRoute(intent)
+        }
 
         QuickLogShortcuts.register(this)
         GentleMode.init(this)

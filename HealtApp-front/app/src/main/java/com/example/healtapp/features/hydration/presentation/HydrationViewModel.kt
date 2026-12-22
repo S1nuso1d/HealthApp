@@ -15,7 +15,8 @@ import com.example.healtapp.data.network.offline.OfflineReplayGate
 import com.google.gson.Gson
 import com.example.healtapp.data.preferences.HydrationPrefs
 import com.example.healtapp.data.preferences.PendingSyncStore
-import com.example.healtapp.data.preferences.WidgetSnapshot
+import com.example.healtapp.widget.withObservedWater
+import com.example.healtapp.widget.observedWaterFor
 import com.example.healtapp.data.preferences.WidgetSnapshotStore
 import com.example.healtapp.data.sync.PendingSyncFlusher
 import com.example.healtapp.domain.repository.HydrationRepository
@@ -88,6 +89,7 @@ class HydrationViewModel @Inject constructor(
             val waterTarget = recoveryModePrefs.waterTarget(referenceTarget ?: 2500) + workoutWaterBoostPrefs.extraMlToday()
             _uiState.update { it.copy(diaryReferenceTarget = referenceTarget) }
 
+            val widgetScope = widgetSnapshotStore.captureScope()
             val result = repository.getTodayHydrationSummary()
 
             val pending = loadPendingWater()
@@ -101,9 +103,13 @@ class HydrationViewModel @Inject constructor(
                         pendingWater = pending,
                     )
                 }
-                val snap = widgetSnapshotStore.load() ?: WidgetSnapshot()
-                widgetSnapshotStore.save(snap.copy(waterMl = summary.total_ml))
-                refreshAllWidgets(appContext)
+                if (widgetScope != null) {
+                    val water = summary.observedWaterFor(widgetScope.account.userId, widgetScope.date.toString())
+                    widgetSnapshotStore.update(widgetScope) { current ->
+                        (water?.let(current::withObservedWater) ?: current).copy(waterGoalMl = referenceTarget ?: 0)
+                    }
+                    refreshAllWidgets(appContext)
+                }
             }.onFailure { throwable ->
                 if (throwable is kotlinx.coroutines.CancellationException) throw throwable
                 _uiState.update {

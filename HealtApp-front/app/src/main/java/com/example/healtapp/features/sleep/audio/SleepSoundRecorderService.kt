@@ -10,7 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.example.healtapp.R
+import com.example.healtapp.notifications.withHealthAppBranding
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -86,7 +86,7 @@ class SleepSoundRecorderService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Запись звуков сна")
             .setContentText(status)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .withHealthAppBranding(this)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .build()

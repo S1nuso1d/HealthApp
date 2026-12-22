@@ -133,29 +133,10 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val mainActivity = activity as? MainActivity
     val fallbackRecipeFlow = remember { MutableStateFlow<String?>(null) }
     val pendingRecipe by (mainActivity?.pendingReceptoriaRecipe ?: fallbackRecipeFlow).collectAsStateWithLifecycle()
-    LaunchedEffect(activity.intent) {
-        val route = activity.intent.getStringExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE) ?: return@LaunchedEffect
-        activity.intent.removeExtra(HealthNotificationHelper.EXTRA_NAV_ROUTE)
-        val dest = when (route) {
-            NavRoutes.Dashboard.route,
-            NavRoutes.Activity.route,
-            NavRoutes.Hydration.route,
-            NavRoutes.Nutrition.route,
-            NavRoutes.Recommendations.route,
-            NavRoutes.Notifications.route,
-            NavRoutes.WeeklyReview.route,
-            NavRoutes.InfluenceFactors.route,
-            NavRoutes.Pills.route,
-            NavRoutes.Friends.route,
-            NavRoutes.Profile.route,
-            NavRoutes.DataImport.route,
-            NavRoutes.ServerConnection.route -> route
-            else -> null
-        }
-        if (dest != null && navController.currentDestination?.route != dest) {
-            navController.navigate(dest) { launchSingleTop = true }
-        }
-    }
+    val fallbackRouteFlow = remember { MutableStateFlow<String?>(null) }
+    val pendingExternalRoute by (mainActivity?.pendingExternalRoute ?: fallbackRouteFlow).collectAsStateWithLifecycle()
+    val externalSessionFlow = remember(mainActivity) { mainActivity?.externalNavigationSession() ?: MutableStateFlow(false) }
+    val externalHasSession by externalSessionFlow.collectAsStateWithLifecycle(initialValue = false)
 
     LaunchedEffect(navController) {
         AppRefreshBus.sessionExpired.collectLatest {
@@ -177,6 +158,12 @@ fun AppNavGraph(whiteBottomBar: Boolean) {
     val bottomBarRoutes = AppDestinations.bottomNavItems.map { it.route }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    LaunchedEffect(pendingExternalRoute, currentRoute, externalHasSession) {
+        val route = pendingExternalRoute ?: return@LaunchedEffect
+        if (!canOpenExternalRoute(currentRoute, externalHasSession)) return@LaunchedEffect
+        if (currentRoute != route) navController.navigate(route) { launchSingleTop = true }
+        mainActivity?.consumeExternalRoute(route)
+    }
     LaunchedEffect(pendingRecipe, currentRoute) {
         val id = pendingRecipe ?: return@LaunchedEffect
         if (currentRoute != null && currentRoute !in setOf(

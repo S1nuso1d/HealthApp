@@ -164,6 +164,19 @@
                 android:resource="@xml/quick_actions_widget_info" />
         </receiver>
 
+        <receiver android:name=".widget.SleepMetricWidgetReceiver" android:exported="true" android:label="@string/widget_sleep_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/sleep_metric_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.StepsMetricWidgetReceiver" android:exported="true" android:label="@string/widget_steps_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/steps_metric_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.NutritionMetricWidgetReceiver" android:exported="true" android:label="@string/widget_nutrition_label">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/nutrition_metric_widget_info" />
+        </receiver>
+
         <service
             android:name=".miband.MiBandBleForegroundService"
             android:exported="false"

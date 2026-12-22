@@ -7,6 +7,12 @@
     <string name="widget_health_label">HealthApp · Сводка</string>
     <string name="widget_water_label">HealthApp · Вода</string>
     <string name="widget_quick_actions_label">HealthApp · Действия</string>
+    <string name="widget_sleep_label">HealthApp · Сон</string>
+    <string name="widget_steps_label">HealthApp · Шаги</string>
+    <string name="widget_nutrition_label">HealthApp · Питание</string>
+    <string name="widget_sleep_description">Сон сегодня и прогресс к цели</string>
+    <string name="widget_steps_description">Шаги сегодня и прогресс к цели</string>
+    <string name="widget_nutrition_description">Калории сегодня и прогресс к цели</string>
     <string name="today_balance_label">баланс дня</string>
     <string name="today_balance_desc">Баланс дня: %1$d из 100</string>
     <string name="today_balance_desc_none">Баланс дня пока не рассчитан</string>

@@ -94,8 +94,10 @@ class PendingSyncStore(
         AppPendingSyncBus.notifyQueueChanged()
     }
 
-    suspend fun enqueueHydration(amountMl: Int, scope: OfflineScope? = null) {
-        val op = PendingHydrationOp(amountMl, scope = scope, enqueuedAtMillis = System.currentTimeMillis())
+    suspend fun enqueueHydration(
+        amountMl: Int, scope: OfflineScope? = null, recordTime: String = java.time.LocalDateTime.now().toString(),
+    ) {
+        val op = PendingHydrationOp(amountMl, recordTime = recordTime, scope = scope, enqueuedAtMillis = System.currentTimeMillis())
         update { it.copy(hydration = it.hydration + op) }
     }
 

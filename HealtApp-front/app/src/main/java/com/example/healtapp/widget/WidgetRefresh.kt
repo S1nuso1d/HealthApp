@@ -8,6 +8,9 @@ suspend fun refreshAllWidgets(context: Context) {
     runCatching { HealthDashboardWidget().updateAll(context) }
     runCatching { WaterWidget().updateAll(context) }
     runCatching { QuickActionsWidget().updateAll(context) }
+    runCatching { SleepMetricWidget().updateAll(context) }
+    runCatching { StepsMetricWidget().updateAll(context) }
+    runCatching { NutritionMetricWidget().updateAll(context) }
 }
 
 /** @deprecated Используйте [refreshAllWidgets]. */

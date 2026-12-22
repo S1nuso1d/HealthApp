@@ -10,7 +10,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
-import com.example.healtapp.R
+import com.example.healtapp.notifications.withHealthAppBranding
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -51,7 +51,7 @@ class MiBandBleForegroundService : Service() {
         val notification: Notification = NotificationCompat.Builder(this, channelId)
             .setContentTitle("HealthApp — Mi Band")
             .setContentText("Прямое BLE-подключение активно")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .withHealthAppBranding(this)
             .setOngoing(true)
             .build()
 
