@@ -4,7 +4,7 @@ import com.example.healtapp.data.network.dto.hydration.HydrationDto
 import com.example.healtapp.data.preferences.HydrationPrefs
 
 data class HydrationUiState(
-    val waterToday: Int = 0,
+    val confirmedWaterToday: Int? = null,
     val target: Int = 2500,
     val todayRecords: List<HydrationDto> = emptyList(),
     val defaultQuickAmounts: List<Int> = HydrationPrefs.DEFAULT_QUICK_AMOUNTS,
@@ -15,5 +15,7 @@ data class HydrationUiState(
     val waterSaveError: String? = null,
     val error: String? = null,
     val progressCelebrateToken: Int = 0,
-    val pendingSyncCount: Int = 0,
-)
+    val pendingWater: PendingWaterState = PendingWaterState(),
+) {
+    val waterToday: Int get() = confirmedWaterToday ?: 0
+}

@@ -34,13 +34,15 @@ class OfflineActionQueue @Inject constructor(
         body: String,
         scope: OfflineScope? = null,
         id: String = UUID.randomUUID().toString(),
+        requireDurableWrite: Boolean = false,
     ) {
         val actions = getActions().toMutableList()
         actions.add(OfflineAction(id = id, path = path, method = method, body = body, scope = scope))
-        saveActions(actions)
+        saveActions(actions, requireDurableWrite)
         com.example.healtapp.core.common.AppPendingSyncBus.notifyQueueChanged()
     }
 
+    @Synchronized
     fun getActions(): List<OfflineAction> {
         val json = prefs.getString("actions", null)?.let { SecureText.decrypt(it) } ?: return emptyList()
         val type = object : TypeToken<List<OfflineAction>>() {}.type
@@ -68,7 +70,23 @@ class OfflineActionQueue @Inject constructor(
         prefs.edit().clear().apply()
     }
 
-    private fun saveActions(actions: List<OfflineAction>) {
-        prefs.edit().putString("actions", SecureText.encrypt(gson.toJson(actions))).apply()
+    private fun saveActions(actions: List<OfflineAction>, requireDurableWrite: Boolean = false) {
+        val previous = if (requireDurableWrite) prefs.getString("actions", null) else null
+        val edit = prefs.edit().putString("actions", SecureText.encrypt(gson.toJson(actions)))
+        if (!requireDurableWrite) {
+            edit.apply()
+            return
+        }
+        if (!edit.commit()) {
+            // commit() updates the in-process map before touching disk. Restore it
+            // under the queue monitor before any worker is allowed to read it.
+            val rollback = prefs.edit()
+            if (previous == null) rollback.remove("actions") else rollback.putString("actions", previous)
+            val restoredOnDisk = rollback.commit()
+            error(
+                if (restoredOnDisk) "Не удалось сохранить офлайн-запись на устройстве"
+                else "Не удалось подтвердить сохранение. Проверьте очередь перед повтором.",
+            )
+        }
     }
 }

@@ -5,6 +5,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healtapp.core.common.AppRefreshBus
+import com.example.healtapp.core.common.UserFacingMessages
+import com.example.healtapp.data.network.offline.OfflineActionQueue
+import com.example.healtapp.data.network.offline.OfflineReplayGate
+import com.google.gson.Gson
 import com.example.healtapp.data.preferences.HydrationPrefs
 import com.example.healtapp.data.preferences.PendingSyncStore
 import com.example.healtapp.data.preferences.WidgetSnapshot
@@ -14,6 +18,9 @@ import com.example.healtapp.domain.repository.HydrationRepository
 import com.example.healtapp.domain.repository.ProfileRepository
 import com.example.healtapp.widget.refreshAllWidgets
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +35,9 @@ class HydrationViewModel @Inject constructor(
     private val profileRepository: ProfileRepository,
     private val pendingSyncStore: PendingSyncStore,
     private val pendingSyncFlusher: PendingSyncFlusher,
+    private val offlineActionQueue: OfflineActionQueue,
+    private val replayGate: OfflineReplayGate,
+    private val gson: Gson,
     private val widgetSnapshotStore: WidgetSnapshotStore,
     private val hydrationPrefs: HydrationPrefs,
     private val recoveryModePrefs: com.example.healtapp.data.preferences.RecoveryModePrefs,
@@ -36,6 +46,7 @@ class HydrationViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(HydrationUiState())
     val uiState: StateFlow<HydrationUiState> = _uiState.asStateFlow()
+    private var loadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -50,14 +61,16 @@ class HydrationViewModel @Inject constructor(
     }
 
     fun load() {
-        viewModelScope.launch {
-            pendingSyncFlusher.flush()
-            val pendingCount = pendingSyncStore.load().hydration.size + pendingSyncStore.load().meals.size
-            _uiState.value = _uiState.value.copy(
-                isLoading = true,
-                error = null,
-                pendingSyncCount = pendingCount,
-            )
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (_uiState.value.confirmedWaterToday == null) {
+                val pending = loadPendingWater()
+                _uiState.update { it.copy(pendingWater = pending) }
+            }
+            runCatching { pendingSyncFlusher.flush() }.onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+            }
 
             val waterTarget = recoveryModePrefs.waterTarget(
                 profileRepository.getMyProfile()
@@ -70,23 +83,41 @@ class HydrationViewModel @Inject constructor(
 
             val result = repository.getTodayHydrationSummary()
 
+            val pending = loadPendingWater()
             result.onSuccess { summary ->
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    waterToday = summary.total_ml,
-                    todayRecords = summary.records,
-                    target = waterTarget,
-                )
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        confirmedWaterToday = summary.total_ml,
+                        todayRecords = summary.records,
+                        target = waterTarget,
+                        pendingWater = pending,
+                    )
+                }
                 val snap = widgetSnapshotStore.load() ?: WidgetSnapshot()
                 widgetSnapshotStore.save(snap.copy(waterMl = summary.total_ml))
                 refreshAllWidgets(appContext)
             }.onFailure { throwable ->
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    error = throwable.message ?: "Не удалось загрузить данные по воде"
-                )
+                if (throwable is kotlinx.coroutines.CancellationException) throw throwable
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        pendingWater = pending,
+                        error = UserFacingMessages.fromThrowable(throwable, "Не удалось загрузить данные по воде"),
+                    )
+                }
             }
         }
+    }
+
+    private suspend fun loadPendingWater(): PendingWaterState = withContext(Dispatchers.IO) {
+        pendingWaterForSession(
+            actions = offlineActionQueue.getActions(),
+            legacy = pendingSyncStore.load().hydration,
+            session = replayGate.currentScope(),
+            today = java.time.LocalDate.now(),
+            gson = gson,
+        )
     }
 
     fun setAmountWheelVisible(visible: Boolean) {
@@ -103,27 +134,22 @@ class HydrationViewModel @Inject constructor(
             result.onSuccess { record ->
                 // The repository already queues a write when the connection cannot be established.
                 val queued = record.source == "offline"
+                val pending = if (queued) loadPendingWater() else null
                 _uiState.update {
                     it.copy(
                         savingWater = false,
                         showAmountWheel = false,
                         progressCelebrateToken = it.progressCelebrateToken + 1,
-                        waterToday = if (queued) it.waterToday + amount else it.waterToday,
+                        pendingWater = pending ?: it.pendingWater,
                     )
                 }
-                if (queued) {
-                    val snap = widgetSnapshotStore.load() ?: WidgetSnapshot()
-                    widgetSnapshotStore.save(snap.copy(waterMl = _uiState.value.waterToday))
-                    refreshAllWidgets(appContext)
-                } else {
-                    AppRefreshBus.notifyDataChanged()
-                }
+                if (!queued) AppRefreshBus.notifyDataChanged()
             }.onFailure { failure ->
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
                 val message = if (failure is java.io.IOException) {
                     "Нет подтверждения. Проверьте историю воды перед повторной отправкой."
                 } else {
-                    "Не удалось сохранить воду. Проверьте объём и повторите попытку."
+                    UserFacingMessages.fromThrowable(failure, "Не удалось сохранить воду. Повторите попытку.")
                 }
                 _uiState.update {
                     it.copy(

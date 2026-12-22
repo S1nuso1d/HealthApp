@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun NutritionWaterCard(state: HydrationUiState, onChoose: () -> Unit) {
-    val progress = if (state.target > 0) state.waterToday.toFloat() / state.target else null
+    val progress = state.confirmedWaterToday?.takeIf { state.target > 0 }?.let { it.toFloat() / state.target }
     val enabled = !state.isLoading && !state.savingWater
     AppCard(onClick = if (enabled) onChoose else null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -37,7 +37,8 @@ internal fun NutritionWaterCard(state: HydrationUiState, onChoose: () -> Unit) {
         }
         Text(
             when {
-                state.isLoading -> "Обновляем…"
+                state.isLoading && state.pendingWater.todayMl == 0 -> "Обновляем…"
+                state.confirmedWaterToday == null -> "Подтверждённый объём пока недоступен"
                 state.target > 0 -> "${state.waterToday} / ${state.target} мл"
                 else -> "${state.waterToday} мл"
             },
@@ -48,6 +49,18 @@ internal fun NutritionWaterCard(state: HydrationUiState, onChoose: () -> Unit) {
             progress = progress, color = areaWaterColor(),
             trackColor = areaWaterColor().copy(alpha = 0.14f),
         )
+        if (state.pendingWater.queuedCount > 0) {
+            val label = if (state.pendingWater.todayMl > 0) {
+                "На устройстве: +${state.pendingWater.todayMl} мл до подтверждения"
+            } else {
+                "Ожидает синхронизации: ${state.pendingWater.queuedCount}"
+            }
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (state.pendingWater.rejectedCount > 0) {
+            Text("Не удалось синхронизировать некоторые записи о воде", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error)
+        }
         state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
     }
 }

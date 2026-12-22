@@ -1,6 +1,8 @@
 package com.example.healtapp.data.network.offline
 
 import android.content.Context
+import com.example.healtapp.core.common.AppPendingSyncBus
+import com.example.healtapp.core.common.AppRefreshBus
 import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
@@ -10,6 +12,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -34,41 +37,50 @@ class OfflineSyncWorker @AssistedInject constructor(
         }
         if (actions.isEmpty()) return Result.success()
 
-        val jsonMediaType = "application/json; charset=utf-8".toMediaTypeOrNull()
-        val base = active.origin.trimEnd('/')
-
-        for (action in actions) {
-            val url = "$base/${action.path.removePrefix("/")}"
-            
-            // Один и тот же ключ при повторной отправке: сервер не создаст запись второй раз,
-            // даже если первый ответ потерялся по пути
-            val requestBuilder = Request.Builder().url(url).header("Idempotency-Key", action.id)
-            
-            when (action.method.uppercase()) {
-                "POST" -> requestBuilder.post(action.body.toRequestBody(jsonMediaType))
-                "PUT" -> requestBuilder.put(action.body.toRequestBody(jsonMediaType))
-                "DELETE" -> requestBuilder.delete()
-                "PATCH" -> requestBuilder.patch(action.body.toRequestBody(jsonMediaType))
-            }
-            
-            val request = requestBuilder.build()
-            
-            try {
-                val response = okHttpClient.newCall(request).execute()
-                val code = response.code
-                response.close()
-                when {
-                    response.isSuccessful -> offlineActionQueue.removeAction(action.id)
-                    code in PERMANENT_CLIENT_ERRORS -> offlineActionQueue.markRejected(action.id, code)
-                    // Transient network/API responses keep the entry for retry.
-                    else -> return Result.retry()
+        var changed = false
+        try {
+            for (action in actions) {
+                val request = buildOfflineReplayRequest(active, action)
+                try {
+                    okHttpClient.newCall(request).execute().use { response ->
+                        when {
+                            response.isSuccessful -> {
+                                offlineActionQueue.removeAction(action.id)
+                                changed = true
+                            }
+                            response.code in PERMANENT_CLIENT_ERRORS -> {
+                                offlineActionQueue.markRejected(action.id, response.code)
+                                changed = true
+                            }
+                            else -> return Result.retry()
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    return Result.retry()
                 }
-            } catch (e: Exception) {
-                // Network error, stop processing and retry later
-                return Result.retry()
+            }
+        } finally {
+            if (changed) {
+                AppPendingSyncBus.notifyQueueChanged()
+                AppRefreshBus.notifyDataChanged()
             }
         }
-        
         return Result.success()
     }
+}
+
+internal fun buildOfflineReplayRequest(active: OfflineScope, action: OfflineAction): Request {
+    val url = "${active.origin.trimEnd('/')}/${action.path.removePrefix("/")}"
+    val json = "application/json; charset=utf-8".toMediaTypeOrNull()
+    // Reuse the same key and payload on every retry, even after a lost response.
+    val builder = Request.Builder().url(url).header("Idempotency-Key", action.id)
+    when (action.method.uppercase()) {
+        "POST" -> builder.post(action.body.toRequestBody(json))
+        "PUT" -> builder.put(action.body.toRequestBody(json))
+        "DELETE" -> builder.delete()
+        "PATCH" -> builder.patch(action.body.toRequestBody(json))
+    }
+    return builder.build()
 }

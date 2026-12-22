@@ -12,6 +12,9 @@ import java.net.ConnectException
 import java.net.UnknownHostException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 class HydrationRepositoryImpl @Inject constructor(
@@ -36,17 +39,22 @@ class HydrationRepositoryImpl @Inject constructor(
     override suspend fun addHydration(amountMl: Int): Result<HydrationDto> {
         val recordedAt = LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME)
         val requestDto = CreateHydrationRequestDto(amount_ml = amountMl)
+        val requestId = UUID.randomUUID().toString()
         val offlineScope = replayGate.currentScope()
         return runCatching {
-            hydrationApi.addHydration(requestDto)
+            hydrationApi.addHydration(requestDto, requestId)
         }.recoverCatching { e ->
-            if (e is UnknownHostException || e is ConnectException) {
-                offlineActionQueue.enqueue(
-                    scope = offlineScope,
-                    path = "hydration/",
-                    method = "POST",
-                    body = gson.toJson(requestDto.copy(record_time = recordedAt))
-                )
+            if ((e is UnknownHostException || e is ConnectException) && offlineScope != null) {
+                withContext(Dispatchers.IO) {
+                    offlineActionQueue.enqueue(
+                        scope = offlineScope,
+                        path = "hydration/",
+                        method = "POST",
+                        body = gson.toJson(requestDto.copy(record_time = recordedAt)),
+                        id = requestId,
+                        requireDurableWrite = true,
+                    )
+                }
                 // Return a dummy object for offline mode
                 HydrationDto(
                     id = -1,

@@ -31,6 +31,7 @@
 .gradle/
 **/build/
 **/.idea/
+**/.kotlin/
 **/.cxx/
 **/.externalNativeBuild/
 *.iml

@@ -67,7 +67,13 @@ fun HydrationTabContent() {
     val canAddWater = !uiState.isLoading && !uiState.savingWater
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PendingSyncBadge(count = uiState.pendingSyncCount)
+        PendingSyncBadge(count = uiState.pendingWater.queuedCount)
+        if (uiState.pendingWater.todayMl > 0) {
+            Text("На устройстве: +${uiState.pendingWater.todayMl} мл до подтверждения", style = MaterialTheme.typography.bodySmall)
+        }
+        if (uiState.pendingWater.rejectedCount > 0) {
+            AppMessageBanner(text = "Не удалось синхронизировать некоторые записи о воде", type = AppMessageType.Error)
+        }
 
         val waterProgress = if (uiState.target > 0) {
             (uiState.waterToday / uiState.target.toFloat()).coerceIn(0f, 1f)
@@ -77,8 +83,9 @@ fun HydrationTabContent() {
         val numbers = remember { NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru")) }
         AreaSummaryCard(
             title = stringResource(R.string.water_today),
-            value = stringResource(R.string.water_ml_value, numbers.format(uiState.waterToday)),
+            value = uiState.confirmedWaterToday?.let { stringResource(R.string.water_ml_value, numbers.format(it)) } ?: "—",
             caption = when {
+                uiState.confirmedWaterToday == null -> "Подтверждённый объём пока недоступен"
                 uiState.target > 0 && uiState.waterToday >= uiState.target -> stringResource(R.string.water_caption_done)
                 java.time.LocalTime.now().hour >= 20 && uiState.target > 0 && uiState.target - uiState.waterToday >= 700 ->
                     stringResource(R.string.water_caption_late)
@@ -86,7 +93,7 @@ fun HydrationTabContent() {
                 else -> stringResource(R.string.water_caption_goal, uiState.target)
             },
             accent = areaWaterColor(),
-            progress = if (uiState.target > 0) waterProgress else null,
+            progress = if (uiState.target > 0 && uiState.confirmedWaterToday != null) waterProgress else null,
             modifier = Modifier.progressCelebrateEffect(uiState.progressCelebrateToken),
         )
 
