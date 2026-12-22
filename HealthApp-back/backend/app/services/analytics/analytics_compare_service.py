@@ -1,7 +1,41 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+from math import isfinite
+
 from app.models.analysis_run import AnalysisRun
 from app.models.saved_recommendation import SavedRecommendation
+
+
+SCORE_METRICS = (
+    "health_score", "sleep_score", "hydration_score", "activity_score",
+    "nutrition_score", "state_score",
+)
+
+
+class AnalysisComparisonError(ValueError):
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def _comparison_timestamp(value: datetime) -> datetime:
+    # SQLite returns naive values for the same UTC timestamps PostgreSQL returns aware.
+    return value.replace(tzinfo=timezone.utc) if value.utcoffset() is None else value.astimezone(timezone.utc)
+
+
+def validate_comparison_pair(previous: AnalysisRun, current: AnalysisRun) -> None:
+    if (
+        previous.id is None or current.id is None or previous.id == current.id
+        or previous.created_at is None or current.created_at is None
+        or (_comparison_timestamp(previous.created_at), previous.id)
+        >= (_comparison_timestamp(current.created_at), current.id)
+    ):
+        raise AnalysisComparisonError("invalid_order")
+    for metric in SCORE_METRICS:
+        old, new = getattr(previous, metric), getattr(current, metric)
+        if old is None or new is None or not isfinite(old) or not isfinite(new) or not isfinite(new - old):
+            raise AnalysisComparisonError("incomplete_scores")
 
 
 def get_trend(delta: int) -> str:
@@ -96,15 +130,9 @@ def compare_recommendations(
     previous_items: list[SavedRecommendation],
     current_items: list[SavedRecommendation],
 ) -> list[dict]:
-    previous_recommendations = [
-        item for item in previous_items if item.item_type == "recommendation"
-    ]
-    current_recommendations = [
-        item for item in current_items if item.item_type == "recommendation"
-    ]
-
-    previous_keys = {normalize_recommendation_title(item): item for item in previous_recommendations}
-    current_keys = {normalize_recommendation_title(item): item for item in current_recommendations}
+    # Each row already comes from the SavedRecommendation model.
+    previous_keys = {normalize_recommendation_title(item): item for item in previous_items}
+    current_keys = {normalize_recommendation_title(item): item for item in current_items}
 
     all_keys = set(previous_keys.keys()) | set(current_keys.keys())
 
@@ -144,13 +172,10 @@ def compare_analysis_runs(
     previous_items: list[SavedRecommendation],
     current_items: list[SavedRecommendation],
 ) -> dict:
+    validate_comparison_pair(previous_run, current_run)
     score_deltas = [
-        build_score_delta("health_score", previous_run.health_score, current_run.health_score),
-        build_score_delta("sleep_score", previous_run.sleep_score, current_run.sleep_score),
-        build_score_delta("hydration_score", previous_run.hydration_score, current_run.hydration_score),
-        build_score_delta("activity_score", previous_run.activity_score, current_run.activity_score),
-        build_score_delta("nutrition_score", previous_run.nutrition_score, current_run.nutrition_score),
-        build_score_delta("state_score", previous_run.state_score, current_run.state_score),
+        build_score_delta(metric, getattr(previous_run, metric), getattr(current_run, metric))
+        for metric in SCORE_METRICS
     ]
 
     recommendation_statuses = compare_recommendations(

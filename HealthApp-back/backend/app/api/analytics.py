@@ -23,7 +23,7 @@ from app.schemas.analytics import (
     RecommendationItem,
 )
 from app.services.analysis_run_service import AnalysisRunService
-from app.services.analytics.analytics_compare_service import compare_analysis_runs
+from app.services.analytics.analytics_compare_service import AnalysisComparisonError, compare_analysis_runs
 from app.services.analytics.daily_summary_service import DailySummaryService
 from app.services.analytics.insight_service import InsightService
 from app.services.health_score_service import compute_period_average_scores
@@ -155,7 +155,7 @@ def rebuild_my_analytics(
     "/overview",
     response_model=AnalyticsResponse,
     summary="Получить общую аналитику пользователя",
-    description="Возвращает summary, инсайты и рекомендации за выбранный период."
+    description="Сводка и покрытие выбранного периода; сохранённые инсайты и рекомендации не ограничены этим окном.",
 )
 def get_analytics_overview(
     days: int = Query(default=7, ge=3, le=60, description="Период анализа в днях"),
@@ -183,7 +183,8 @@ def get_analytics_overview(
         .all()
     )
 
-    data_points = len(summaries)
+    trends = compute_user_trends(db=db, user_id=current_user.id, days=days, overview_end_date=end_date)
+    data_points = trends.days_with_data
     has_enough_data = data_points >= 3
 
     scores = calculate_scores(
@@ -224,7 +225,7 @@ def get_analytics_overview(
         ),
         insights=insight_items,
         recommendations=recommendation_items,
-        trends=compute_user_trends(db=db, user_id=current_user.id, days=days),
+        trends=trends,
     )
 
 
@@ -334,7 +335,9 @@ def compare_runs(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if previous_run_id is None or current_run_id is None:
+    if (previous_run_id is None) != (current_run_id is None):
+        raise HTTPException(422, "Для сравнения укажите оба запуска или не указывайте ни одного.")
+    if previous_run_id is None and current_run_id is None:
         recent = (
             db.query(AnalysisRun)
             .filter(AnalysisRun.user_id == current_user.id)
@@ -355,12 +358,17 @@ def compare_runs(
         previous_run = _run_or_404(db, current_user.id, previous_run_id)
         current_run = _run_or_404(db, current_user.id, current_run_id)
 
-    return compare_analysis_runs(
-        previous_run=previous_run,
-        current_run=current_run,
-        previous_items=_items_for_run(db, current_user.id, previous_run.id),
-        current_items=_items_for_run(db, current_user.id, current_run.id),
-    )
+    try:
+        return compare_analysis_runs(
+            previous_run=previous_run,
+            current_run=current_run,
+            previous_items=_items_for_run(db, current_user.id, previous_run.id),
+            current_items=_items_for_run(db, current_user.id, current_run.id),
+        )
+    except AnalysisComparisonError as exc:
+        if exc.reason == "invalid_order":
+            raise HTTPException(422, "Предыдущий запуск должен быть раньше текущего.") from None
+        raise HTTPException(409, "В одном из запусков недостаточно сохранённых данных для сравнения.") from None
 
 
 @router.get(

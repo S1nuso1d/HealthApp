@@ -147,7 +147,7 @@ def build_user_health_context_text(
         if trends.avg_steps is not None:
             lines.append(f"Средние шаги: {int(trends.avg_steps)}/день")
         if trends.sleep_delta_vs_prev is not None:
-            lines.append(f"Динамика сна (2-я половина периода): {trends.sleep_delta_vs_prev:+.1f} ч")
+            lines.append(f"Разница среднего сна с предыдущим равным полным периодом: {trends.sleep_delta_vs_prev:+.1f} ч")
         if trends.water_delta_vs_prev is not None:
             lines.append(f"Динамика воды: {trends.water_delta_vs_prev:+.0f} мл")
         if trends.steps_delta_vs_prev is not None:

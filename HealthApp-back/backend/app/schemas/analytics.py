@@ -67,22 +67,44 @@ class RecommendationItem(BaseModel):
     )
 
 
+class MetricTrendCoverage(BaseModel):
+    metric: Literal["sleep_hours", "water_ml", "activity_minutes", "steps", "calories"]
+    current_recorded_days: int = Field(ge=0)
+    previous_recorded_days: int = Field(ge=0)
+    current_average: float | None = None
+    previous_average: float | None = None
+    delta: float | None = None
+
+
+class AnalyticsTrendCoverage(BaseModel):
+    """Two equal, adjacent windows of completed days; means use recorded days only."""
+
+    current_start_date: date
+    current_end_date: date
+    previous_start_date: date
+    previous_end_date: date
+    period_days: int = Field(ge=1)
+    min_recorded_days: int = Field(ge=1)
+    metrics: list[MetricTrendCoverage]
+
+
 class AnalyticsTrends(BaseModel):
+    coverage: AnalyticsTrendCoverage | None = None
     avg_sleep_hours: float | None = Field(default=None, description="Средний сон за период, ч")
     avg_water_ml: float | None = Field(default=None, description="Средняя вода за период, мл")
     avg_steps: float | None = Field(default=None, description="Средние шаги за период")
     avg_calories: float | None = Field(default=None, description="Средние калории за период")
     sleep_delta_vs_prev: float | None = Field(
         default=None,
-        description="Изменение сна (вторая половина периода минус первая), ч",
+        description="Разница среднего сна: последний полный период минус такой же предыдущий, ч",
     )
     water_delta_vs_prev: float | None = Field(
         default=None,
-        description="Изменение воды (вторая половина минус первая), мл",
+        description="Разница средней воды: последний полный период минус такой же предыдущий, мл",
     )
     steps_delta_vs_prev: float | None = Field(
         default=None,
-        description="Изменение шагов (вторая половина минус первая)",
+        description="Разница средних шагов: последний полный период минус такой же предыдущий",
     )
     goals_met_days: int = Field(default=0, description="Дней с выполненными целями")
     days_with_data: int = Field(default=0, description="Дней с записями в периоде")
