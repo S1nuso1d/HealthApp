@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -7,21 +7,25 @@
   <meta name="description" content="Политика конфиденциальности прототипа HealthApp. ООО «Код Арт»." />
   <link rel="icon" href="../assets/logo-healthapp.png" />
   <link rel="canonical" href="https://health-app.ru/legal/privacy.html" />
-  <link rel="stylesheet" href="../styles.css?v=5" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <meta name="theme-color" content="#101b19" />
+  <script src="../theme.js?v=1"></script>
+  <link rel="stylesheet" href="../styles.css?v=1" />
+  <link rel="stylesheet" href="../legal.css?v=1" />
 </head>
 <body>
-  <header class="site-header">
+  <header class="site-header document-header">
     <div class="wrap header-inner">
       <a class="brand" href="../index.html">
         <img class="brand-logo" src="../assets/logo-healthapp.png?v=2" alt="" width="40" height="40" />
         HealthApp
       </a>
-      <nav class="nav nav-simple" aria-label="Навигация">
-        <a href="../index.html">На главную</a>
-        <a href="../index.html#contacts" class="nav-cta">Контакты</a>
+      <button class="theme-toggle" type="button" aria-label="Включить светлую тему" title="Включить светлую тему" hidden>
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13a8.8 8.8 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z"/></svg>
+        </button>
+      <nav class="document-nav" aria-label="Навигация">
+        <a class="document-back" href="../index.html"><span aria-hidden="true">←</span> На главную</a>
+        <a href="../index.html#contacts" class="document-contact">Контакты</a>
       </nav>
     </div>
   </header>
@@ -50,9 +54,9 @@
         <p>По необходимости: LLM-провайдер для ИИ-советов, Open Food Facts / FatSecret для продуктов, карты/погода для тренировок, Sentry для диагностики сбоев (без содержимого дневника в отчётах по умолчанию).</p>
 
         <h2>Контакты</h2>
-        <p>По вопросам данных: <a href="mailto:tatarintsev_dan1l@mail.ru">tatarintsev_dan1l@mail.ru</a>.</p>
+        <p>По вопросам данных: <a href="mailto:codeart1@mail.ru">codeart1@mail.ru</a> · <a href="tel:+79158789868">+7 (915) 878-98-68</a>.</p>
         <p>Оператор: ООО «Код Арт», 392525, Тамбовская область, п. Строитель, мкр. Северный, д. 30, кв. 19.</p>
-        <p><a href="../index.html">На главную HealthApp</a></p>
+        <p class="document-return"><a class="document-back" href="../index.html"><span aria-hidden="true">←</span> На главную HealthApp</a></p>
       </article>
     </div>
   </main>

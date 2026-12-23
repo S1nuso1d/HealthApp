@@ -1,614 +1,361 @@
-<!DOCTYPE html>
-<html lang="ru">
+<!doctype html>
+<html lang="ru" data-theme="dark">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HealthApp — прототип персонального дневника здоровья</title>
-  <meta name="description" content="HealthApp — прототип Android-приложения для учёта сна, питания, воды и активности с ИИ-помощником. Проект ООО «Код Арт» при поддержке Фонда содействия инновациям." />
-  <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
-  <link rel="apple-touch-icon" href="assets/logo-healthapp.png" />
-  <link rel="stylesheet" href="styles.css?v=45" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <meta name="yandex-verification" content="92ac9bddad5e6b17" />
-  <meta name="yandex-verification" content="8a5815692f3223f4" />
-  <link rel="canonical" href="https://health-app.ru/" />
-  <meta property="og:title" content="HealthApp — прототип дневника здоровья" />
-  <meta property="og:description" content="Android-приложение, ИИ-помощник и синхронизация дневника. Проект студенческого стартапа ООО «Код Арт»." />
-  <meta property="og:url" content="https://health-app.ru/" />
-  <meta property="og:image" content="https://health-app.ru/assets/logo-healthapp.png" />
-  <meta property="og:locale" content="ru_RU" />
-  <meta name="theme-color" content="#10AC84" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HealthApp — дневник здоровья в вашем ритме</title>
+  <meta name="description" content="HealthApp — Android-дневник сна, питания, воды и движения. Посмотрите на реальных экранах, как работает тестовая версия.">
+  <meta name="theme-color" content="#101b19">
+  <meta property="og:title" content="HealthApp — дневник здоровья в вашем ритме">
+  <meta property="og:description" content="Android-дневник сна, питания, воды и движения. Тестовая сборка и демонстрация проекта ООО «Код Арт».">
+  <meta name="yandex-verification" content="92ac9bddad5e6b17">
+  <meta name="yandex-verification" content="8a5815692f3223f4">
+  <meta property="og:url" content="https://health-app.ru/">
+  <meta property="og:locale" content="ru_RU">
+  <meta property="og:image" content="https://health-app.ru/assets/logo-healthapp.png">
+  <link rel="canonical" href="https://health-app.ru/">
+  <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/logo-healthapp.png">
+  <script src="theme.js?v=1"></script>
+  <link rel="stylesheet" href="styles.css?v=20261223">
+  <script src="site.js?v=20261223" defer></script>
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "HealthApp",
-    "applicationCategory": "HealthApplication",
-    "operatingSystem": "Android 8.0+",
-    "softwareVersion": "2.0.1",
-    "description": "Прототип персонального дневника здоровья: сон, питание, вода, активность и ИИ-помощник.",
-    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "RUB" },
-    "author": {
-      "@type": "Organization",
-      "name": "ООО «Код Арт»",
-      "email": "tatarintsev_dan1l@mail.ru",
-      "telephone": "+79158789868",
-      "sameAs": [
-        "https://t.me/Health_App_Kod_Art",
-        "https://vk.ru/club235669586"
-      ],
-      "address": {
-        "@type": "PostalAddress",
-        "streetAddress": "мкр. Северный, д. 30, кв. 19",
-        "addressLocality": "п. Строитель",
-        "addressRegion": "Тамбовская область",
-        "postalCode": "392525",
-        "addressCountry": "RU"
-      }
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "HealthApp",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Android",
+  "url": "https://health-app.ru/",
+  "description": "Тестовая версия Android-дневника сна, питания, воды и движения.",
+  "author": {
+    "@type": "Organization",
+    "name": "ООО «Код Арт»",
+    "email": "codeart1@mail.ru",
+    "telephone": "+79158789868",
+    "sameAs": [
+      "https://t.me/Health_App_Kod_Art",
+      "https://vk.ru/club235669586",
+      "https://github.com/S1nuso1d/HealthApp"
+    ],
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "мкр. Северный, д. 30, кв. 19",
+      "addressLocality": "п. Строитель",
+      "addressRegion": "Тамбовская область",
+      "postalCode": "392525",
+      "addressCountry": "RU"
     }
   }
+}
   </script>
 </head>
 <body>
-  <a class="skip" href="#about">К содержанию</a>
+  <a class="skip" href="#top">К содержанию</a>
   <header class="site-header">
     <div class="wrap header-inner">
-      <a class="brand" href="#top">
-        <img class="brand-logo" src="assets/healthapp-logo-transparent.svg?v=3" alt="" width="40" height="40" />
-        HealthApp
-      </a>
-      <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Открыть меню">☰</button>
-      <nav id="site-nav" class="nav" aria-label="Разделы сайта">
-        <a href="#about">О проекте</a>
-        <a href="#product">Продукт</a>
-        <a href="#ai">ИИ-помощник</a>
-        <a href="#integrations">Интеграции</a>
-        <a href="#tech">Технологии</a>
-        <a href="#gallery">Прототип</a>
-        <a href="#news">Новости</a>
-        <a href="#contacts" class="nav-cta">Контакты</a>
+      <a class="brand" href="#top"><img src="assets/healthapp-logo-transparent.svg" width="32" height="32" alt="">HealthApp</a>
+      <nav class="site-nav" id="site-nav" aria-label="Разделы сайта">
+        <a href="#about">О приложении</a><a href="#product">Возможности</a><a href="#gallery">Галерея</a><a href="#roadmap">Статус</a><a href="#news">Новости</a>
       </nav>
+      <div class="header-tools"><button class="theme-toggle" type="button" aria-label="Включить светлую тему" title="Включить светлую тему" hidden><svg class="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg class="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13a8.8 8.8 0 0 1-9.9-9.9A9 9 0 1 0 20.9 13Z"/></svg></button><a class="header-cta" href="#video">Смотреть обзор</a><button type="button" class="nav-toggle" aria-label="Открыть меню" aria-expanded="false" aria-controls="site-nav" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button></div>
     </div>
   </header>
+  <main id="top" tabindex="-1">
+    <section class="hero" aria-labelledby="headline">
+      <div class="wrap hero-copy">
+        <p class="eyebrow hero-label"><span></span> Тестовая версия для Android</p>
+        <h1 id="headline">Дневник здоровья.<span>В вашем ритме.</span></h1>
+        <p>Сон, питание, вода и движение. Записывайте привычки и смотрите, как меняется ваш день.</p>
+        <div class="actions centered"><a class="button primary" href="#tour">Посмотреть приложение <span aria-hidden="true">↓</span></a></div>
+      </div>
+      <div class="device-theater" aria-label="Экраны тестовой сборки">
+        <figure class="phone set-back sleep"><img src="assets/qa-20261223/sleep.png" width="1080" height="2170" alt="Дневник сна"></figure>
+        <figure class="phone lead"><img src="assets/qa-20261223/home.png" width="1080" height="2170" alt="Главная: баланс дня и четыре дневника" fetchpriority="high"></figure>
+        <figure class="phone set-back movement"><img src="assets/qa-20261223/activity.png" width="1080" height="2170" alt="Экран активности"></figure>
+      </div>
+    </section>
 
-  <main id="top">
-    <section class="hero">
-      <div class="wrap hero-grid">
-        <div>
-          <p class="eyebrow">Прототип · студенческий стартап · Android</p>
-          <h1>Здоровье складывается из деталей. Соберите их в одну картину.</h1>
-          <p class="lead">
-            Приложение помогает вести сон, воду, питание и активность
-            и отвечает на вопросы по вашему дневнику. Это работающий прототип, а не медицинское изделие.
-          </p>
-          <div class="hero-actions">
-            <a class="btn btn-light" href="#product">Возможности HealthApp</a>
-            <a class="btn btn-ghost" href="#gallery">Смотреть прототип</a>
-          </div>
-          <div class="hero-stats">
-            <div><strong>4 опоры</strong><span>сон, вода, еда, движение</span></div>
-            <div><strong>2.0.1</strong><span>версия прототипа</span></div>
-            <div><strong>ИИ-чат</strong><span>разбор по дневнику</span></div>
-          </div>
+    <section class="manifesto" id="about">
+      <div class="wrap manifesto-layout">
+        <p class="eyebrow">01 / Зачем HealthApp</p>
+        <div><h2>Одна картина дня.<br><em>Вместо четырёх разрозненных записей.</em></h2>
+          <p>HealthApp помогает собрать дневники в одном месте, заметить изменения за неделю и планировать питание отдельно от того, что уже съедено.</p></div>
+      </div>
+    </section>
+
+    <section id="video" aria-labelledby="video-title">
+      <div class="wrap video-layout">
+        <div class="video-copy">
+          <p class="eyebrow">Демонстрация приложения</p>
+          <h2 id="video-title">HealthApp в действии.</h2>
+          <p class="section-lead">За 52 секунды — главные экраны и возможности тестовой сборки Android. Посмотрите, как устроен дневник здоровья.</p>
+          <p class="video-meta">Тестовая сборка · 23.12.2026 · видео без звука</p>
+          <a class="video-credit" href="assets/qa-20261223/credits.html">Источники изображений в видео</a>
         </div>
-        <div class="phone-stage" aria-hidden="true">
-          <div class="phone hero-phone">
-            <div class="phone-screen">
-              <div class="screen is-on">
-                <div class="app-hero">
-                  <small>20 сентября</small>
-                  <h3>Добрый день</h3>
-                  <div class="hero-score">
-                    <span>Индекс дня</span>
-                    <b>82</b>
-                  </div>
-                </div>
-                <div class="metric-row">
-                  <div class="metric"><small>Сон</small><b>7,4 ч</b></div>
-                  <div class="metric"><small>Вода</small><b>1 450 мл</b></div>
-                  <div class="metric"><small>Питание</small><b>1 820 ккал</b></div>
-                  <div class="metric"><small>Шаги</small><b>8 420</b></div>
-                </div>
-                <div class="pill"><small>Фокус на сегодня</small><b>Допить воду и лечь до 23:30</b></div>
-                <div class="nav-bar">
-                  <span class="is-active"><span class="dot"></span>Главная</span>
-                  <span><span class="dot"></span>Сон</span>
-                  <span><span class="dot"></span>Питание</span>
-                  <span><span class="dot"></span>Активность</span>
-                  <span><span class="dot"></span>Профиль</span>
-                </div>
-              </div>
-            </div>
+        <div class="video-player" id="video-player">
+          <div class="video-frame">
+            <video id="overview-video" controls playsinline preload="metadata" poster="assets/qa-20261223/home.png" aria-label="Видеообзор HealthApp">
+              <source src="assets/qa-20261223/healthapp-overview.mp4" type="video/mp4">
+              Ваш браузер не воспроизводит видео. <a href="assets/qa-20261223/healthapp-overview.mp4">Открыть файл</a>.
+            </video>
           </div>
+          <div id="video-controls" class="video-controls" hidden>
+            <button type="button" class="video-icon-button" id="video-play" aria-label="Воспроизвести видео" title="Воспроизвести видео" aria-controls="overview-video">
+              <svg class="icon-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg><svg class="icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+            </button>
+            <div class="video-timeline">
+              <label class="sr-only" for="video-seek">Положение воспроизведения</label>
+              <input id="video-seek" type="range" min="0" max="52" step="0.1" value="0" disabled>
+              <div class="video-time"><span id="video-elapsed">0:00</span><span id="video-duration">0:52</span></div>
+            </div>
+            <button type="button" class="video-icon-button" id="video-fullscreen" aria-label="Полноэкранный режим" title="Полноэкранный режим" aria-controls="video-player">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg>
+            </button>
+          </div>
+          <p id="video-status" class="video-status" role="status" hidden></p>
+          <a id="video-fallback" class="video-fallback" href="assets/qa-20261223/healthapp-overview.mp4" hidden>Открыть видеофайл напрямую</a>
         </div>
       </div>
     </section>
 
-    <section class="section" id="about">
+    <section id="highlights" aria-labelledby="highlights-title">
       <div class="wrap">
-        <p class="section-kicker">О проекте</p>
-        <h2>Краткое описание</h2>
-        <div class="grid-2 about-grid">
-          <article class="card">
-            <p>
-              HealthApp — мобильный прототип персонального дневника здоровья. Пользователь фиксирует
-              сон, питание, воду, тренировки и самочувствие, а приложение собирает из этого сводку дня,
-              цели и персональные подсказки.
-            </p>
-            <p>
-              Данные можно вводить вручную или получать с телефона.
-              ИИ-помощник отвечает только на основе записей дневника и не ставит диагнозы.
-            </p>
-            <p class="legal-note">
-              Приложение носит информационный характер и не заменяет консультацию врача.
-            </p>
-          </article>
-          <aside class="card">
-            <h3>Что уже есть в прототипе</h3>
-            <ul class="checklist">
-              <li>Главная со сводкой дня и индексом</li>
-              <li>Дневники сна, питания, воды и активности</li>
-              <li>Живые тренировки с картой маршрута</li>
-              <li>ИИ-чат по данным пользователя</li>
-              <li>Сообщество, цели, напоминания, виджет</li>
-              <li>Синхронизация с сервером и работа без сети</li>
-            </ul>
-          </aside>
+        <div class="section-top"><div><p class="eyebrow">02 / Главное</p><h2 id="highlights-title">Что умеет прототип</h2></div></div>
+        <div class="highlight-rail" aria-label="Ключевые возможности">
+          <button class="highlight-card highlight-balance" type="button" data-feature="balance" data-title="Один дневник" data-summary="Сон, вода, питание и движение рядом со сводкой дня." aria-pressed="true"><span class="highlight-copy"><span class="highlight-index">01</span><strong>Один дневник</strong><span class="highlight-summary">Сон, вода, питание и движение рядом со сводкой дня.</span></span><span class="highlight-device"><img src="assets/qa-20261223/home.png" width="1080" height="2170" decoding="async" alt=""></span></button>
+          <button class="highlight-card highlight-trends" type="button" data-feature="trends" data-title="Понятная динамика" data-summary="Разбор недели показывает изменения по доступным данным дневников." aria-pressed="false"><span class="highlight-copy"><span class="highlight-index">02</span><strong>Понятная динамика</strong><span class="highlight-summary">Разбор недели показывает изменения по доступным данным дневников.</span></span><span class="highlight-device"><img src="assets/qa-20261223/weekly.png" width="1080" height="2170" decoding="async" alt=""></span></button>
+          <button class="highlight-card highlight-routine" type="button" data-feature="routine" data-title="План отдельно от записей" data-summary="Рецепты, меню и список покупок не переписывают дневник питания." aria-pressed="false"><span class="highlight-copy"><span class="highlight-index">03</span><strong>План отдельно от записей</strong><span class="highlight-summary">Рецепты, меню и список покупок не переписывают дневник питания.</span></span><span class="highlight-device"><img src="assets/qa-20261223/nutrition.png" width="1080" height="2170" decoding="async" alt=""></span></button>
+          <button class="highlight-card highlight-together" type="button" data-feature="together" data-title="Вместе интереснее" data-summary="Лента, каналы, реакции, награды и турниры в тестовой версии." aria-pressed="false"><span class="highlight-copy"><span class="highlight-index">04</span><strong>Вместе интереснее</strong><span class="highlight-summary">Лента, каналы, реакции, награды и турниры в тестовой версии.</span></span><span class="highlight-device"><img src="assets/qa-20261223/feed-post.png" width="1080" height="2170" decoding="async" alt=""></span></button>
         </div>
-
+        <p data-feature-output class="sr-only" aria-live="polite"><strong data-feature-title>Один дневник.</strong> <span data-feature-text>Сон, вода, питание и движение рядом со сводкой дня.</span></p>
       </div>
     </section>
 
     <section class="section" id="product">
       <div class="wrap">
-        <p class="section-kicker">Возможности</p>
-        <h2>Как устроен продукт</h2>
-        <p class="muted">Четыре опоры дня плюс помощник и интеграции — в одном Android-приложении.</p>
-        <div class="feature-grid">
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10ac84" stroke-width="2"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/></svg>
-            </div>
+        <p class="eyebrow">Возможности</p>
+        <h2>Дневник в вашем ритме</h2>
+        <div class="habit-grid">
+          <article class="habit-sleep">
             <h3>Сон</h3>
-            <p>Ручной ввод ночи, качество, график недели, запись звуков и текстовая сводка.</p>
+            <p>Запишите время сна, оцените его качество и сравните ночи за неделю. При разрешении микрофона можно включить запись звуков.</p>
+            <svg aria-hidden="true" viewBox="0 0 360 112" fill="none">
+              <path d="M22 30H335M22 66H335" stroke="#cec9ed" stroke-dasharray="3 4"/>
+              <path d="M36 80V43M84 80V29M132 80V52M180 80V33M228 80V45M276 80V18" stroke="#b7a9ef" stroke-width="24" stroke-linecap="round"/>
+              <path d="M324 80V24" stroke="#7456cb" stroke-width="24" stroke-linecap="round"/>
+              <g text-anchor="middle" fill="#53477e" font-size="12">
+                <text x="36" y="110">Пн</text><text x="84" y="110">Вт</text><text x="132" y="110">Ср</text>
+                <text x="180" y="110">Чт</text><text x="228" y="110">Пт</text><text x="276" y="110">Сб</text><text x="324" y="110">Вс</text>
+              </g>
+            </svg>
           </article>
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2e86de" stroke-width="2"><path d="M4 11h16M7 11c0 6 5 9 5 9s5-3 5-9M8 7h.01M16 7h.01M12 5v2"/></svg>
-            </div>
+          <article class="habit-food">
             <h3>Питание</h3>
-            <p>Дневник КБЖУ, сканер штрихкода, свои блюда, каталоги продуктов и таймер интервального голодания.</p>
-          </article>
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#54a0ff" stroke-width="2"><path d="M12 3s6 6.2 6 10.5A6 6 0 1 1 6 13.5C6 9.2 12 3 12 3z"/></svg>
+            <p>Ищите продукты по названию или штрихкоду и сохраняйте свои блюда. В тестовой версии доступны план питания, рецепты, список покупок и пошаговая готовка.</p>
+            <div class="habit-nutrients" aria-hidden="true">
+              <svg viewBox="0 0 100 100" fill="none" stroke-width="16" stroke-linecap="round">
+                <circle cx="50" cy="50" r="39" stroke="#df663f" stroke-dasharray="78 245" transform="rotate(-90 50 50)"/>
+                <circle cx="50" cy="50" r="39" stroke="#f4b24c" stroke-dasharray="40 245" transform="rotate(58 50 50)"/>
+                <circle cx="50" cy="50" r="39" stroke="#4aa788" stroke-dasharray="65 245" transform="rotate(147 50 50)"/>
+              </svg>
+              <span>Белки<br>Жиры<br>Углеводы</span>
             </div>
+          </article>
+          <article class="habit-water">
             <h3>Вода</h3>
-            <p>Быстрые добавления, цель дня, кольцо прогресса, напоминания и учёт из виджета на рабочем столе.</p>
+            <p>Задайте цель и настройте напоминания. Отмечайте воду в приложении или добавьте 250 мл из виджета.</p>
+            <svg aria-hidden="true" viewBox="0 0 320 96" preserveAspectRatio="none">
+              <path fill="#ace1fa" d="M0 60Q60 -18 173 35T320 28V96H0Z"/>
+              <path fill="#64c2ef" d="M0 48Q103 105 205 46T320 44V96H0Z"/>
+              <path fill="#389ddb" d="M0 68Q60 33 170 63T320 54V96H0Z"/>
+            </svg>
           </article>
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10ac84" stroke-width="2"><path d="M13 5l2 3-4 3 3 4"/><circle cx="7" cy="19" r="1"/><circle cx="17" cy="19" r="1"/></svg>
-            </div>
+          <article class="habit-move">
             <h3>Активность</h3>
-            <p>Шаги, калории, живая тренировка с GPS-маршрутом и ручные тренировки.</p>
+            <p>Следите за шагами и расходом калорий. Запишите маршрут тренировки по GPS или добавьте занятие вручную.</p>
+            <svg aria-hidden="true" viewBox="0 0 400 112" fill="none" stroke="#bce3d3" stroke-width="2">
+              <path d="M0 50L400 14M0 100L400 60M55 8L92 112M120 18L145 112M240 0L260 112M355 0L380 112M330 112L400 78M140 112L280 2M0 10L225 112"/>
+              <path d="M0 5C90 100 110 0 180 65S330 0 400 32" stroke="#fff" stroke-width="12"/>
+              <path d="M55 45L125 39L141 86L172 83L244 26L359 16" stroke="#078762" stroke-width="5" stroke-linejoin="round"/>
+              <g stroke="#078762" stroke-width="4" fill="white"><circle cx="55" cy="45" r="7"/><circle cx="359" cy="16" r="7"/></g>
+            </svg>
           </article>
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#2e86de" stroke-width="2"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5L12 3z"/><path d="M19 15l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7.7-2z"/></svg>
-            </div>
+          <article class="habit-assistant">
+            <svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor">
+              <path d="M13 3Q14 15 26 16Q14 17 13 30Q12 17 0 16Q12 15 13 3M26 0Q27 6 32 7Q27 8 26 14Q25 8 20 7Q25 6 26 0"/>
+            </svg>
             <h3>ИИ-помощник</h3>
-            <p>Разбор сна, еды, нагрузки и воды по истории дневника. Без диагнозов и назначений.</p>
+            <p>Задавайте вопросы о привычках. При настроенном ИИ помощник может учитывать доступные записи дневника; при его недоступности дневник продолжает работать.</p>
           </article>
-          <article class="card">
-            <div class="icon-box" aria-hidden="true">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10ac84" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <h3>Сообщество</h3>
-            <p>Друзья, клубы и достижения — если хотите делиться прогрессом и держать цели вместе.</p>
+          <article class="habit-social">
+            <svg aria-hidden="true" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+              <circle cx="13" cy="10" r="6"/><path d="M2 28C2 16 24 16 24 28M24 5C31 5 31 16 24 16M27 20Q34 22 34 28"/>
+            </svg>
+            <h3>Сообщество и достижения</h3>
+            <p>Общайтесь в ленте, добавляйте друзей, вступайте в каналы, участвуйте в недельных челленджах и открывайте награды за прогресс.</p>
           </article>
-        </div>
-        <div class="steps">
-          <article class="card"><span>01</span><h3>Запись дня</h3><p>Сон, вода, еда и движение вносятся вручную в дневник.</p></article>
-          <article class="card"><span>02</span><h3>Сводка</h3><p>Главный экран показывает индекс дня, прогресс целей и один фокус.</p></article>
-          <article class="card"><span>03</span><h3>Разбор</h3><p>ИИ отвечает на вопросы только по вашим записям и трендам.</p></article>
-          <article class="card"><span>04</span><h3>Синхронизация</h3><p>Без сети данные копятся на телефоне и уходят на сервер позже.</p></article>
         </div>
       </div>
     </section>
 
-    <section class="section ecosystem-section" id="ecosystem">
+    <section id="tour" aria-labelledby="tour-title">
       <div class="wrap">
-        <div class="section-intro-row">
-          <div>
-            <p class="section-kicker">Единая экосистема</p>
-            <h2>Не отдельные показатели, а целостная картина дня</h2>
-            <p class="muted section-intro">HealthApp объединяет ключевые привычки и показатели в одном дневнике — чтобы видеть взаимосвязи и понимать, на что обратить внимание сегодня.</p>
-          </div>
-          <span class="section-index">01 / ПРОДУКТ</span>
-        </div>
-        <div class="ecosystem-layout">
-          <div class="ecosystem-visual">
-            <div class="ecosystem-orbit orbit-one"></div>
-            <div class="ecosystem-orbit orbit-two"></div>
-            <div class="ecosystem-center ecosystem-device">
-              <div class="ecosystem-device-frame">
-                <div class="ecosystem-device-camera" aria-hidden="true"></div>
-                <img class="ecosystem-home-screen" src="assets/healthapp-main-screen.jpg?v=1" alt="Главный экран HealthApp — актуальный интерфейс второй версии приложения" loading="lazy" />
-              </div>
-              <span class="ecosystem-device-caption"><span class="ecosystem-caption-dot"></span>Главный экран HealthApp</span>
-            </div>
-            <div class="ecosystem-node node-sleep"><span class="node-symbol">☾</span><span><b>Сон</b><small>качество и режим</small></span></div>
-            <div class="ecosystem-node node-food"><span class="node-symbol">◒</span><span><b>Питание</b><small>дневник и КБЖУ</small></span></div>
-            <div class="ecosystem-node node-water"><span class="node-symbol">⌁</span><span><b>Вода</b><small>цель и прогресс</small></span></div>
-            <div class="ecosystem-node node-move"><span class="node-symbol">↗</span><span><b>Активность</b><small>шаги и тренировки</small></span></div>
-          </div>
-          <div class="ecosystem-copy">
-            <article class="ecosystem-point"><span>01</span><div><h3>Собирайте данные удобным способом</h3><p>Заполняйте дневники вручную или используйте доступные функции телефона и подключённые источники.</p></div></article>
-            <article class="ecosystem-point"><span>02</span><div><h3>Смотрите на день целиком</h3><p>Главный экран сводит показатели, цели и прогресс в понятную ежедневную картину.</p></div></article>
-            <article class="ecosystem-point"><span>03</span><div><h3>Замечайте, что можно улучшить</h3><p>История записей помогает отслеживать динамику, а ИИ-помощник — разбирать вопросы по дневнику.</p></div></article>
-            <a class="text-link" href="#gallery">Посмотреть реальные экраны приложения <span aria-hidden="true">↗</span></a>
-          </div>
+        <header class="tour-intro"><p class="eyebrow">03 / Внутри HealthApp</p><h2 id="tour-title">Хорошо видно.<br><em>Легко записать.</em></h2><p class="section-lead">Четыре реальные сцены из приложения. Листайте как обычно: каждый экран показан целиком.</p></header>
+        <div class="editorial-scenes">
+          <article class="editorial-scene scene-home" data-chapter="home"><div class="scene-copy"><p class="eyebrow">01 / утро</p><p class="scene-label">Сводка дня</p><h3>Всё важное — на одном экране</h3><p>Начните со сводки: баланс дня и четыре дневника рядом. Выберите нужный раздел, чтобы добавить запись или посмотреть детали.</p><a class="scene-link" href="assets/qa-20261223/home.png">Открыть экран в полном размере <span aria-hidden="true">↗</span></a></div><figure class="scene-art"><div class="scene-phone"><img src="assets/qa-20261223/home.png" width="1080" height="2170" loading="lazy" decoding="async" alt="Сводка дня на экране Android"></div><figcaption>Тестовая версия · Сводка дня</figcaption></figure></article>
+          <article class="editorial-scene scene-sleep" data-chapter="sleep"><div class="scene-copy"><p class="eyebrow">02 / ночь</p><p class="scene-label">Сон</p><h3>Не просто число часов</h3><p>Отметьте время сна и пробуждения. На графике видно, как меняется длительность, а по отдельной записи можно проверить детали.</p><a class="scene-link" href="assets/qa-20261223/sleep.png">Открыть экран в полном размере <span aria-hidden="true">↗</span></a></div><figure class="scene-art"><div class="scene-phone"><img src="assets/qa-20261223/sleep.png" width="1080" height="2170" loading="lazy" decoding="async" alt="Сон на экране Android"></div><figcaption>Тестовая версия · Сон</figcaption></figure></article>
+          <article class="editorial-scene scene-nutrition" data-chapter="nutrition"><div class="scene-copy"><p class="eyebrow">03 / день</p><p class="scene-label">Питание</p><h3>Записи и планы — отдельно</h3><p>Добавьте то, что уже съели. Рецепты, меню и список покупок помогают спланировать следующий день и не меняют записи дневника.</p><a class="scene-link" href="assets/qa-20261223/nutrition.png">Открыть экран в полном размере <span aria-hidden="true">↗</span></a></div><figure class="scene-art"><div class="scene-phone"><img src="assets/qa-20261223/nutrition.png" width="1080" height="2170" loading="lazy" decoding="async" alt="Питание на экране Android"></div><figcaption>Тестовая версия · Питание</figcaption></figure></article>
+          <article class="editorial-scene scene-activity" data-chapter="activity"><div class="scene-copy"><p class="eyebrow">04 / вечер</p><p class="scene-label">Движение</p><h3>Любое движение на виду</h3><p>Шаги и история тренировок собраны в разделе активности. На совместимом Android путь данных зависит от разрешений и выбранного источника.</p><a class="scene-link" href="assets/qa-20261223/activity.png">Открыть экран в полном размере <span aria-hidden="true">↗</span></a></div><figure class="scene-art"><div class="scene-phone"><img src="assets/qa-20261223/activity.png" width="1080" height="2170" loading="lazy" decoding="async" alt="Движение на экране Android"></div><figcaption>Тестовая версия · Движение</figcaption></figure></article>
         </div>
       </div>
     </section>
 
-    <section class="section ai-section" id="ai">
-      <div class="wrap">
-        <div class="section-intro-row">
-          <div>
-            <p class="section-kicker">Персональный ИИ-помощник</p>
-            <h2>От записей в дневнике — к понятным рекомендациям</h2>
-            <p class="muted section-intro">ИИ-помощник работает с контекстом пользовательских записей: помогает осмыслить динамику и ответить на вопросы о привычках.</p>
-          </div>
-          <span class="section-index">02 / АНАЛИЗ</span>
-        </div>
-        <div class="ai-flow" aria-label="Этапы работы ИИ-помощника">
-          <article class="ai-step"><span class="ai-step-number">01</span><div class="ai-step-icon">▤</div><h3>Данные дневника</h3><p>Сон, питание, вода, активность и история наблюдений.</p></article>
-          <div class="ai-connector" aria-hidden="true">→</div>
-          <article class="ai-step"><span class="ai-step-number">02</span><div class="ai-step-icon">⌕</div><h3>Контекст и анализ</h3><p>Сопоставление вопроса с доступными записями пользователя.</p></article>
-          <div class="ai-connector" aria-hidden="true">→</div>
-          <article class="ai-step"><span class="ai-step-number">03</span><div class="ai-step-icon">✧</div><h3>Персональный ответ</h3><p>Объяснение наблюдений и практичные подсказки по дневнику.</p></article>
-          <div class="ai-connector" aria-hidden="true">→</div>
-          <article class="ai-step ai-step-result"><span class="ai-step-number">04</span><div class="ai-step-icon">✓</div><h3>Следующий шаг</h3><p>Пользователь решает, какие изменения внести в свои привычки.</p></article>
-        </div>
-        <div class="ai-disclaimer"><span class="ai-disclaimer-mark">i</span><p><strong>Важно:</strong> ИИ-помощник носит информационный характер, не ставит диагнозы и не заменяет консультацию медицинского специалиста.</p></div>
+    <section id="community">
+      <div class="wrap community-layout">
+        <div><p class="eyebrow">04 / Сообщество</p><h2>Ваш прогресс.<br><em>Общая поддержка.</em></h2><p class="section-lead">Обменивайтесь публикациями в ленте, вступайте в каналы, собирайте достижения и пробуйте турниры в тестовой сборке.</p><a class="button quiet" href="#gallery">Смотреть экраны <span aria-hidden="true">↓</span></a></div>
+        <div class="community-visual"><figure class="phone"><img src="assets/qa-20261223/feed-post.png" width="1080" height="2170" loading="lazy" alt="Публикация с фотографией и реакциями"></figure><figure class="phone"><img src="assets/qa-20261223/achievements.png" width="1080" height="2170" loading="lazy" alt="Экран достижений"></figure></div>
       </div>
     </section>
 
-    
-
-    <section class="section integrations-section" id="integrations">
+    <section id="gallery" aria-labelledby="gallery-title">
       <div class="wrap">
-        <div class="section-intro-row">
-          <div>
-            <p class="section-kicker">Источники и интеграции</p>
-            <h2>Разные способы вести дневник и дополнять данные</h2>
-            <p class="muted section-intro">В HealthApp сочетаются ручной ввод, локальная синхронизация, внешние каталоги продуктов и инструменты для тренировок. Статусы ниже отражают возможности текущего прототипа, а не планы на будущее.</p>
+        <div class="section-top gallery-heading"><div><p class="eyebrow">05 / Галерея</p><h2 id="gallery-title">Посмотрите в деталях</h2></div>
+          <div class="gallery-versions" role="group" aria-label="Подборка экранов" hidden>
+          <button type="button" data-gallery-version="v1" aria-pressed="false">v1</button>
+          <button type="button" data-gallery-version="v2" aria-pressed="false">v2</button>
+          <button type="button" data-gallery-version="v3" aria-pressed="true">v3</button>
+        </div>
+        </div>
+        <p class="sr-only" data-gallery-status aria-live="polite"></p>
+        <div class="featured-gallery">
+          <p class="featured-kicker">ЭКРАНЫ ANDROID</p>
+          <div class="featured-layout">
+            <button type="button" class="featured-arrow" data-gallery-stage-step="-1" aria-label="Предыдущий экран">←</button>
+            <button type="button" id="gallery-featured" aria-label="Увеличить экран: Главная"><img id="gallery-featured-image" src="assets/qa-20261223/home.png" width="1080" height="2170" alt="Главная"></button>
+            <button type="button" class="featured-arrow" data-gallery-stage-step="1" aria-label="Следующий экран">→</button>
           </div>
-          <span class="section-index">03 / СИНХРОНИЗАЦИЯ</span>
+          <div class="featured-caption-row" aria-live="polite"><p data-featured-caption>Главная</p><span data-featured-count>1 / 10</span></div>
+          <span class="featured-hint">Нажмите на экран, чтобы увеличить</span>
         </div>
-        <div class="integration-grid">
-          <article class="integration-card">
-            <div class="integration-card-top"><span class="integration-icon">⌁</span><span class="integration-tag status-active">Работает</span></div>
-            <h3>Дневник и синхронизация</h3>
-            <p>Записи о сне, питании, воде и активности можно вести в приложении. При отсутствии сети данные сохраняются локально и синхронизируются позже.</p>
-            <div class="integration-meta">Ручной ввод · локальная очередь</div>
-          </article>
-          <article class="integration-card integration-pending">
-            <div class="integration-card-top"><span class="integration-icon">♡</span><span class="integration-tag status-pending">Не подключено</span></div>
-            <h3>Health Connect</h3>
-            <p>Раздел интеграций предусмотрен в профиле, однако подключение Health Connect в текущем прототипе отображается как неактивное.</p>
-            <div class="integration-meta">Автоматический импорт пока недоступен</div>
-          </article>
-          <article class="integration-card">
-            <div class="integration-card-top"><span class="integration-icon">▦</span><span class="integration-tag">Каталоги данных</span></div>
-            <h3>Open Food Facts и FatSecret</h3>
-            <p>Внешние источники продуктовой информации помогают заполнять дневник питания и работать с данными о продуктах.</p>
-            <div class="integration-meta">Поиск продуктов · питание</div>
-          </article>
-          <article class="integration-card integration-pending">
-            <div class="integration-card-top"><span class="integration-icon">⌚</span><span class="integration-tag status-pending">Не подключено</span></div>
-            <h3>Умные часы и браслеты</h3>
-            <p>Возможность подключения носимых устройств предусмотрена в концепции продукта, но активного подключения часов в текущем прототипе нет.</p>
-            <div class="integration-meta">Xiaomi Mi Band и другие устройства — не активны</div>
-          </article>
-          <article class="integration-card">
-            <div class="integration-card-top"><span class="integration-icon">⌖</span><span class="integration-tag">Активность</span></div>
-            <h3>GPS, карты и погода</h3>
-            <p>GPS-маршрут используется в сценарии живой тренировки, а карты и погодная информация дополняют контекст активности.</p>
-            <div class="integration-meta">Маршрут тренировки · контекст</div>
-          </article>
+        <div class="gallery-grid" data-gallery-source aria-label="Ссылки на экраны">
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v1" data-title="Главная" href="assets/gallery-archive/v1/device-home.jpg">Главная</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v1" data-title="Сон" href="assets/gallery-archive/v1/device-sleep.jpg">Сон</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v1" data-title="Питание" href="assets/gallery-archive/v1/device-nutrition.jpg">Питание</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v1" data-title="Активность" href="assets/gallery-archive/v1/device-activity.jpg">Активность</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v1" data-title="Профиль" href="assets/gallery-archive/v1/device-profile.jpg">Профиль</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v1" data-title="ИИ-помощник" href="assets/gallery-archive/v1/device-ai.jpg">ИИ-помощник</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v2" data-title="Главная" href="assets/gallery-archive/v2/1-home.jpg">Главная</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v2" data-title="Сон" href="assets/gallery-archive/v2/2.jpg">Сон</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v2" data-title="Питание" href="assets/gallery-archive/v2/3.jpg">Питание</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v2" data-title="Активность" href="assets/gallery-archive/v2/4.jpg">Активность</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v2" data-title="Профиль" href="assets/gallery-archive/v2/5.jpg">Профиль</a>
+          <a hidden class="gallery-shot" data-gallery-shot data-version="v2" data-title="ИИ-помощник" href="assets/gallery-archive/v2/6.jpg">ИИ-помощник</a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Главная" href="assets/qa-20261223/home.png"><strong>Главная</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Сон" href="assets/qa-20261223/sleep.png"><strong>Сон</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Питание" href="assets/qa-20261223/nutrition.png"><strong>Питание</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Активность" href="assets/qa-20261223/activity.png"><strong>Активность</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Разбор недели" href="assets/qa-20261223/weekly.png"><strong>Разбор недели</strong></a>
+
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Лента и истории" href="assets/qa-20261223/feed-stories.png"><strong>Лента и истории</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Публикация с фото" href="assets/qa-20261223/feed-post.png"><strong>Публикация с фото</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Ещё одна публикация" href="assets/qa-20261223/feed-post-2.png"><strong>Ещё одна публикация</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Достижения" href="assets/qa-20261223/achievements.png"><strong>Достижения</strong></a>
+          <a class="gallery-shot" data-gallery-shot data-version="v3" data-title="Турниры" href="assets/qa-20261223/tournaments.png"><strong>Турниры</strong></a>
+
         </div>
-        <p class="integration-note">Google Fit API и Xiaomi Mi Band встречались в первоначальных требованиях проекта. Они не представлены здесь как действующие подключения: в актуальном описании профиля Health Connect и умные часы отмечены статусом «Не подключено».</p>
       </div>
     </section>
 
-    <section class="section" id="tech">
+    <section id="roadmap">
       <div class="wrap">
-        <p class="section-kicker">Технологическая основа</p>
-        <h2>Архитектура продукта</h2>
-        <p class="muted section-intro">Мобильный клиент, API и база данных работают как единая система: приложение сохраняет записи локально и синхронизирует их с сервером при наличии сети.</p>
-        <div class="tech-grid">
-          <div class="card">
-            <table class="tech-table">
-              <tr><th>Платформа</th><td>Android 8.0 и новее (API 26+)</td></tr>
-              <tr><th>Клиент</th><td>Kotlin, Jetpack Compose, Hilt, Room/DataStore, виджеты и уведомления</td></tr>
-              <tr><th>Сервер</th><td>FastAPI, PostgreSQL, JWT, REST и WebSocket, версия API 1.1.0</td></tr>
-              <tr><th>Синхронизация</th><td>Офлайн-очередь на телефоне, отправка записей при появлении сети</td></tr>
-              <tr><th>Внешние сервисы</th><td>Каталоги Open Food Facts и FatSecret, карты и погодные данные</td></tr>
-              <tr><th>Health Connect и часы</th><td>В текущем прототипе отображаются как «Не подключено»</td></tr>
-              <tr><th>ИИ</th><td>Персональные ответы только по данным дневника пользователя</td></tr>
-              <tr><th>Безопасность</th><td>Хеш пароля, политика конфиденциальности, удаление аккаунта</td></tr>
-              <tr><th>Идентификатор</th><td>com.healthapp.android</td></tr>
-            </table>
-          </div>
+        <p class="eyebrow">06 / Статус разработки</p><h2>Что уже работает.<br><em>Что ещё проверяем.</em></h2>
+        <div class="roadmap-grid">
+          <article><span class="status ready">В тестовой сборке</span><h3>Дневник и интеграции</h3><ul><li>Сон, вода, питание и активность</li><li>Сводка дня и разбор недели</li><li>Рецепты, планы питания и корзина</li><li>Лента, каналы, награды и турниры</li><li>Импорт поддерживаемых записей из Health Connect с вашего разрешения</li><li>Синхронизация дневников с сервером и отправка поддерживаемых офлайн-записей после восстановления связи</li><li>Receptoria: добровольная привязка и просмотр своих рецептов. Связь и чтение проверены на тестовых данных.</li></ul></article>
+          <article><span class="status verifying">В проверке</span><h3>Устройства и Telegram</h3><ul><li>Работа на разных Android и с разными источниками данных</li><li>Сценарий Receptoria через Telegram перед широким включением</li></ul></article>
+          <article><span class="status planned">В планах</span><h3>Следующие шаги</h3><ul><li>Расширение каталога и настроек меню</li><li>Подготовка к пилотному использованию</li></ul></article>
         </div>
-        <figure class="card scheme-card scheme-wide">
-          <figcaption>Схема архитектуры прототипа</figcaption>
-          <img src="assets/architecture.svg?v=2" alt="Архитектура HealthApp: Android-клиент, FastAPI, PostgreSQL и внешние сервисы" width="1100" height="560" loading="lazy" />
-        </figure>
-        <figure class="card scheme-card flow-card">
-          <figcaption>Схема потока данных</figcaption>
-          <img src="assets/data-flow.svg?v=2" alt="Поток данных: ввод на устройстве, очередь на телефоне, API, PostgreSQL и персональный ответ" width="1100" height="420" loading="lazy" />
-        </figure>
-        <figure class="card scheme-card flow-card">
-          <figcaption>Пользовательский сценарий: от записи до следующего действия</figcaption>
-          <img src="assets/user-journey.svg" alt="Пользовательский сценарий HealthApp: внести данные, посмотреть сводку, задать вопрос ИИ-помощнику и выбрать следующий шаг" width="1100" height="360" loading="lazy" />
-        </figure>
       </div>
     </section>
 
-    <section class="section" id="gallery">
-      <div class="wrap">
-        <p class="section-kicker">Изображения и демонстрация</p>
-        <h2>Прототип на экране</h2>
-        <p class="muted">Сначала макеты в палитре мята/небо, затем интерактивная демонстрация и снимки тех же разделов на реальном Android.</p>
-
-        <figure class="card scheme-card devices-card">
-          <figcaption>Смартфон со сводкой дня</figcaption>
-          <img src="assets/devices.svg" alt="Схема прототипа: смартфон HealthApp со сводкой дня, сном, водой, питанием и шагами" width="920" height="560" loading="lazy" />
-        </figure>
-
-        <h3 class="gallery-sub">Макеты разделов</h3>
-        <div class="shot-grid">
-          <figure class="card shot">
-            <img src="assets/screen-home.svg" alt="Главный экран прототипа: приветствие, индекс дня 82, сон, вода, питание и шаги" width="390" height="800" />
-            <figcaption>Главная — сводка дня</figcaption>
-          </figure>
-          <figure class="card shot">
-            <img src="assets/screen-sleep.svg" alt="Экран сна: последняя ночь 7 часов 40 минут, график недели и запись звуков" width="390" height="800" />
-            <figcaption>Сон — ночь и график</figcaption>
-          </figure>
-          <figure class="card shot">
-            <img src="assets/screen-nutrition.svg" alt="Экран питания: 1820 ккал, КБЖУ, записи завтрака и обеда, сканер штрихкода" width="390" height="800" />
-            <figcaption>Питание — дневник КБЖУ</figcaption>
-          </figure>
-          <figure class="card shot">
-            <img src="assets/screen-activity.svg" alt="Экран активности: 8420 шагов и карта живой тренировки с GPS-маршрутом" width="390" height="800" />
-            <figcaption>Активность — шаги и карта</figcaption>
-          </figure>
-          <figure class="card shot">
-            <img src="assets/screen-ai.svg" alt="Чат ИИ-помощника: разбор сна за 14 дней по записям дневника" width="390" height="800" />
-            <figcaption>ИИ-помощник</figcaption>
-          </figure>
-          <figure class="card shot shot-logo">
-            <img src="assets/healthapp-logo-transparent.svg?v=3" alt="Логотип приложения HealthApp: медицинский крест и сердце" width="320" height="320" />
-            <figcaption>Логотип продукта</figcaption>
-          </figure>
+    <section id="integrations">
+      <div class="wrap data-layout">
+        <div><p class="eyebrow">07 / Источники и технологии</p><h2>Вы управляете тем,<br>какие данные подключать</h2><p class="section-lead">Начать можно с ручных записей. Внешний импорт требует отдельного согласия и разрешений Android.</p></div>
+        <div class="data-items"><article><h3>Дневник и офлайн</h3><p>Поддерживаемые офлайн-записи остаются в локальной очереди. При подключении приложение повторяет отправку и показывает ожидающие действия.</p></article><article><h3>Каталог и маршрут</h3><p>Поиск продуктов по названию или штрихкоду использует Open Food Facts; FatSecret зависит от настроек. GPS и OpenFreeMap требуют отдельного доступа.</p></article><article><h3>Health Connect</h3><p>Ручной импорт доступен с системными разрешениями на совместимом Android 9+. Поддержку конкретных браслетов проверяем; прямой Bluetooth экспериментальный.</p></article><article><h3>ИИ-помощник</h3><p>При настроенном ИИ помощник может учитывать доступные записи. Он не ставит диагнозы и не заменяет медицинского специалиста.</p></article>
         </div>
-
-        <figure class="card scheme-card video-card">
-          <figcaption>Видеообзор HealthApp</figcaption>
-          <p class="muted video-lead">Посмотрите, как устроено приложение и как работают его основные разделы.</p>
-          <div class="video-device" aria-label="Видео в рамке экрана смартфона">
-            <div class="video-device-screen">
-              <video class="project-video" playsinline preload="metadata">
-                <source src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/%D0%92%D0%B8%D0%B4%D0%B5%D0%BE.mp4" type="video/mp4" />
-                Ваш браузер не поддерживает воспроизведение видео.
-              </video>
-              <div class="video-controls">
-                <button type="button" class="video-play" aria-label="Воспроизвести видео"><span class="play-icon">▶</span></button>
-                <span class="video-current">0:00</span>
-                <input class="video-seek" type="range" min="0" max="1000" value="0" aria-label="Позиция видео" />
-                <span class="video-duration">0:00</span>
-              </div>
-            </div>
-          </div>
-        </figure>
-
-        <section class="demo-showcase" aria-label="Демонстрация работы прототипа">
-          <div class="demo-showcase-head">
-            <div>
-              <p class="section-kicker">Интерфейс приложения</p>
-              <h3>Демонстрация работы прототипа</h3>
-              <p class="muted">Переключайте версии и разделы приложения. Экраны также сменяются автоматически.</p>
-            </div>
-            <div class="demo-version-switch" role="group" aria-label="Версия приложения">
-              <span class="demo-version-label">Версия</span>
-              <button type="button" class="demo-version-tab is-active" data-version="v1" aria-pressed="true">v.1</button>
-              <button type="button" class="demo-version-tab" data-version="v2" aria-pressed="false">v.2</button>
-            </div>
-          </div>
-          <div class="demo-version-panel is-active" data-version-panel="v1">
-            <p class="demo-version-caption">Первая версия · базовые экраны HealthApp</p>
-            <div class="demo-showcase-stage">
-              <div class="demo-phone-frame" id="demo-phone-v1">
-                <div class="demo-phone-screen">
-                  <img class="demo-screen-shot is-on" data-demo-screen="home" src="assets/device-home.png" alt="Главный экран HealthApp — сводка дня" />
-                  <img class="demo-screen-shot" data-demo-screen="sleep" src="assets/device-sleep.png" alt="Раздел сна HealthApp" />
-                  <img class="demo-screen-shot" data-demo-screen="food" src="assets/device-nutrition.png" alt="Раздел питания HealthApp" />
-                  <img class="demo-screen-shot" data-demo-screen="move" src="assets/device-activity.png" alt="Раздел активности HealthApp" />
-                  <img class="demo-screen-shot" data-demo-screen="profile" src="assets/device-profile.png" alt="Профиль пользователя HealthApp" />
-                  <img class="demo-screen-shot" data-demo-screen="ai" src="assets/device-ai.png" alt="ИИ-помощник HealthApp" />
-                </div>
-              </div>
-            </div>
-            <div class="demo-screen-picker" role="group" aria-label="Экраны первой версии">
-              <button type="button" class="demo-screen-tab is-on" data-demo="home">Главная</button>
-              <button type="button" class="demo-screen-tab" data-demo="sleep">Сон</button>
-              <button type="button" class="demo-screen-tab" data-demo="food">Питание</button>
-              <button type="button" class="demo-screen-tab" data-demo="move">Активность</button>
-              <button type="button" class="demo-screen-tab" data-demo="profile">Профиль</button>
-              <button type="button" class="demo-screen-tab" data-demo="ai">ИИ-чат</button>
-            </div>
-          </div>
-          <div class="demo-version-panel" data-version-panel="v2" hidden>
-            <p class="demo-version-caption">Вторая версия · обновлённый интерфейс и расширенные разделы</p>
-            <div class="demo-showcase-stage">
-              <div class="demo-phone-frame demo-phone-frame-v2" id="demo-phone-v2">
-                <div class="demo-phone-screen">
-                  <img class="demo-screen-shot is-on" data-demo-screen="home" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/1.jpg" alt="HealthApp v.2 — главная, баланс дня и самочувствие" />
-                  <img class="demo-screen-shot" data-demo-screen="sleep" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/2.jpg" alt="HealthApp v.2 — сон и недельная динамика" />
-                  <img class="demo-screen-shot" data-demo-screen="food" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/3.jpg" alt="HealthApp v.2 — питание и КБЖУ" />
-                  <img class="demo-screen-shot" data-demo-screen="move" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/4.jpg" alt="HealthApp v.2 — активность и шаги" />
-                  <img class="demo-screen-shot" data-demo-screen="profile" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/5.jpg" alt="HealthApp v.2 — профиль и цели" />
-                  <img class="demo-screen-shot" data-demo-screen="ai" src="https://raw.githubusercontent.com/S1nuso1d/HealthApp/main/6.jpg" alt="HealthApp v.2 — ИИ-помощник" />
-                </div>
-              </div>
-            </div>
-            <div class="demo-screen-picker" role="group" aria-label="Экраны второй версии">
-              <button type="button" class="demo-screen-tab is-on" data-demo="home">Главная</button>
-              <button type="button" class="demo-screen-tab" data-demo="sleep">Сон</button>
-              <button type="button" class="demo-screen-tab" data-demo="food">Питание</button>
-              <button type="button" class="demo-screen-tab" data-demo="move">Активность</button>
-              <button type="button" class="demo-screen-tab" data-demo="profile">Профиль</button>
-              <button type="button" class="demo-screen-tab" data-demo="ai">ИИ-помощник</button>
-            </div>
-          </div>
-          <div class="demo-lightbox" id="demo-lightbox" hidden role="dialog" aria-modal="true" aria-label="Просмотр скриншота">
-            <button type="button" class="demo-lightbox-close" aria-label="Закрыть">×</button>
-            <img src="" alt="Увеличенный экран HealthApp" />
-          </div>
-        </section></section>
-
-    <section class="section news-section" id="news">
-      <div class="wrap">
-        <div class="news-heading">
-          <div>
-            <p class="section-kicker">Дневник проекта</p>
-            <h2>HealthApp развивается</h2>
-            <p class="news-intro">От первых организационных шагов до работающего прототипа и публичной демонстрации продукта.</p>
-          </div>
-          
-        </div>
-        <div class="news-grid">
-          <article class="card news-card news-card-featured" data-news-category="website">
-            <div class="news-meta">Сайт и материалы <span>·</span> <time datetime="2026-12-02">02.12.2026</time></div>
-            <h3>Обновлён сайт HealthApp</h3>
-            <p>Обновили визуальный стиль и структуру сайта: усилили презентацию приложения, добавили демонстрацию реальных экранов, плавные анимации и более удобную навигацию.</p>
-            
-          </article>
-          <article class="card news-card" data-news-category="website">
-            <div class="news-meta">Демонстрация <span>·</span> <time datetime="2026-12-02">02.12.2026</time></div>
-            <h3>Видеообзор приложения</h3>
-            <p>На сайте размещён видеообзор HealthApp. Можно посмотреть интерфейс приложения и познакомиться с основными разделами прототипа.</p>
-            <a class="news-card-link" href="#gallery">Смотреть демонстрацию <span aria-hidden="true">↗</span></a>
-          </article>
-          <article class="card news-card" data-news-category="product">
-            <div class="news-meta">Продукт <span>·</span> <time datetime="2026-09-15">15.09.2026</time></div>
-            <h3>Прототип 2.0.1</h3>
-            <p>В описании текущей версии представлены сводка дня, дневники, ИИ-помощник и синхронизация с сервером. Продолжается развитие пользовательского сценария приложения.</p>
-            <span class="news-card-link">Развитие продукта</span>
-          </article>
-          <article class="card news-card" data-news-category="milestone">
-            <div class="news-meta">Этап проекта <span>·</span> <time datetime="2025-10-31">31.10.2025</time></div>
-            <h3>Зарегистрировано предприятие</h3>
-            <p>ООО «Код Арт» создано для разработки программного обеспечения и организационного сопровождения проекта HealthApp.</p>
-            <span class="news-card-link">Организационная основа проекта</span>
-          </article>
-        </div>
-        <div class="project-proof">
-          <div class="project-proof-banner">
-            <span class="project-proof-mark" aria-hidden="true">✦</span>
-            <span class="project-proof-banner-label">Официальная поддержка проекта</span>
-            <span class="project-proof-program">Студенческий стартап</span>
-          </div>
-          <div class="project-proof-content">
-            <h3>HealthApp реализуется при поддержке Фонда содействия инновациям</h3>
-            <p>Проект реализован при поддержке Фонда содействия инновациям в рамках программы «Студенческий стартап» мероприятия «Платформа университетского технологического предпринимательства» федерального проекта «Технологии».</p>
-            <a class="project-proof-link" href="https://univertechpred.ru/" target="_blank" rel="noopener noreferrer">Платформа университетского технологического предпринимательства <span aria-hidden="true">↗</span></a>
-          </div>
-        </div>
-        <p class="news-empty" hidden>В этой категории пока нет публикаций.</p>
       </div>
     </section>
 
-    <section class="section" id="contacts">
+    <section id="news" aria-labelledby="news-title">
       <div class="wrap">
-        <p class="section-kicker">Контакты</p>
-        <h2>Реквизиты предприятия</h2>
-        <div class="contact-grid">
-          <address class="card">
-            <p><strong>ООО «Код Арт»</strong></p>
-            <p>Юр. адрес: 392525, Тамбовская область, п. Строитель, мкр. Северный, д. 30, кв. 19</p>
-            <p>ИНН 6800016843 · КПП 680001001 · ОГРН 1256800003910</p>
-            <p>Генеральный директор: Татаринцев Даниил Олегович</p>
-            <p>Email: <a href="mailto:tatarintsev_dan1l@mail.ru">tatarintsev_dan1l@mail.ru</a></p>
-            <p>Телефон: <a href="tel:+79158789868">+7 (915) 878-98-68</a></p>
-          </address>
-          <div class="card">
-            <h3>Связь</h3>
-            <div class="socials">
-              <a class="social" href="tel:+79158789868" aria-label="Телефон +7 915 878-98-68">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1.1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.4 0 .8-.3 1.1z"/></svg>
-              </a>
-              <a class="social" href="https://t.me/Health_App_Kod_Art" rel="noopener noreferrer" target="_blank" aria-label="Telegram">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21.6 3.2 2.8 10.6c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.9 5.7c.2.7.4.9 1.1.9.3 0 .6-.1.8-.4l2.6-3.2 5.1 3.7c.9.5 1.6.2 1.8-.9l2.8-14.5c.3-1.2-.4-1.7-1.1-1.2zM8.8 13.2l9.8-6.6c.4-.3.8 0 .4.3l-7.9 7.6-.3 3.4-2-4.7z"/></svg>
-              </a>
-              <a class="social" href="https://vk.ru/club235669586" rel="noopener noreferrer" target="_blank" aria-label="ВКонтакте">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12.8 18.2h1.5s.4 0 .7-.3c.2-.3.2-.8.2-.8s0-2.5 1.1-2.9c1.1-.3 2.5 2.4 4 3.5.5.4.9.5.9.5h3.2s1.7 0 .8-1.4c-.1-.1-.5-1.1-2.7-3.1-2.3-2.1-2-1.8.8-5.4 1.7-2.2 2.3-3.5 2.1-4.1-.2-.5-1.4-.4-1.4-.4h-3.2s-.2 0-.4.1c-.2.1-.3.4-.3.4s-1.6 4.2-3.4 4.8c-1.2.4-1.7-.3-1.9-1.1-.2-.7-.2-2.4-.2-3.7 0-1.3-.2-1.8-.6-2.1-.3-.3-.8-.4-1.5-.4h-2.1c-.9 0-1.9.3-2.2 1.1-.2.5 0 .8.2.9.3.2.7.2.9.4.3.4.3 1.3.3 1.3s.2 4.1-.4 4.6c-.4.4-1 .1-2.2-1.2C5.4 9.8 4.1 6.5 4.1 6.5s-.1-.3-.3-.5c-.2-.2-.5-.3-.5-.3H.4s-.7 0-.9.3c-.2.3 0 .8 0 .8s3.3 7.7 7 11.6c3.5 3.6 6.8 3.4 6.8 3.4z"/></svg>
-              </a>
-              <a class="social" href="https://github.com/S1nuso1d/HealthApp" rel="noopener noreferrer" target="_blank" aria-label="GitHub">
-                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.9 9.6.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.4-3.4-1.4-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.7.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1 .8-.2 1.6-.3 2.4-.3s1.6.1 2.4.3c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5 4-1.3 6.9-5.1 6.9-9.6C22 6.6 17.5 2 12 2z"/></svg>
-              </a>
-            </div>
-            <p class="muted docs-links"><a href="legal/privacy.html">Политика конфиденциальности</a> · <a href="legal/terms.html">Условия использования</a></p>
-          </div>
-        </div>
+        <p class="eyebrow">08 / Хроника</p>
+        <h2 id="news-title">Дневник проекта</h2>
+        <p class="section-lead news-intro">Как меняются HealthApp и его сайт.</p>
+        <ol class="news-bento">
+          <li class="news-app news-major">
+            <div class="news-meta"><svg class="news-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.25"/><path d="M10 6h4m-3 12h2"/></svg><span>Приложение</span><time datetime="2026-12-23">23.12.2026</time></div>
+            <h3>Новая тестовая версия HealthApp</h3>
+            <p>Лента, каналы, достижения и турниры. План питания с рецептами и покупками. Поддерживаемые записи можно вручную импортировать через Health Connect с вашего разрешения.</p>
+            <a href="#gallery">Посмотреть экраны <span aria-hidden="true">↗</span></a>
+          </li>
+          <li class="news-web news-major">
+            <div class="news-meta"><svg class="news-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-15-2h1m2 0h1"/></svg><span>Сайт</span><time datetime="2026-12-23">23.12.2026</time></div>
+            <h3>Обновили сайт HealthApp</h3>
+            <p>Пересобрали главную страницу, добавили галерею поколений интерфейса и отдельный плеер с актуальным видеообзором.</p>
+            <a href="#video">Смотреть обзор <span aria-hidden="true">↗</span></a>
+          </li>
+          <li class="news-archive"><div class="news-meta"><svg class="news-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg><time datetime="2026-12-02">02.12.2026</time></div><h3>Обновление сайта и первый видеообзор</h3><p>На сайте появились экраны приложения, новая навигация и архивный обзор.</p></li>
+          <li class="news-launch"><div class="news-meta"><svg class="news-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18m-9-9c2.4 2.7 3.8 5.7 3.8 9s-1.4 6.3-3.8 9c-2.4-2.7-3.8-5.7-3.8-9s1.4-6.3 3.8-9z"/></svg><time datetime="2026-09-20">20.09.2026</time></div><h3>Опубликован сайт проекта</h3><p>Появилась публичная страница проекта HealthApp.</p></li>
+          <li class="news-prototype"><div class="news-meta"><svg class="news-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3zm9 9-9 4.5-9-4.5m18 4.5-9 4.5-9-4.5"/></svg><time datetime="2026-09-15">15.09.2026</time></div><h3>Прототип 2.0.1</h3><p>В описании версии представили сводку дня, дневники, ИИ-помощник и синхронизацию.</p></li>
+          <li class="news-company"><div class="news-meta"><svg class="news-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18m-10 0v2h2v-2"/></svg><time datetime="2025-10-31">31.10.2025</time></div><h3>Создано ООО «Код Арт»</h3><p>Для разработки программного обеспечения и организационного сопровождения HealthApp.</p></li>
+        </ol>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap">
-      <section class="support support-footer" id="support-footer" aria-labelledby="support-footer-title">
-        <div class="support-footer-heading">
-          <span class="support-eyebrow">ПОДДЕРЖКА ПРОЕКТА</span>
-          <h2 id="support-footer-title">Создаём HealthApp при поддержке государственных программ</h2>
+  <footer class="site-footer" id="contacts">
+    <section id="support-footer" aria-labelledby="support-footer-title">
+      <div class="wrap support-layout">
+        <div>
+          <p class="eyebrow">Государственная поддержка</p>
+          <h2 id="support-footer-title">«Студенческий стартап»</h2>
+          <p><a class="support-link" href="https://univertechpred.ru/" target="_blank" rel="noopener noreferrer">Проект реализован при поддержке Фонда содействия инновациям в рамках программы «Студенческий стартап» мероприятия «Платформа университетского технологического предпринимательства» федерального проекта «Технологии».</a></p>
         </div>
-        <div class="support-footer-content">
-          <div class="support-logos" aria-label="Логотипы организаций, поддержавших проект">
+        <div role="group" class="support-logos" aria-label="Логотипы организаций, поддержавших проект">
             <a class="support-logo support-logo-fasie" href="https://fasie.ru/" target="_blank" rel="noopener noreferrer" aria-label="Фонд содействия инновациям — официальный сайт">
-              <img src="assets/fasie-logo.svg?v=1" alt="Фонд содействия инновациям" width="220" height="114" />
+              <img loading="lazy" src="assets/fasie-logo.svg?v=1" alt="Фонд содействия инновациям" width="220" height="114" />
             </a>
             <a class="support-logo support-logo-tech" href="https://minobrnauki.gov.ru/platform_utp/" target="_blank" rel="noopener noreferrer" aria-label="Федеральный проект «Технологии» — информация на сайте Минобрнауки России">
-              <img src="assets/technology-project.svg" alt="Федеральный проект «Технологии»" width="260" height="114" />
+              <img loading="lazy" src="assets/technology-project.svg" alt="Федеральный проект «Технологии»" width="260" height="114" />
             </a>
           </div>
-          <div class="support-footer-copy">
-            <p class="support-attribution">
-              <a class="support-link" href="https://univertechpred.ru/" target="_blank" rel="noopener noreferrer">Проект реализован при поддержке Фонда содействия инновациям в рамках программы «Студенческий стартап» мероприятия «Платформа университетского технологического предпринимательства» федерального проекта «Технологии».</a>
-            </p>
-            <span class="support-footer-note">Официальная информация о программе — на сайте платформы</span>
-          </div>
-        </div>
-      </section>
-      <div class="footer-bottom">
-        <span>© 2026 ООО «Код Арт» · HealthApp</span>
-        <span class="socials socials-footer">
-          <a class="social" href="https://t.me/Health_App_Kod_Art" rel="noopener noreferrer" target="_blank" aria-label="Telegram">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M21.6 3.2 2.8 10.6c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.9 5.7c.2.7.4.9 1.1.9.3 0 .6-.1.8-.4l2.6-3.2 5.1 3.7c.9.5 1.6.2 1.8-.9l2.8-14.5c.3-1.2-.4-1.7-1.1-1.2zM8.8 13.2l9.8-6.6c.4-.3.8 0 .4.3l-7.9 7.6-.3 3.4-2-4.7z"/></svg>
-          </a>
-          <a class="social" href="https://vk.ru/club235669586" rel="noopener noreferrer" target="_blank" aria-label="ВКонтакте">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12.8 18.2h1.5s.4 0 .7-.3c.2-.3.2-.8.2-.8s0-2.5 1.1-2.9c1.1-.3 2.5 2.4 4 3.5.5.4.9.5.9.5h3.2s1.7 0 .8-1.4c-.1-.1-.5-1.1-2.7-3.1-2.3-2.1-2-1.8.8-5.4 1.7-2.2 2.3-3.5 2.1-4.1-.2-.5-1.4-.4-1.4-.4h-3.2s-.2 0-.4.1c-.2.1-.3.4-.3.4s-1.6 4.2-3.4 4.8c-1.2.4-1.7-.3-1.9-1.1-.2-.7-.2-2.4-.2-3.7 0-1.3-.2-1.8-.6-2.1-.3-.3-.8-.4-1.5-.4h-2.1c-.9 0-1.9.3-2.2 1.1-.2.5 0 .8.2.9.3.2.7.2.9.4.3.4.3 1.3.3 1.3s.2 4.1-.4 4.6c-.4.4-1 .1-2.2-1.2C5.4 9.8 4.1 6.5 4.1 6.5s-.1-.3-.3-.5c-.2-.2-.5-.3-.5-.3H.4s-.7 0-.9.3c-.2.3 0 .8 0 .8s3.3 7.7 7 11.6c3.5 3.6 6.8 3.4 6.8 3.4z"/></svg>
-          </a>
-        </span>
       </div>
+    </section>
+    <div class="wrap footer-main">
+      <div class="company-meta">
+        <h2>ООО «Код Арт»</h2>
+        <dl><dt>Генеральный директор</dt><dd>Татаринцев Даниил Олегович</dd>
+          <dt>Юридический адрес</dt><dd>392525, Тамбовская область, п. Строитель, мкр. Северный, д. 30, кв. 19</dd>
+          <dt>ИНН</dt><dd>6800016843</dd><dt>КПП</dt><dd>680001001</dd><dt>ОГРН</dt><dd>1256800003910</dd></dl>
+      </div>
+      <div class="footer-native"><h3>Контакты</h3><div class="inline-links"><a href="mailto:codeart1@mail.ru">Email: codeart1@mail.ru</a><a href="tel:+79158789868">Телефон: +79158789868</a></div><nav class="footer-socials" aria-label="Социальные сети"><a class="social" href="https://t.me/Health_App_Kod_Art" rel="noopener noreferrer" target="_blank" aria-label="Telegram">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M21.6 3.2 2.8 10.6c-1.3.5-1.3 1.2-.2 1.5l4.8 1.5 1.9 5.7c.2.7.4.9 1.1.9.3 0 .6-.1.8-.4l2.6-3.2 5.1 3.7c.9.5 1.6.2 1.8-.9l2.8-14.5c.3-1.2-.4-1.7-1.1-1.2zM8.8 13.2l9.8-6.6c.4-.3.8 0 .4.3l-7.9 7.6-.3 3.4-2-4.7z"/></svg>
+              </a>
+<a class="social" href="https://vk.ru/club235669586" rel="noopener noreferrer" target="_blank" aria-label="ВКонтакте">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12.8 18.2h1.5s.4 0 .7-.3c.2-.3.2-.8.2-.8s0-2.5 1.1-2.9c1.1-.3 2.5 2.4 4 3.5.5.4.9.5.9.5h3.2s1.7 0 .8-1.4c-.1-.1-.5-1.1-2.7-3.1-2.3-2.1-2-1.8.8-5.4 1.7-2.2 2.3-3.5 2.1-4.1-.2-.5-1.4-.4-1.4-.4h-3.2s-.2 0-.4.1c-.2.1-.3.4-.3.4s-1.6 4.2-3.4 4.8c-1.2.4-1.7-.3-1.9-1.1-.2-.7-.2-2.4-.2-3.7 0-1.3-.2-1.8-.6-2.1-.3-.3-.8-.4-1.5-.4h-2.1c-.9 0-1.9.3-2.2 1.1-.2.5 0 .8.2.9.3.2.7.2.9.4.3.4.3 1.3.3 1.3s.2 4.1-.4 4.6c-.4.4-1 .1-2.2-1.2C5.4 9.8 4.1 6.5 4.1 6.5s-.1-.3-.3-.5c-.2-.2-.5-.3-.5-.3H.4s-.7 0-.9.3c-.2.3 0 .8 0 .8s3.3 7.7 7 11.6c3.5 3.6 6.8 3.4 6.8 3.4z"/></svg>
+              </a>
+<a class="social" href="https://github.com/S1nuso1d/HealthApp" rel="noopener noreferrer" target="_blank" aria-label="GitHub">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2C6.5 2 2 6.6 2 12.2c0 4.5 2.9 8.3 6.9 9.6.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.4-3.4-1.4-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.7.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1 .8-.2 1.6-.3 2.4-.3s1.6.1 2.4.3c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5 4-1.3 6.9-5.1 6.9-9.6C22 6.6 17.5 2 12 2z"/></svg>
+              </a></nav></div>
     </div>
+    <div class="wrap footer-legal"><span>© 2026 ООО «Код Арт»</span><div class="inline-links"><a href="legal/privacy.html">Политика конфиденциальности</a><a href="legal/terms.html">Условия использования</a></div><a href="#top">В начало ↑</a></div>
+
   </footer>
-  <script src="app.js?v=10" defer></script>
+
+  <dialog id="viewer" aria-label="Просмотр демонстрации HealthApp">
+    <button class="viewer-close" type="button" aria-label="Закрыть" autofocus>×</button>
+    <img id="viewer-image" alt="" hidden>
+    <div class="viewer-controls"><button data-viewer-step="-1" type="button" aria-label="Предыдущий экран">←</button><p data-viewer-caption aria-live="polite"></p><button data-viewer-step="1" type="button" aria-label="Следующий экран">→</button></div>
+  </dialog>
 </body>
 </html>

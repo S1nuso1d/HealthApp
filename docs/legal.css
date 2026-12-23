@@ -1,0 +1,38 @@
+/* Scoped legal pages: readable inverse action in both color schemes. */
+.document-header .header-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+.document-header .brand { grid-column:1; grid-row:1; justify-self:start; margin:0; }
+.document-header .document-nav { grid-column:2; grid-row:1; display:flex; align-items:center; justify-content:center; gap:clamp(12px,2vw,24px); }
+.document-header .theme-toggle { grid-column:3; grid-row:1; justify-self:end; }
+.document-back, .legal-page a.document-back {
+  display:inline-flex; align-items:center; justify-content:center; gap:.45rem;
+  min-height:46px; padding:.7rem 1.15rem; border:1px solid var(--ink);
+  border-radius:999px; background:var(--ink); color:var(--bg);
+  font-size:.94rem; font-weight:680; text-decoration:none; white-space:nowrap; line-height:1.2;
+}
+.document-back:hover, .legal-page a.document-back:hover {
+  background:color-mix(in srgb,var(--ink) 88%,var(--green)); color:var(--bg);
+  border-color:var(--green); text-decoration:none;
+}
+.legal-page .document-return { display:flex; justify-content:center; text-align:center; margin-top:2rem; }
+.legal-page .document-error { text-align:center; }
+.legal-page .document-error .theme-toggle { display:grid; margin:0 0 1.5rem auto; }
+.legal-page .document-error .theme-toggle[hidden] {display:none!important}
+.document-contact { display:inline-flex; align-items:center; justify-content:center; min-height:44px; font-size:.9rem; font-weight:650; }
+@media (max-width:680px) {
+  .document-header .header-inner {
+    grid-template-columns:minmax(0,1fr) auto; gap:.5rem;
+    padding-block:8px;
+  }
+  .document-header .brand {grid-column:1; grid-row:1}
+  .document-header .theme-toggle {grid-column:2; grid-row:1}
+  .document-header .document-nav {
+    grid-column:1/-1; grid-row:2; gap:14px; padding-bottom:6px; flex-wrap:wrap;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .document-back,.document-contact {transition:none!important}
+}
