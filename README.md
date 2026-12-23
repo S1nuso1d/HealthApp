@@ -8,24 +8,22 @@
 
 Это рабочий прототип, не медицинское изделие. Подсказки не заменяют врача.
 
-Сайт проекта: [s1nuso1d.github.io/HealthApp](https://s1nuso1d.github.io/HealthApp/) · [health-app.ru](https://health-app.ru)
+Сайт проекта и видеодемонстрация: [health-app.ru](https://health-app.ru/). Актуальная тестовая сборка: [ветка HealthApp V5 QA](https://github.com/S1nuso1d/HealthApp/tree/feature/backend-data-integrations-v5) — [инструкция запуска](https://github.com/S1nuso1d/HealthApp/blob/feature/backend-data-integrations-v5/docs/LAUNCH_QA_RU.md). Основная ветка и QA-ветка отличаются; инструкции ниже относятся к main.
 
-## Экраны
+## Экраны актуальной тестовой версии
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/assets/device-home.png" width="220" alt="Главная со сводкой дня"><br><b>Главная</b><br>индекс дня, сон, вода, еда и шаги</td>
-    <td align="center" width="33%"><img src="docs/assets/device-sleep.png" width="220" alt="Дневник сна"><br><b>Сон</b><br>ночь, качество и недельный график</td>
-    <td align="center" width="33%"><img src="docs/assets/device-nutrition.png" width="220" alt="Дневник питания"><br><b>Питание</b><br>калории, приёмы пищи и свои блюда</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/assets/device-activity.png" width="220" alt="Активность и тренировка"><br><b>Активность</b><br>шаги и тренировка с картой</td>
-    <td align="center"><img src="docs/assets/device-ai.png" width="220" alt="ИИ-помощник"><br><b>ИИ-помощник</b><br>разбор сна, еды, воды и нагрузки</td>
-    <td align="center"><img src="docs/assets/device-profile.png" width="220" alt="Профиль"><br><b>Профиль</b><br>цели, аккаунт и настройки</td>
+    <td align="center"><img src="docs/assets/qa-20261223/home.png" width="215" alt="Главная"><br><b>Главная</b></td>
+    <td align="center"><img src="docs/assets/qa-20261223/sleep.png" width="215" alt="Сон"><br><b>Сон</b></td>
+    <td align="center"><img src="docs/assets/qa-20261223/nutrition.png" width="215" alt="Питание"><br><b>Питание</b></td>
+    <td align="center"><img src="docs/assets/qa-20261223/activity.png" width="215" alt="Активность"><br><b>Активность</b></td>
   </tr>
 </table>
 
-## Что уже есть
+[Галерея и видео трёх поколений приложения](https://health-app.ru/).
+
+## Что уже есть в main
 
 - 📱 Клиент на Kotlin и Jetpack Compose: дневники, сводка дня, цели, напоминания
 - ⚙️ Сервер на FastAPI: JWT, REST, WebSocket, PostgreSQL или SQLite
@@ -33,6 +31,13 @@
 - 🔄 Офлайн-очередь на телефоне и отправка на сервер, когда появляется сеть
 - 🍽️ Каталог продуктов, Open Food Facts и FatSecret
 - 🧪 Тесты backend, линтер и сборка Android в GitHub Actions
+
+## Дополнительно в V5 QA
+
+- Импорт поддерживаемых записей Health Connect с разрешения пользователя.
+- Обновлённые достижения, турниры, лента и профиль.
+- Персональный план питания, рецепты и список покупок; интеграция с Receptoria в тестовом окружении.
+- QA запускается отдельно от production. Тестируются миграции, API, Android и пользовательские сценарии. [Документация текущей QA-ветки](https://github.com/S1nuso1d/HealthApp/blob/feature/backend-data-integrations-v5/docs/LAUNCH_QA_RU.md).
 
 ## Архитектура
 
